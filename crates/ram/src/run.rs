@@ -2,7 +2,6 @@
 
 use std::io::Write;
 use std::path::Path;
-use std::sync::Arc;
 
 use miette::{IntoDiagnostic, Result, miette};
 use ram_vm::{VecInput, VecOutput, VirtualMachine, VmDatabaseImpl};
@@ -55,10 +54,10 @@ pub fn run_program(
     let output = VecOutput::new();
 
     // Create a new database for VM execution
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Convert the validated HIR Body to a VM Program
-    let program = ram_vm::Program::from_hir(&body, &*db)
+    let program = ram_vm::Program::from_hir(&body, &db)
         .map_err(|e| miette!("Failed to compile to VM program: {}", e))?;
 
     // Create a virtual machine

@@ -2,8 +2,6 @@
 //!
 //! This module provides convenience functions for creating and running RAM programs.
 
-use std::sync::Arc;
-
 use ram_core::db::VmState;
 use ram_core::error::VmError;
 
@@ -25,7 +23,7 @@ pub struct RunResult {
 /// Run a program with the given source code and input values
 pub fn run_program(source: &str, input: Vec<i64>) -> Result<RunResult, VmError> {
     // Create a database
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Parse the source code to a program
     let program = db.parse_to_vm_program(source)?;
@@ -59,7 +57,7 @@ pub fn run_program_with_registers(
     registers: Vec<(i64, i64)>,
 ) -> Result<RunResult, VmError> {
     // Create a database
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Parse the source code to a program
     let program = db.parse_to_vm_program(source)?;
@@ -94,7 +92,7 @@ pub fn run_program_with_max_iterations(
     max_iterations: usize,
 ) -> Result<RunResult, VmError> {
     // Create a database
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Parse the source code to a program
     let program = db.parse_to_vm_program(source)?;

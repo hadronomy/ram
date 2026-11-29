@@ -1,7 +1,6 @@
 //! Virtual machine implementation for executing RAM programs
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use ram_core::db::VmState;
 use ram_core::error::VmError;
@@ -31,12 +30,12 @@ pub struct VirtualMachine<I: Input, O: Output> {
     /// The output sink
     pub output: O,
     /// The database for instruction definitions
-    db: Arc<VmDatabaseImpl>,
+    db: VmDatabaseImpl,
 }
 
 impl<I: Input, O: Output> VirtualMachine<I, O> {
     /// Create a new virtual machine
-    pub fn new(program: Program, input: I, output: O, db: Arc<VmDatabaseImpl>) -> Self {
+    pub fn new(program: Program, input: I, output: O, db: VmDatabaseImpl) -> Self {
         Self {
             program,
             memory: Memory::new(),
@@ -55,7 +54,7 @@ impl<I: Input, O: Output> VirtualMachine<I, O> {
         program: Program,
         input: I,
         output: O,
-        db: Arc<VmDatabaseImpl>,
+        db: VmDatabaseImpl,
     ) -> VirtualMachineBuilder<I, O> {
         VirtualMachineBuilder::new(program, input, output, db)
     }
@@ -225,7 +224,7 @@ pub struct VirtualMachineBuilder<I: Input, O: Output> {
     /// The output sink
     output: O,
     /// The database for instruction definitions
-    db: Arc<VmDatabaseImpl>,
+    db: VmDatabaseImpl,
     /// Initial register values
     initial_registers: HashMap<i64, i64>,
     /// Initial heap memory values
@@ -238,7 +237,7 @@ pub struct VirtualMachineBuilder<I: Input, O: Output> {
 
 impl<I: Input, O: Output> VirtualMachineBuilder<I, O> {
     /// Create a new virtual machine builder
-    pub fn new(program: Program, input: I, output: O, db: Arc<VmDatabaseImpl>) -> Self {
+    pub fn new(program: Program, input: I, output: O, db: VmDatabaseImpl) -> Self {
         Self {
             program,
             input,

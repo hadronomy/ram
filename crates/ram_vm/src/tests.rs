@@ -1,5 +1,4 @@
 //! Tests for the RAM virtual machine
-use std::sync::Arc;
 
 use ram_core::db::VmState;
 use ram_core::instruction::{Instruction, InstructionKind};
@@ -38,7 +37,7 @@ fn test_simple_program() {
     program.instructions.push(Instruction::without_operand(InstructionKind::Halt));
 
     // Create the VM database
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Create the VM with vector-based I/O for testing
     let mut vm = VirtualMachine::new(program, VecInput::new(vec![]), VecOutput::new(), db);
@@ -85,7 +84,7 @@ fn test_input_output() {
     program.instructions.push(Instruction::without_operand(InstructionKind::Halt));
 
     // Create the VM database
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Create the VM with vector-based I/O for testing
     let mut vm = VirtualMachine::new(program, VecInput::new(vec![5]), VecOutput::new(), db);
@@ -122,7 +121,7 @@ fn test_jumps() {
     program.instructions.push(Instruction::without_operand(InstructionKind::Halt));
 
     // Create the VM database
-    let db = Arc::new(VmDatabaseImpl::new());
+    let db = VmDatabaseImpl::new();
 
     // Create the VM with vector-based I/O for testing
     let mut vm = VirtualMachine::new(program, VecInput::new(vec![]), VecOutput::new(), db);

@@ -141,11 +141,6 @@ pub struct VmDatabaseImpl {
     diagnostics: Mutex<HashMap<FileId, Vec<Diagnostic>>>,
 }
 
-// Explicitly implement Send and Sync for VmDatabaseImpl
-// This is safe because all fields are protected by Mutex
-unsafe impl Send for VmDatabaseImpl {}
-unsafe impl Sync for VmDatabaseImpl {}
-
 #[salsa::db]
 impl salsa::Database for VmDatabaseImpl {
     fn salsa_event(&self, event: &dyn Fn() -> Event) {
