@@ -48,11 +48,15 @@ pub fn run_program(source: &str, input: Vec<i64>) -> Result<RunResult, VmError> 
     Ok(result)
 }
 
-/// Run a program with the given source code, input values, and initial memory values
-pub fn run_program_with_memory(
+/// Run a program with the given source code, input values, and initial
+/// register values.
+///
+/// Each `(index, value)` pair seeds the register file, which is what direct
+/// operands such as `LOAD 1` read. Register 0 is the accumulator.
+pub fn run_program_with_registers(
     source: &str,
     input: Vec<i64>,
-    memory: Vec<(i64, i64)>,
+    registers: Vec<(i64, i64)>,
 ) -> Result<RunResult, VmError> {
     // Create a database
     let db = Arc::new(VmDatabaseImpl::new());
@@ -67,9 +71,8 @@ pub fn run_program_with_memory(
     // Create and run the virtual machine
     let mut vm = VirtualMachine::new(program, input, output, db);
 
-    // Set initial memory values
-    for (address, value) in memory {
-        vm.set_memory(address, value)?;
+    for (index, value) in registers {
+        vm.set_register(index, value)?;
     }
 
     vm.run()?;
@@ -138,17 +141,17 @@ mod tests {
     }
 
     #[test]
-    fn test_run_program_with_memory() {
-        // A program that adds two numbers from memory
+    fn test_run_program_with_registers() {
+        // A program that adds two numbers from registers
         let source = r#"
-            LOAD 0
-            ADD 1
+            LOAD 1
+            ADD 2
             WRITE 0
             STORE 0
             HALT
         "#;
 
-        let result = run_program_with_memory(source, vec![], vec![(0, 10), (1, 20)]).unwrap();
+        let result = run_program_with_registers(source, vec![], vec![(1, 10), (2, 20)]).unwrap();
 
         assert_eq!(result.output, vec![30]);
         assert_eq!(result.accumulator, 30);

@@ -17,6 +17,6 @@ pub use crate::io::{Input, Output, VecInput, VecOutput};
 pub use crate::memory::Memory;
 pub use crate::program::Program;
 pub use crate::runner::{
-    RunResult, run_program, run_program_with_max_iterations, run_program_with_memory,
+    RunResult, run_program, run_program_with_max_iterations, run_program_with_registers,
 };
 pub use crate::vm::{VirtualMachine, VirtualMachineBuilder};
