@@ -65,8 +65,7 @@ where
             if err.kind() == clap::error::ErrorKind::DisplayVersion {
                 // Create a default CLI and run the version command
                 let default_cli = Cli::parse_from(["ram", "version"]);
-                handle_command(default_cli, &tracing_controls).await?;
-                return Ok(ExitCode::SUCCESS);
+                return handle_command(default_cli, &tracing_controls).await;
             } else {
                 // For all other errors, just exit with the error
                 err.exit();
@@ -95,13 +94,12 @@ async fn handle_command(cli: Cli, tracing_controls: &TracingControls) -> Result<
     tracing_controls.update_from_cli(&cli);
 
     if cli.top_level.version.is_some() {
-        handle_command_iner(
+        return handle_command_iner(
             cli.top_level.global_args,
             Box::new(Command::Version { output_format: VersionFormat::Text }),
             tracing_controls,
         )
-        .await?;
-        return Ok(ExitCode::SUCCESS);
+        .await;
     }
 
     handle_command_iner(cli.top_level.global_args, cli.command, tracing_controls).await
