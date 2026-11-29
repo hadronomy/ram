@@ -290,12 +290,9 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
         let mut pred_values = Vec::new();
         for pred_idx in predecessors {
             if let Some(pred_instr_id) = self.cfg.get_node(pred_idx).instruction_id {
-                if let Some(value) = self.constant_values.get(&pred_instr_id).copied().flatten() {
-                    pred_values.push(value);
-                } else {
-                    // If any predecessor has an unknown value, the result is unknown
-                    return None;
-                }
+                // If any predecessor has an unknown value, the result is unknown
+                let value = self.constant_values.get(&pred_instr_id).copied().flatten()?;
+                pred_values.push(value);
             }
         }
 

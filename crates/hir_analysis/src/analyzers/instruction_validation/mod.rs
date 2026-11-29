@@ -213,14 +213,12 @@ impl InstructionValidationAnalysis {
                     // Validate the array base
                     if let Some(base_expr) = body.exprs.get(array_access.array.0 as usize) {
                         match &base_expr.kind {
-                            ExprKind::Literal(Literal::Int(value)) => {
-                                if *value < 0 {
-                                    ctx.warning_at_expr(
-                                        format!("Negative array base address: {}", value),
-                                        "Array base addresses should be non-negative".to_string(),
-                                        array_access.array,
-                                    );
-                                }
+                            ExprKind::Literal(Literal::Int(value)) if *value < 0 => {
+                                ctx.warning_at_expr(
+                                    format!("Negative array base address: {}", value),
+                                    "Array base addresses should be non-negative".to_string(),
+                                    array_access.array,
+                                );
                             }
                             _ => {
                                 // Other base types are allowed (e.g., variables, labels)
