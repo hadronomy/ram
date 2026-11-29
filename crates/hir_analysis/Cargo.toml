@@ -18,13 +18,11 @@ serde_json = { workspace = true }
 thiserror  = { workspace = true }
 tracing    = { workspace = true }
 
-base_db             = { workspace = true }
-hir                 = { workspace = true }
-hir_analysis_derive = { workspace = true, optional = true }
-ram_core            = { workspace = true }
-ram_diagnostics     = { workspace = true }
-ram_error           = { workspace = true }
+base_db         = { workspace = true }
+hir             = { workspace = true }
+ram_core        = { workspace = true }
+ram_diagnostics = { workspace = true }
+ram_error       = { workspace = true }
 
 [features]
 default = []
-macros  = ["hir_analysis_derive"]
