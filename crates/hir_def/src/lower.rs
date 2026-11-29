@@ -5,15 +5,15 @@
 //! of top-level items like modules and labels, ignoring details within
 //! function bodies or complex expressions.
 
-use base_db::input::FileId;
+use ram_syntax::AstPtr;
 use ram_syntax::ast::{self, AstNode, HasDocComments, HasName};
 use tracing::warn;
 
-use crate::item_tree::{DocComment, ItemSource, ItemTree, ItemTreeId, LabelDef, ModuleDef};
+use crate::item_tree::{DocComment, ItemTree, ItemTreeId, LabelDef, ModuleDef};
 
 /// Lowers a source file into its `ItemTree`.
-pub(crate) fn lower_program(file: ast::SourceFile<'_>, file_id: FileId) -> ItemTree {
-    let mut lowerer = ItemTreeLowerer { tree: ItemTree::new(), file_id, next_id: 0 };
+pub(crate) fn lower_program(file: ast::SourceFile<'_>) -> ItemTree {
+    let mut lowerer = ItemTreeLowerer { tree: ItemTree::new(), next_id: 0 };
     for item in file.items() {
         match item {
             ast::Item::Statement(statement) => {
@@ -30,7 +30,6 @@ pub(crate) fn lower_program(file: ast::SourceFile<'_>, file_id: FileId) -> ItemT
 
 struct ItemTreeLowerer {
     tree: ItemTree,
-    file_id: FileId,
     next_id: u32,
 }
 
@@ -47,7 +46,7 @@ impl ItemTreeLowerer {
             return;
         };
         let id = self.next_item_id();
-        let source = ItemSource { file_id: self.file_id, syntax_node: module.syntax().clone() };
+        let source = AstPtr::new(module);
         self.tree.modules.push(ModuleDef { name: name.text().to_owned(), id, source });
         self.attach_doc_comments(id, module.doc_comments());
     }
@@ -62,7 +61,7 @@ impl ItemTreeLowerer {
             return;
         };
         let id = self.next_item_id();
-        let source = ItemSource { file_id: self.file_id, syntax_node: label.syntax().clone() };
+        let source = AstPtr::new(label);
         self.tree.labels.push(LabelDef { name: name.text().to_owned(), id, source });
         self.attach_doc_comments(id, doc_comments);
     }

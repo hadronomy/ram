@@ -25,8 +25,9 @@ const BUBBLE_SORT: &str = include_str!("../../../inputs/bubble_sort.ram");
 
 fn compile(source: &str) -> Program {
     let parse = ram_syntax::parse(source);
-    let item_tree = ItemTree::lower(parse.tree(), FileId(0));
-    let body = hir::lower::lower_program(parse.tree(), DefId::default(), FileId(0), &item_tree).unwrap();
+    let item_tree = ItemTree::lower(parse.tree());
+    let body =
+        hir::lower::lower_program(parse.tree(), DefId::default(), FileId(0), &item_tree).unwrap();
     Program::compile(&body, &InstructionSet::standard()).unwrap()
 }
 

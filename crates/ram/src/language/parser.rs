@@ -17,8 +17,8 @@ use ram_syntax::Parse;
 /// - The analysis pipeline
 /// - The analysis context
 /// - Any errors encountered during parsing or analysis
-pub fn parser() -> impl FnOnce(&str) -> (Parse, Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>)
-{
+pub fn parser()
+-> impl FnOnce(&str) -> (Parse, Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>) {
     |source| parse_program(source)
 }
 
@@ -30,7 +30,7 @@ pub fn parse_program(
     let mut errors: Vec<Diagnostic> = parse.errors().iter().map(Diagnostic::from).collect();
 
     let file_id = FileId(0);
-    let item_tree = ItemTree::lower(parse.tree(), file_id);
+    let item_tree = ItemTree::lower(parse.tree());
     let body = match hir::lower::lower_program(parse.tree(), DefId::default(), file_id, &item_tree)
     {
         Ok(body) => body,

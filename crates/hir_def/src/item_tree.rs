@@ -5,8 +5,7 @@
 //! the AST and HIR, providing a stable representation that is less affected
 //! by edits inside function bodies.
 
-use base_db::input::FileId;
-use ram_syntax::{SyntaxNode, ast};
+use ram_syntax::{AstPtr, ast};
 
 /// A unique identifier for an item within an ItemTree
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -14,6 +13,7 @@ pub struct ItemTreeId(pub u32); // Make pub for use in hir::lower
 
 /// The ItemTree holds a summary of the top-level items in a source file.
 /// It extracts the module structure and item signatures but ignores function bodies.
+/// It does not know which file it came from; whoever lowers it does.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct ItemTree {
     /// A list of modules declared in this file
@@ -38,8 +38,8 @@ pub struct ModuleDef {
     /// The ID of this module in the ItemTree
     pub id: ItemTreeId,
 
-    /// The source location of this module declaration
-    pub source: ItemSource,
+    /// The declaration in the source
+    pub source: AstPtr<ast::ModDecl<'static>>,
 }
 
 /// A use statement in the ItemTree
@@ -51,8 +51,8 @@ pub struct UseDef {
     /// The ID of this use statement in the ItemTree
     pub id: ItemTreeId,
 
-    /// The source location of this use statement
-    pub source: ItemSource,
+    /// The declaration in the source
+    pub source: AstPtr<ast::UseDecl<'static>>,
 }
 
 /// Represents the path in a `use` statement
@@ -83,8 +83,8 @@ pub struct LabelDef {
     /// The ID of this label in the ItemTree
     pub id: ItemTreeId,
 
-    /// The source location of this label
-    pub source: ItemSource,
+    /// The definition in the source
+    pub source: AstPtr<ast::LabelDef<'static>>,
 }
 
 /// Documentation comment attached to an item
@@ -97,24 +97,34 @@ pub struct DocComment {
     pub item_id: ItemTreeId,
 }
 
-/// Source location information for an item
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ItemSource {
-    /// The file ID that contains this item
-    pub file_id: FileId,
-
-    /// The syntax node that defines this item
-    pub syntax_node: SyntaxNode,
-}
-
 impl ItemTree {
     /// Creates a new empty ItemTree
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Lowers a source file into an ItemTree
-    pub fn lower(file: ast::SourceFile<'_>, file_id: FileId) -> Self {
-        crate::lower::lower_program(file, file_id)
+    /// Lowers a source file into an ItemTree.
+    ///
+    /// The tree holds names and [`AstPtr`]s, never syntax nodes, so two
+    /// parses of the same text give equal trees.
+    pub fn lower(file: ast::SourceFile<'_>) -> Self {
+        crate::lower::lower_program(file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ItemTree;
+
+    #[test]
+    fn parses_of_the_same_text_give_equal_item_trees() {
+        let text = "#* The loop.\nloop: LOAD 1\nmod math\n";
+        let (first, second) = (ram_syntax::parse(text), ram_syntax::parse(text));
+        let tree = ItemTree::lower(first.tree());
+        assert_eq!(tree, ItemTree::lower(second.tree()));
+
+        let label = tree.labels[0].source.to_node(second.syntax()).unwrap();
+        assert_eq!(label.to_string(), "loop:");
+        assert_eq!(tree.doc_comments[0].text, " The loop.");
     }
 }

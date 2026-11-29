@@ -120,7 +120,7 @@ impl LspDatabase {
     fn lower(file: ast::SourceFile<'_>) -> Body {
         let file_id = base_db::input::FileId(0);
         let def_id = hir::ids::DefId { file_id, local_id: hir::ids::LocalDefId(0) };
-        let item_tree = hir_def::item_tree::ItemTree::lower(file, file_id);
+        let item_tree = hir_def::item_tree::ItemTree::lower(file);
         hir::lower::lower_program(file, def_id, file_id, &item_tree).unwrap_or_else(|error| {
             tracing::error!("Failed to lower program to HIR: {error:?}");
             Body::default()
