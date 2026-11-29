@@ -34,7 +34,7 @@ ram_error       = { workspace = true }
 ram_syntax      = { workspace = true }
 
 [dev-dependencies]
-codspeed-criterion-compat = "4.2.0"
+codspeed-criterion-compat = "6.1.0"
 proptest                  = { workspace = true }
 
 [[bench]]

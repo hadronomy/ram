@@ -13,56 +13,56 @@ rust-version = "1.100"
 version      = "0.1.0-alpha.14"
 
 [workspace.dependencies]
-anstream           = "0.6.18"
-anyhow             = "1.0.98"
-base64             = "0.22.1"
-clap               = { version = "4.5.37", features = ["derive", "env", "string", "wrap_help"] }
-cstree             = { version = "0.12.2", features = ["derive", "serde"] }
-dashmap            = "6.1.0"
+anstream           = "1.0.0"
+anyhow             = "1.0.105"
+base64             = { version = "0.23.1", default-features = false, features = ["std"] }
+clap               = { version = "4.6.10", features = ["derive", "env", "string", "wrap_help"] }
+cstree             = { version = "0.14.0", features = ["derive", "serde"] }
+dashmap            = "6.2.1"
 drop_bomb          = "0.1.5"
-flate2             = "1.1.1"
-globset            = { version = "0.4.16", features = ["serde"] }
-human-panic        = "2.0.2"
-indexmap           = "2.9.0"
+flate2             = "1.1.11"
+globset            = { version = "0.4.22", features = ["serde"] }
+human-panic        = "2.0.8"
+indexmap           = "2.14.2"
 jiff               = { version = "1.0.3", default-features = false, features = ["std"] }
 la-arena           = "0.3.1"
 miette             = "7.6.0"
 num-traits         = "0.2.19"
-open               = "5.3.2"
-owo-colors         = "4.2.0"
-petgraph           = "0.8.1"
-rustc-hash         = "2.1.1"
-salsa              = "0.21.1"
+open               = "5.4.5"
+owo-colors         = "4.4.0"
+petgraph           = "0.8.3"
+rustc-hash         = "2.1.3"
+salsa              = "0.28.6"
 shadow-rs          = "2.0.0"
-syntect            = { version = "5.2.0", features = ["default-fancy"] }
-tempfile           = "3.19.1"
-textwrap           = "0.16.2"
-thiserror          = "2.0.12"
-tokio              = "1.44.2"
-tokio-util         = { version = "0.7.15", features = ["codec", "compat"] }
-tracing            = "0.1.41"
-tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
+syntect            = { version = "5.3.0", features = ["default-fancy"] }
+tempfile           = "3.27.0"
+textwrap           = "0.16.4"
+thiserror          = "2.0.21"
+tokio              = "1.54.1"
+tokio-util         = { version = "0.7.20", features = ["codec", "compat"] }
+tracing            = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 typed-arena        = "2.0.2"
-walkdir            = "2.5.0"
+walkdir            = "2.5.1"
 
 # Serde and serialization
-serde        = "1.0.219"
-serde_derive = "1.0.219"
-serde_json   = "1.0.140"
-taplo        = "0.13.2"
-toml         = "0.8.22"
+serde        = "1.0.229"
+serde_derive = "1.0.229"
+serde_json   = "1.0.154"
+taplo        = "0.14.0"
+toml         = "1.2.3"
 
 # Tower crates
 tower-lsp        = { version = "0.20.0" }
 tower-lsp-macros = "0.9.0"
 
 # Macros
-proc-macro2 = "1.0.95"
-quote       = "1.0.40"
-syn         = { version = "2.0.101", features = ["full"] }
+proc-macro2 = "1.0.107"
+quote       = "1.0.47"
+syn         = { version = "3.0.10", features = ["full"] }
 
 # Dev
-proptest = "1.6.0"
+proptest = "1.12.0"
 
 # Workspace crates
 base_db         = { path = "crates/base_db" }

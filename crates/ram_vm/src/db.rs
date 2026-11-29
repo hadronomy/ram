@@ -19,8 +19,7 @@ use ram_core::registry::InstructionRegistry;
 use ram_core::standard_instructions;
 use ram_parser::{Diagnostic, build_tree, parse};
 use ram_syntax::{AstNode, Program};
-use salsa::{Durability, Event};
-use tracing;
+use salsa::Durability;
 /// The database trait for VM queries
 #[salsa::db]
 pub trait VmDatabase: HirDatabase {
@@ -142,13 +141,7 @@ pub struct VmDatabaseImpl {
 }
 
 #[salsa::db]
-impl salsa::Database for VmDatabaseImpl {
-    fn salsa_event(&self, event: &dyn Fn() -> Event) {
-        // Log events at debug level using tracing
-        let event = event();
-        tracing::debug!("salsa_event: {:?}", event);
-    }
-}
+impl salsa::Database for VmDatabaseImpl {}
 
 impl Clone for VmDatabaseImpl {
     fn clone(&self) -> Self {

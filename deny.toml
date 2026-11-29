@@ -63,7 +63,7 @@ feature-depth = 1
 # More documentation for the advisories section can be found here:
 # https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html
 [advisories]
-ignore = [{ id = "RUSTSEC-2024-0320", reason = "Used by `syntect`" }]
+ignore = []
 
 [licenses]
 # We want really high confidence when inferring licenses from text

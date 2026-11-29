@@ -21,7 +21,7 @@ serde   = ["dep:serde", "serde_json", "serde_derive"]
 anstream           = { workspace = true }
 anyhow             = { workspace = true }
 clap               = { workspace = true }
-futures            = { version = "0.3.31", default-features = false, features = ["std", "async-await"] }
+futures            = { version = "0.3.34", default-features = false, features = ["std", "async-await"] }
 globset            = { workspace = true, features = ["serde"] }
 human-panic        = { workspace = true }
 jiff               = { workspace = true }

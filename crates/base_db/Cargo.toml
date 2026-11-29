@@ -13,7 +13,7 @@ version.workspace      = true
 [dependencies]
 # Core dependencies
 dashmap.workspace    = true
-indexmap             = "2.9.0"
+indexmap             = "2.14.2"
 la-arena             = "0.3.1"
 rustc-hash.workspace = true
 salsa.workspace      = true
