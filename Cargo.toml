@@ -32,7 +32,7 @@ owo-colors         = "4.2.0"
 petgraph           = "0.8.1"
 rustc-hash         = "2.1.1"
 salsa              = "0.21.1"
-shadow-rs          = "1.1.1"
+shadow-rs          = "2.0.0"
 syntect            = { version = "5.2.0", features = ["default-fancy"] }
 tempfile           = "3.19.1"
 textwrap           = "0.16.2"
