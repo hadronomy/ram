@@ -1,6 +1,7 @@
 use std::sync::{Arc, Mutex, RwLock};
 
 use miette::Result;
+use ram_core::InstructionSet;
 use ram_diagnostics::{Diagnostic, DiagnosticKind};
 use serde_json::Value;
 use tower_lsp_server::jsonrpc::Result as LspResult;
@@ -253,45 +254,11 @@ impl LanguageServer for Backend {
     }
 
     async fn completion(&self, _: CompletionParams) -> LspResult<Option<CompletionResponse>> {
-        // Basic completion for RAM instructions
-        Ok(Some(CompletionResponse::Array(vec![
-            CompletionItem::new_simple(
-                "LOAD".to_string(),
-                "Load a value into the accumulator".to_string(),
-            ),
-            CompletionItem::new_simple(
-                "STORE".to_string(),
-                "Store the accumulator value in memory".to_string(),
-            ),
-            CompletionItem::new_simple(
-                "ADD".to_string(),
-                "Add a value to the accumulator".to_string(),
-            ),
-            CompletionItem::new_simple(
-                "SUB".to_string(),
-                "Subtract a value from the accumulator".to_string(),
-            ),
-            CompletionItem::new_simple(
-                "MUL".to_string(),
-                "Multiply the accumulator by a value".to_string(),
-            ),
-            CompletionItem::new_simple(
-                "DIV".to_string(),
-                "Divide the accumulator by a value".to_string(),
-            ),
-            CompletionItem::new_simple("JMP".to_string(), "Jump to a label".to_string()),
-            CompletionItem::new_simple(
-                "JGTZ".to_string(),
-                "Jump if the accumulator is greater than zero".to_string(),
-            ),
-            CompletionItem::new_simple(
-                "JZERO".to_string(),
-                "Jump if the accumulator is zero".to_string(),
-            ),
-            CompletionItem::new_simple("HALT".to_string(), "Halt the program".to_string()),
-            CompletionItem::new_simple("READ".to_string(), "Read a value from input".to_string()),
-            CompletionItem::new_simple("WRITE".to_string(), "Write a value to output".to_string()),
-        ])))
+        let items = InstructionSet::standard()
+            .opcodes()
+            .map(|opcode| CompletionItem::new_simple(opcode.name().into(), opcode.doc().into()))
+            .collect();
+        Ok(Some(CompletionResponse::Array(items)))
     }
 
     async fn semantic_tokens_full(
