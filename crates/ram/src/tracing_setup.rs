@@ -4,12 +4,15 @@
 //! at runtime, including conditional writers that can be enabled/disabled
 //! and file output support.
 
+use std::fmt;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 
+use jiff::Timestamp;
 use tracing::level_filters::LevelFilter;
-use tracing_subscriber::fmt::time::UtcTime;
+use tracing_subscriber::fmt::format::Writer;
+use tracing_subscriber::fmt::time::FormatTime;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Registry, reload};
@@ -61,7 +64,7 @@ impl TracingControls {
                 Box::new(ConditionalWriter::new(io::stdout(), enabled)) as Box<dyn Write + Send>
             })
             .with_ansi(*use_ansi_clone.read().unwrap())
-            .with_timer(UtcTime::rfc_3339());
+            .with_timer(UtcRfc3339);
 
         // Create conditional file layer
         let file_enabled_clone = Arc::clone(&file_enabled);
@@ -83,7 +86,7 @@ impl TracingControls {
                 }
             })
             .with_ansi(false)
-            .with_timer(UtcTime::rfc_3339());
+            .with_timer(UtcRfc3339);
 
         // Initialize the subscriber with all configured layers
         subscriber.with(stdout_layer).with(file_layer).init();
@@ -186,6 +189,20 @@ pub fn init_tracing_from_cli(cli: &Cli) -> TracingControls {
     TracingControls::from_cli(cli)
 }
 
+/// Stamps each event with the current UTC time in RFC 3339 form.
+///
+/// The precision is fixed at microseconds, so every timestamp has the same
+/// width and log columns stay aligned. The default `Display` impl drops trailing
+/// zeros instead, which makes the width change from line to line.
+#[derive(Clone, Copy, Debug)]
+struct UtcRfc3339;
+
+impl FormatTime for UtcRfc3339 {
+    fn format_time(&self, writer: &mut Writer<'_>) -> fmt::Result {
+        write!(writer, "{:.6}", Timestamp::now())
+    }
+}
+
 /// A no-op writer that discards all output
 struct NullWriter;
 
@@ -247,5 +264,20 @@ fn create_file_writer(log_path: &PathBuf) -> Box<dyn Write + Send> {
             // Fallback to stdout if we can't open the file
             Box::new(io::stdout())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn utc_rfc3339_is_fixed_width_and_round_trips() {
+        let mut stamp = String::new();
+        UtcRfc3339.format_time(&mut Writer::new(&mut stamp)).unwrap();
+
+        // `YYYY-MM-DDTHH:MM:SS.ffffffZ`
+        assert_eq!(stamp.len(), 27, "{stamp}");
+        assert!(stamp.parse::<Timestamp>().is_ok(), "{stamp}");
     }
 }

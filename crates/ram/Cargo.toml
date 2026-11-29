@@ -24,6 +24,7 @@ clap               = { workspace = true }
 futures            = { version = "0.3.31", default-features = false, features = ["std", "async-await"] }
 globset            = { workspace = true, features = ["serde"] }
 human-panic        = { workspace = true }
+jiff               = { workspace = true }
 miette             = { workspace = true, features = ["fancy", "syntect-highlighter"] }
 num-traits         = { workspace = true }
 owo-colors         = { workspace = true }
@@ -43,7 +44,7 @@ toml               = { workspace = true }
 tower-lsp          = { workspace = true }
 tower-lsp-macros   = { workspace = true }
 tracing            = { workspace = true }
-tracing-subscriber = { workspace = true, features = ["time"] }
+tracing-subscriber = { workspace = true }
 walkdir            = { workspace = true }
 
 
