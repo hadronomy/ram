@@ -1,0 +1,2 @@
+output: [5, 3, 5]
+halted after 8 steps

@@ -1,0 +1,11 @@
+  × Multiple parser errors
+
+Error: 
+  × Error: STORE does not take immediate operands
+   ╭─[input.ram:7:2]
+ 6 │     ADD =2
+ 7 │     STORE =2
+   ·     ────┬───
+   ·         ╰── here
+ 8 │     WRITE 1
+   ╰────

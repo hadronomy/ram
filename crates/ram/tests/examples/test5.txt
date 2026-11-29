@@ -1,0 +1,2 @@
+output: [45]
+halted after 70 steps

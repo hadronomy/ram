@@ -1,0 +1,91 @@
+  × Multiple parser errors
+
+Error: 
+  × Error: expected a module name
+   ╭─[input.ram:5:5]
+ 4 │ 
+ 5 │ mod 1bubble_sort
+   ·     ┬
+   ·     ╰── here
+ 6 │ 
+   ╰────
+
+Error: 
+  × Error: expected an address before `[`
+   ╭─[input.ram:7:11]
+ 6 │ 
+ 7 │ lee:    read [1]
+   ·              ┬
+   ·              ╰── here
+ 8 │             load 1[2
+   ╰────
+
+Error: 
+  × Error: expected `]`
+    ╭─[input.ram:8:12]
+  7 │ lee:    read [1]
+  8 │             load 1[2
+    ·                     ┬
+    ·                     ╰── here
+  9 │             jzero fin
+ 10 │             write [1
+    ╰────
+
+Error: 
+  × Error: expected an address before `[`
+    ╭─[input.ram:10:10]
+  9 │             jzero fin
+ 10 │             write [1
+    ·                   ┬
+    ·                   ╰── here
+ 11 │             jump lee
+    ╰────
+
+Error: 
+  × Error: expected `]`
+    ╭─[input.ram:10:12]
+  9 │             jzero fin
+ 10 │             write [1
+    ·                     ┬
+    ·                     ╰── here
+ 11 │             jump lee
+ 12 │ fin:    halt
+    ╰────
+
+Warning: 
+  ⚠ Warning: Unreachable code
+    ╭─[input.ram:17:3]
+ 16 │ 
+ 17 │   heyhey pepe
+    ·   ─────┬─────
+    ·        ╰── here
+    ╰────
+
+Error: 
+  × Error: READ needs an operand
+   ╭─[input.ram:7:6]
+ 6 │ 
+ 7 │ lee:    read [1]
+   ·         ────┬───
+   ·             ╰── here
+ 8 │             load 1[2
+   ╰────
+
+Error: 
+  × Error: WRITE needs an operand
+    ╭─[input.ram:10:4]
+  9 │             jzero fin
+ 10 │             write [1
+    ·             ────┬───
+    ·                 ╰── here
+ 11 │             jump lee
+    ╰────
+
+Error: 
+  × Error: unknown instruction `HEYHEY`
+    ╭─[input.ram:17:3]
+ 16 │ 
+ 17 │   heyhey pepe
+    ·   ─────┬─────
+    ·        ╰── here
+    ╰────

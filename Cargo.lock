@@ -2027,6 +2027,7 @@ dependencies = [
  "base64",
  "base_db",
  "clap",
+ "expect-test",
  "flate2",
  "futures",
  "globset",

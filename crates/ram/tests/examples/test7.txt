@@ -1,0 +1,2 @@
+output: [15, 27, 9, 21, 3, 12, 24, 6, 18]
+halted after 165 steps

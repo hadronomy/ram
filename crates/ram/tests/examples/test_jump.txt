@@ -1,0 +1,22 @@
+  × Multiple parser errors
+
+Warning: 
+  ⚠ Warning: Unreachable code
+    ╭─[input.ram:8:3]
+  7 │       JUMP end
+  8 │ ╭─▶   STORE =2  # This should be unreachable
+  9 │ │     WRITE 1   # This should be unreachable
+ 10 │ ├─▶   WRITE 2   # This should be unreachable
+    · ╰──── here
+ 11 │     end: HALT
+    ╰────
+
+Error: 
+  × Error: STORE does not take immediate operands
+   ╭─[input.ram:8:3]
+ 7 │   JUMP end
+ 8 │   STORE =2  # This should be unreachable
+   ·   ────┬───
+   ·       ╰── here
+ 9 │   WRITE 1   # This should be unreachable
+   ╰────

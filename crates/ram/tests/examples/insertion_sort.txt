@@ -1,0 +1,11 @@
+  × Multiple parser errors
+
+Error: 
+  × Error: unknown instruction `DEBUG`
+    ╭─[input.ram:62:9]
+ 61 │         sub   2 # i - size
+ 62 │         debug
+    ·         ──┬──
+    ·           ╰── here
+ 63 │         jgtz  skip_condition
+    ╰────
