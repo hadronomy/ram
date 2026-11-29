@@ -1,42 +1,21 @@
-//! Core data structures and traits for the RAM virtual machine
+//! The RAM instruction set: what each instruction is called, which operands it
+//! takes, and how a run can fail.
 //!
-//! This crate defines the core data structures and traits for the RAM virtual machine,
-//! including instruction definitions and the InstructionDb trait for salsa.
-//!
-//! The crate also provides a plugin system for extending the VM with custom instructions.
+//! The virtual machine in `ram_vm`, the checks in `hir_analysis` and the
+//! completions in `ram_lsp` all read these definitions, so they cannot disagree
+//! about the language.
 
-pub mod db;
-pub mod error;
-pub mod instruction;
-pub mod instruction_set;
-pub mod instructions;
-pub mod operand;
-pub mod operand_resolver;
-pub mod plugin;
-pub mod registry;
+mod fault;
+mod instruction_set;
+mod mnemonic;
+mod operand;
+mod plugin;
 
 #[cfg(feature = "examples")]
 pub mod examples;
 
-pub use crate::db::InstructionDb;
-pub use crate::error::VmError;
-pub use crate::instruction::{
-    Instruction, InstructionDefinition, InstructionInfo, InstructionKind,
-};
-pub use crate::instruction_set::{
-    INSTRUCTION_SET_REGISTRY, InstructionSet, InstructionSetRegistry, STANDARD_INSTRUCTION_SET,
-};
-pub use crate::instructions::standard_instructions;
-pub use crate::operand::{Operand, OperandKind, OperandValue};
-pub use crate::operand_resolver::{
-    DefaultOperandResolver, OperandResolver, resolve_jump_target, resolve_operand_value,
-    resolve_store_address,
-};
-pub use crate::plugin::{InstructionBuilder, PluginManager, RamPlugin};
-pub use crate::registry::InstructionRegistry;
-
-#[cfg(test)]
-mod tests {
-    pub mod instruction_info_tests;
-    pub mod instruction_set_tests;
-}
+pub use crate::fault::{Fault, FaultKind, Pc};
+pub use crate::instruction_set::{InstructionSet, Opcode, OperandError, PluginError};
+pub use crate::mnemonic::{Mnemonic, UnknownMnemonic};
+pub use crate::operand::{Operand, OperandKind, Register};
+pub use crate::plugin::{Action, CustomInstruction, Plugin};

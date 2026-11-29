@@ -2,8 +2,13 @@
 
 use std::hint::black_box;
 
+use base_db::input::FileId;
 use codspeed_criterion_compat::{BatchSize, Criterion, criterion_group, criterion_main};
-use ram_vm::{VecInput, VecOutput, VirtualMachine, VmDatabase, VmDatabaseImpl};
+use hir::ids::DefId;
+use hir_def::item_tree::ItemTree;
+use ram_core::InstructionSet;
+use ram_syntax::{AstNode, SyntaxNode};
+use ram_vm::{Machine, Program, Tape};
 
 /// Counts register 1 down from 10 000 to zero: arithmetic and branches only.
 const COUNTDOWN: &str = "
@@ -19,16 +24,21 @@ end:    HALT
 
 const BUBBLE_SORT: &str = include_str!("../../../inputs/bubble_sort.ram");
 
+fn compile(source: &str) -> Program {
+    let (events, _) = ram_parser::parse(source);
+    let (tree, cache) = ram_parser::build_tree(events);
+    let root = ram_syntax::Program::cast(SyntaxNode::new_root_with_resolver(tree, cache)).unwrap();
+    let item_tree = ItemTree::lower(&root, FileId(0));
+    let body = hir::lower::lower_program(&root, DefId::default(), FileId(0), &item_tree).unwrap();
+    Program::compile(&body, &InstructionSet::standard()).unwrap()
+}
+
 fn bench(c: &mut Criterion, name: &str, source: &str, input: &[i64]) {
-    let db = VmDatabaseImpl::new();
-    let program = db.parse_to_vm_program(source).unwrap();
+    let program = compile(source);
     c.bench_function(name, |b| {
         b.iter_batched(
-            || {
-                let input = VecInput::new(input.to_vec());
-                VirtualMachine::new(program.clone(), input, VecOutput::new(), db.clone())
-            },
-            |mut vm| black_box(vm.run().unwrap()),
+            || Tape::new(input.to_vec()),
+            |mut tape| black_box(Machine::new(&program).run(&mut tape).unwrap()),
             BatchSize::SmallInput,
         );
     });

@@ -21,7 +21,6 @@ tracing.workspace   = true
 # WASM Component Model dependencies
 wit-bindgen = "0.63.0"
 
-ram_core = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys       = "0.3.107"

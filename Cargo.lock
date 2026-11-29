@@ -935,6 +935,7 @@ dependencies = [
  "hir_def",
  "indexmap",
  "la-arena",
+ "miette",
  "ram_core",
  "ram_error",
  "ram_parser",
@@ -1928,15 +1929,8 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 name = "ram_core"
 version = "0.1.0-alpha.14"
 dependencies = [
- "dashmap",
- "indexmap",
  "miette",
- "once_cell",
- "ram_error",
- "rustc-hash 2.1.3",
- "salsa",
  "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
@@ -2023,7 +2017,6 @@ dependencies = [
  "dashmap",
  "js-sys",
  "proptest",
- "ram_core",
  "thiserror 2.0.21",
  "tracing",
  "wasm-bindgen",
@@ -2047,21 +2040,13 @@ version = "0.1.0-alpha.14"
 dependencies = [
  "base_db",
  "codspeed-criterion-compat",
- "dashmap",
  "hir",
  "hir_def",
- "indexmap",
- "la-arena",
  "miette",
  "ram_core",
- "ram_error",
  "ram_parser",
  "ram_syntax",
- "rustc-hash 2.1.3",
- "salsa",
  "thiserror 2.0.21",
- "tracing",
- "typed-arena",
 ]
 
 [[package]]

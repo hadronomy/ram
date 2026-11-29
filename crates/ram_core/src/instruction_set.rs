@@ -1,237 +1,193 @@
-//! Instruction set definitions for the RAM virtual machine
-//!
-//! This module provides a way to define and manage sets of instructions.
+//! The instructions a program may use.
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use crate::mnemonic::Mnemonic;
+use crate::operand::{Operand, OperandKind};
+use crate::plugin::{Action, CustomInstruction, Plugin};
 
-use dashmap::DashMap;
-use once_cell::sync::Lazy;
-
-use crate::instruction::{InstructionDefinition, InstructionInfo, InstructionKind};
-use crate::instructions::standard_instructions;
-use crate::registry::InstructionRegistry;
-
-/// A set of instructions for the RAM virtual machine
-#[derive(Debug, Clone)]
+/// The instructions a program may use: the standard set, plus the instructions
+/// of every plugin added with [`with_plugin`](Self::with_plugin).
+#[derive(Debug, Clone, Default)]
 pub struct InstructionSet {
-    /// The name of the instruction set
-    pub name: String,
-    /// A description of the instruction set
-    pub description: String,
-    /// The registry containing the instructions
-    registry: InstructionRegistry,
-    /// Metadata about the instruction set
-    metadata: HashMap<String, String>,
+    custom: Vec<CustomInstruction>,
 }
 
 impl InstructionSet {
-    /// Create a new empty instruction set
-    pub fn new(name: impl Into<String>, description: impl Into<String>) -> Self {
-        Self {
-            name: name.into(),
-            description: description.into(),
-            registry: InstructionRegistry::new(),
-            metadata: HashMap::new(),
-        }
-    }
-
-    /// Add an instruction to the set
-    pub fn add_instruction(
-        &mut self,
-        kind: InstructionKind,
-        definition: Arc<dyn InstructionDefinition>,
-    ) -> &mut Self {
-        self.registry.register(kind, definition);
-        self
-    }
-
-    /// Add metadata to the instruction set
-    pub fn add_metadata(&mut self, key: impl Into<String>, value: impl Into<String>) -> &mut Self {
-        self.metadata.insert(key.into(), value.into());
-        self
-    }
-
-    /// Get the registry for this instruction set
-    pub fn registry(&self) -> &InstructionRegistry {
-        &self.registry
-    }
-
-    /// Get a mutable reference to the registry for this instruction set
-    pub fn registry_mut(&mut self) -> &mut InstructionRegistry {
-        &mut self.registry
-    }
-
-    /// Get metadata about the instruction set
-    pub fn metadata(&self) -> &HashMap<String, String> {
-        &self.metadata
-    }
-
-    /// Get a specific metadata value
-    pub fn get_metadata(&self, key: &str) -> Option<&String> {
-        self.metadata.get(key)
-    }
-
-    /// Get information about all instructions in the set
-    pub fn get_all_info(&self) -> Vec<InstructionInfo> {
-        self.registry.get_all_info()
-    }
-
-    /// Get information about a specific instruction by kind
-    pub fn get_info(&self, kind: &InstructionKind) -> Option<InstructionInfo> {
-        self.registry.get_info(kind)
-    }
-
-    /// Get information about a specific instruction by name (case-sensitive)
-    pub fn get_info_by_name(&self, name: &str) -> Option<InstructionInfo> {
-        self.registry.get_info_by_name(name)
-    }
-
-    /// Get information about a specific instruction by name (case-insensitive)
-    pub fn get_info_by_name_case_insensitive(&self, name: &str) -> Option<InstructionInfo> {
-        self.registry.get_info_by_name_case_insensitive(name)
-    }
-
-    /// Get an instruction definition by kind
-    pub fn get(&self, kind: &InstructionKind) -> Option<Arc<dyn InstructionDefinition>> {
-        self.registry.get(kind)
-    }
-
-    /// Get an instruction definition by name (case-sensitive)
-    pub fn get_by_name(&self, name: &str) -> Option<Arc<dyn InstructionDefinition>> {
-        self.registry.get_by_name(name)
-    }
-
-    /// Get an instruction definition by name (case-insensitive)
-    pub fn get_by_name_case_insensitive(
-        &self,
-        name: &str,
-    ) -> Option<Arc<dyn InstructionDefinition>> {
-        self.registry.get_by_name_case_insensitive(name)
-    }
-
-    /// Check if the set contains an instruction by kind
-    pub fn contains(&self, kind: &InstructionKind) -> bool {
-        self.registry.contains(kind)
-    }
-
-    /// Check if the set contains an instruction by name (case-sensitive)
-    pub fn contains_name(&self, name: &str) -> bool {
-        self.registry.kind_by_name(name).is_some()
-    }
-
-    /// Check if the set contains an instruction by name (case-insensitive)
-    pub fn contains_name_case_insensitive(&self, name: &str) -> bool {
-        self.registry.kind_by_name_case_insensitive(name).is_some()
-    }
-
-    /// Get all instruction kinds in the set
-    pub fn kinds(&self) -> impl Iterator<Item = InstructionKind> + '_ {
-        self.registry.kinds()
-    }
-
-    /// Get all instruction names in the set
-    pub fn names(&self) -> impl Iterator<Item = String> + '_ {
-        self.registry.names()
-    }
-
-    /// Create the standard instruction set
+    /// The standard instructions and nothing else.
     pub fn standard() -> Self {
-        STANDARD_INSTRUCTION_SET.clone()
+        Self::default()
     }
 
-    /// Merge another instruction set into this one
-    pub fn merge(&mut self, other: &InstructionSet) -> &mut Self {
-        // Merge the registries
-        for kind in other.kinds() {
-            if let Some(definition) = other.get(&kind) {
-                self.registry.register(kind, definition);
+    /// Adds a plugin's instructions.
+    pub fn with_plugin(mut self, plugin: Plugin) -> Result<Self, PluginError> {
+        for instruction in plugin.instructions {
+            let name = instruction.name;
+            if self.opcode(name).is_some() {
+                return Err(PluginError::Duplicate { plugin: plugin.name, name });
+            }
+            // A label names a position in the program, which has no value an
+            // accumulator could be combined with.
+            if let Action::Binary { operands, .. } = instruction.action
+                && operands.contains(&OperandKind::Label)
+            {
+                return Err(PluginError::LabelOperand { plugin: plugin.name, name });
+            }
+            self.custom.push(*instruction);
+        }
+        Ok(self)
+    }
+
+    /// Looks an instruction up by name, ignoring ASCII case.
+    pub fn opcode(&self, name: &str) -> Option<Opcode<'_>> {
+        if let Ok(mnemonic) = name.parse() {
+            return Some(Opcode::Standard(mnemonic));
+        }
+        self.custom.iter().find(|custom| custom.name.eq_ignore_ascii_case(name)).map(Opcode::Custom)
+    }
+
+    /// Every instruction in the set: the standard ones first, in table order.
+    pub fn opcodes(&self) -> impl Iterator<Item = Opcode<'_>> + use<'_> {
+        let standard = Mnemonic::ALL.iter().copied().map(Opcode::Standard);
+        standard.chain(self.custom.iter().map(Opcode::Custom))
+    }
+}
+
+/// An instruction found in an [`InstructionSet`].
+#[derive(Debug, Clone, Copy)]
+pub enum Opcode<'a> {
+    Standard(Mnemonic),
+    Custom(&'a CustomInstruction),
+}
+
+impl Opcode<'_> {
+    /// The canonical spelling, in upper case.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Standard(mnemonic) => mnemonic.name(),
+            Self::Custom(custom) => custom.name,
+        }
+    }
+
+    /// One sentence that says what the instruction does.
+    pub const fn doc(self) -> &'static str {
+        match self {
+            Self::Standard(mnemonic) => mnemonic.doc(),
+            Self::Custom(custom) => custom.doc,
+        }
+    }
+
+    /// The operand kinds the instruction accepts. Empty means it takes no
+    /// operand.
+    pub const fn operands(self) -> &'static [OperandKind] {
+        match self {
+            Self::Standard(mnemonic) => mnemonic.operands(),
+            Self::Custom(CustomInstruction { action: Action::Unary(_), .. }) => &[],
+            Self::Custom(CustomInstruction { action: Action::Binary { operands, .. }, .. }) => {
+                operands
             }
         }
-
-        // Merge metadata (only if not already present)
-        for (key, value) in other.metadata() {
-            if !self.metadata.contains_key(key) {
-                self.metadata.insert(key.clone(), value.clone());
-            }
-        }
-
-        self
     }
-}
 
-/// The standard instruction set for the RAM virtual machine
-pub static STANDARD_INSTRUCTION_SET: Lazy<InstructionSet> = Lazy::new(|| {
-    let mut set =
-        InstructionSet::new("Standard", "The standard instruction set for the RAM virtual machine");
-
-    // Add metadata
-    set.add_metadata("version", "1.0.0")
-        .add_metadata("author", "RAM VM Team")
-        .add_metadata("license", "MIT");
-
-    // Register standard instructions
-    let registry = standard_instructions();
-
-    // Copy all instructions from the registry to the set
-    for kind in InstructionKind::standard_kinds() {
-        if let Some(definition) = registry.get(&kind) {
-            set.add_instruction(kind, definition);
+    /// Checks that `operand` is one this instruction accepts.
+    pub fn check(self, operand: Option<&Operand<'_>>) -> Result<(), OperandError> {
+        let opcode = self.name();
+        let accepted = self.operands();
+        match operand {
+            None if accepted.is_empty() => Ok(()),
+            None => Err(OperandError::Missing { opcode }),
+            Some(_) if accepted.is_empty() => Err(OperandError::Unexpected { opcode }),
+            Some(operand) if accepted.contains(&operand.kind()) => Ok(()),
+            Some(operand) => Err(OperandError::WrongKind { opcode, kind: operand.kind() }),
         }
     }
-
-    set
-});
-
-/// A global registry of all available instruction sets
-pub struct InstructionSetRegistry {
-    /// Map of instruction set names to instruction sets
-    sets: DashMap<String, Arc<InstructionSet>>,
 }
 
-impl InstructionSetRegistry {
-    /// Create a new empty instruction set registry
-    pub fn new() -> Self {
-        let mut registry = Self { sets: DashMap::new() };
+/// An operand that does not fit its instruction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+pub enum OperandError {
+    #[error("{opcode} needs an operand")]
+    #[diagnostic(code(ram::operand::missing))]
+    Missing { opcode: &'static str },
 
-        // Register the standard instruction set
-        registry.register(Arc::new(InstructionSet::standard()));
+    #[error("{opcode} takes no operand")]
+    #[diagnostic(code(ram::operand::unexpected))]
+    Unexpected { opcode: &'static str },
 
-        registry
-    }
-
-    /// Register an instruction set
-    pub fn register(&mut self, set: Arc<InstructionSet>) {
-        self.sets.insert(set.name.clone(), set);
-    }
-
-    /// Get an instruction set by name
-    pub fn get(&self, name: &str) -> Option<Arc<InstructionSet>> {
-        self.sets.get(name).map(|entry| entry.value().clone())
-    }
-
-    /// Check if the registry contains an instruction set
-    pub fn contains(&self, name: &str) -> bool {
-        self.sets.contains_key(name)
-    }
-
-    /// Get all instruction set names
-    pub fn names(&self) -> impl Iterator<Item = String> + '_ {
-        self.sets.iter().map(|entry| entry.key().clone())
-    }
-
-    /// Get all instruction sets
-    pub fn sets(&self) -> impl Iterator<Item = Arc<InstructionSet>> + '_ {
-        self.sets.iter().map(|entry| entry.value().clone())
-    }
+    #[error("{opcode} does not take {kind} operands")]
+    #[diagnostic(code(ram::operand::wrong_kind))]
+    WrongKind { opcode: &'static str, kind: OperandKind },
 }
 
-impl Default for InstructionSetRegistry {
-    fn default() -> Self {
-        Self::new()
-    }
+/// A plugin that [`InstructionSet::with_plugin`] refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+pub enum PluginError {
+    #[error("plugin `{plugin}` adds {name}, which the instruction set already has")]
+    Duplicate { plugin: &'static str, name: &'static str },
+
+    #[error("plugin `{plugin}` lets {name} take a label, which has no value")]
+    LabelOperand { plugin: &'static str, name: &'static str },
 }
 
-/// The global instruction set registry
-pub static INSTRUCTION_SET_REGISTRY: Lazy<InstructionSetRegistry> =
-    Lazy::new(InstructionSetRegistry::new);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::operand::Register;
+
+    const DOUBLE: CustomInstruction = CustomInstruction {
+        name: "DOUBLE",
+        doc: "Double the accumulator.",
+        action: Action::Unary(|acc| Ok(acc * 2)),
+    };
+
+    fn plugin(instructions: &'static [CustomInstruction]) -> Plugin {
+        Plugin { name: "test", instructions }
+    }
+
+    #[test]
+    fn finds_standard_and_custom_instructions_in_any_case() {
+        let set = InstructionSet::standard().with_plugin(plugin(&[DOUBLE])).unwrap();
+        assert!(matches!(set.opcode("jmp"), Some(Opcode::Standard(Mnemonic::Jump))));
+        assert!(
+            matches!(set.opcode("double"), Some(Opcode::Custom(custom)) if custom.name == "DOUBLE")
+        );
+        assert!(set.opcode("TRIPLE").is_none());
+        assert_eq!(set.opcodes().count(), Mnemonic::ALL.len() + 1);
+    }
+
+    #[test]
+    fn refuses_plugins_that_clash_or_take_labels() {
+        const LOAD: CustomInstruction = CustomInstruction { name: "load", ..DOUBLE };
+        const GOTO: CustomInstruction = CustomInstruction {
+            name: "GOTO",
+            doc: "Not a real instruction.",
+            action: Action::Binary { operands: &[OperandKind::Label], run: |acc, _| Ok(acc) },
+        };
+        let standard = InstructionSet::standard;
+        assert_eq!(
+            standard().with_plugin(plugin(&[LOAD])).unwrap_err(),
+            PluginError::Duplicate { plugin: "test", name: "load" }
+        );
+        assert_eq!(
+            standard().with_plugin(plugin(&[DOUBLE, DOUBLE])).unwrap_err(),
+            PluginError::Duplicate { plugin: "test", name: "DOUBLE" }
+        );
+        assert_eq!(
+            standard().with_plugin(plugin(&[GOTO])).unwrap_err(),
+            PluginError::LabelOperand { plugin: "test", name: "GOTO" }
+        );
+    }
+
+    #[test]
+    fn checks_operands_against_the_table() {
+        let store = Opcode::Standard(Mnemonic::Store);
+        let halt = Opcode::Standard(Mnemonic::Halt);
+        let r1 = Operand::Direct(Register::new(1));
+        assert_eq!(store.check(Some(&r1)), Ok(()));
+        assert_eq!(
+            store.check(Some(&Operand::Immediate(1))),
+            Err(OperandError::WrongKind { opcode: "STORE", kind: OperandKind::Immediate })
+        );
+        assert_eq!(store.check(None), Err(OperandError::Missing { opcode: "STORE" }));
+        assert_eq!(halt.check(None), Ok(()));
+        assert_eq!(halt.check(Some(&r1)), Err(OperandError::Unexpected { opcode: "HALT" }));
+    }
+}

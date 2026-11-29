@@ -7,6 +7,7 @@ use std::default::Default;
 use std::fmt;
 use std::sync::Arc;
 
+use ram_core::{Operand, Register};
 use ram_syntax::AstNode;
 
 use crate::expr::ExprId;
@@ -156,6 +157,87 @@ pub struct Label {
 
     /// Source span for this label
     pub span: std::ops::Range<usize>,
+}
+
+impl Body {
+    /// The expression with this id. Lowering stores each expression at the
+    /// index its id names.
+    pub fn expr(&self, id: ExprId) -> Option<&Expr> {
+        self.exprs.get(id.0 as usize)
+    }
+
+    /// The label this body defines with the given local id.
+    pub fn label(&self, id: LocalDefId) -> Option<&Label> {
+        self.labels.iter().find(|label| label.id == id)
+    }
+
+    /// Reads an operand expression as the operand the program wrote.
+    ///
+    /// The instruction checks in `hir_analysis` and the compiler in `ram_vm`
+    /// both start here, so they agree on what every operand means.
+    pub fn operand(&self, id: ExprId) -> Result<Operand<'_>, InvalidOperand> {
+        let expr = self.expr(id).ok_or(InvalidOperand::Unsupported)?;
+        match &expr.kind {
+            ExprKind::Literal(Literal::Int(number)) => Ok(Operand::Immediate(*number)),
+            ExprKind::Literal(Literal::Label(name)) => Ok(Operand::Label(name)),
+            ExprKind::Literal(Literal::String(text)) => {
+                Err(InvalidOperand::NotANumber(text.clone()))
+            }
+            ExprKind::LabelRef(label_ref) => self
+                .label(label_ref.label_id.local_id)
+                .map(|label| Operand::Label(&label.name))
+                .ok_or(InvalidOperand::Unsupported),
+            ExprKind::MemoryRef(memory_ref) => self.memory_operand(memory_ref),
+            ExprKind::InstructionCall(_) | ExprKind::ArrayAccess(_) => {
+                Err(InvalidOperand::Unsupported)
+            }
+        }
+    }
+
+    fn memory_operand(&self, memory_ref: &MemoryRef) -> Result<Operand<'_>, InvalidOperand> {
+        let address = self.expr(memory_ref.address).ok_or(InvalidOperand::Unsupported)?;
+        match (&memory_ref.mode, &address.kind) {
+            (AddressingMode::Direct, ExprKind::Literal(Literal::Int(number))) => {
+                register(*number).map(Operand::Direct)
+            }
+            (AddressingMode::Indirect, ExprKind::Literal(Literal::Int(number))) => {
+                register(*number).map(Operand::Indirect)
+            }
+            (AddressingMode::Direct, ExprKind::ArrayAccess(access)) => {
+                let base = self.int(access.array).ok_or(InvalidOperand::Unsupported)?;
+                let index = self.int(access.index).ok_or(InvalidOperand::Unsupported)?;
+                Ok(Operand::Indexed { base, index: register(index)? })
+            }
+            _ => Err(InvalidOperand::Unsupported),
+        }
+    }
+
+    fn int(&self, id: ExprId) -> Option<i64> {
+        match self.expr(id)?.kind {
+            ExprKind::Literal(Literal::Int(number)) => Some(number),
+            _ => None,
+        }
+    }
+}
+
+fn register(number: i64) -> Result<Register, InvalidOperand> {
+    Register::try_from(number).map_err(|_| InvalidOperand::NotARegister(number))
+}
+
+/// An operand expression that no instruction can take.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+pub enum InvalidOperand {
+    #[error("register {0} does not exist")]
+    #[diagnostic(code(ram::operand::no_such_register), help("registers run from 0 to 65535"))]
+    NotARegister(i64),
+
+    #[error("`{0}` is not a number")]
+    #[diagnostic(code(ram::operand::not_a_number))]
+    NotANumber(String),
+
+    #[error("this operand form is not supported")]
+    #[diagnostic(code(ram::operand::unsupported), help("write `=5`, `5`, `*5`, `2[3]` or a label"))]
+    Unsupported,
 }
 
 /// Query implementation for retrieving a body from the database

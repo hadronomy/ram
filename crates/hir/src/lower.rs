@@ -9,7 +9,6 @@ use std::collections::HashMap;
 use base_db::input::FileId;
 use cstree::text::TextRange;
 use hir_def::item_tree::ItemTree;
-use ram_core::instruction::InstructionKind;
 use ram_syntax::{AstNode, SyntaxKind, ast};
 use tracing::{error, warn};
 
@@ -276,9 +275,6 @@ impl HirCollector {
             .ok_or_else(|| HirError::MissingOpcode(instruction.syntax().text_range()))?;
 
         let opcode = opcode_token.text().to_string().to_uppercase();
-
-        // Validate opcode if needed (optional).
-        let _kind = InstructionKind::from_name(&opcode);
 
         // Lower the operand, if present.
         let mut operand_exprs = Vec::new();

@@ -1,22 +1,28 @@
-//! RAM virtual machine implementation
+//! The RAM virtual machine.
 //!
-//! This crate implements the RAM virtual machine, which can execute RAM programs.
-//! It provides a convenient API for creating and running RAM programs.
+//! [`Program::compile`] checks a HIR body against an
+//! [`InstructionSet`](ram_core::InstructionSet) once and resolves its labels.
+//! [`Machine::run`] then executes the result with no lookups and no operand
+//! checks left to do.
+//!
+//! ```
+//! # use ram_vm::{Machine, Program, Tape};
+//! # fn run(program: &Program) -> Result<(), ram_core::Fault> {
+//! let mut tape = Tape::new(vec![2, 3]);
+//! let halted = Machine::new(program).run(&mut tape)?;
+//! println!("{} steps, output {:?}", halted.steps, tape.output);
+//! # Ok(())
+//! # }
+//! ```
 
-pub mod db;
-pub mod io;
-pub mod memory;
-pub mod program;
-pub mod runner;
+mod machine;
+mod program;
+mod storage;
+mod tape;
 #[cfg(test)]
 mod tests;
-pub mod vm;
 
-pub use crate::db::{VmDatabase, VmDatabaseImpl};
-pub use crate::io::{Input, Output, VecInput, VecOutput};
-pub use crate::memory::Memory;
-pub use crate::program::Program;
-pub use crate::runner::{
-    RunResult, run_program, run_program_with_max_iterations, run_program_with_registers,
-};
-pub use crate::vm::{VirtualMachine, VirtualMachineBuilder};
+pub use crate::machine::{Halted, Machine};
+pub use crate::program::{CompileError, CompileErrorKind, Op, Program, Target, Value};
+pub use crate::storage::{Heap, Registers};
+pub use crate::tape::Tape;

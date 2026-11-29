@@ -4,7 +4,8 @@ use std::io::Write;
 use std::path::Path;
 
 use miette::{IntoDiagnostic, Result, miette};
-use ram_vm::{VecInput, VecOutput, VirtualMachine, VmDatabaseImpl};
+use ram_core::InstructionSet;
+use ram_vm::{Machine, Program, Tape};
 
 use crate::language;
 
@@ -50,23 +51,15 @@ pub fn run_program(
             .collect::<Result<Vec<i64>>>()?
     };
 
-    let input = VecInput::new(values);
-    let output = VecOutput::new();
+    let program = Program::compile(&body, &InstructionSet::standard())
+        .map_err(|error| miette!("Failed to compile to VM program: {error}"))?;
 
-    // Create a new database for VM execution
-    let db = VmDatabaseImpl::new();
+    let mut tape = Tape::new(values);
+    Machine::new(&program)
+        .run(&mut tape)
+        .map_err(|fault| miette!("Failed to run program: {fault}"))?;
 
-    // Convert the validated HIR Body to a VM Program
-    let program = ram_vm::Program::from_hir(&body, &db)
-        .map_err(|e| miette!("Failed to compile to VM program: {}", e))?;
-
-    // Create a virtual machine
-    let mut vm = VirtualMachine::new(program, input, output, db);
-
-    // Run the program
-    vm.run().map_err(|e| miette!("Failed to run program: {}", e))?;
-
-    println!("Output: {:?}", vm.output.values);
+    println!("Output: {:?}", tape.output);
 
     Ok(())
 }

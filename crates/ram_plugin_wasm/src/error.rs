@@ -40,18 +40,3 @@ impl From<PluginError> for crate::bindings::ram::plugin::types::Error {
         }
     }
 }
-
-/// Convert from ram_core error types to our plugin error type
-impl From<ram_core::error::VmError> for PluginError {
-    fn from(error: ram_core::error::VmError) -> Self {
-        match error {
-            ram_core::error::VmError::InvalidInstruction(msg) => {
-                PluginError::UnknownInstruction(msg)
-            }
-            ram_core::error::VmError::InvalidOperand(msg) => {
-                PluginError::ExecutionError(format!("Invalid operand: {msg}"))
-            }
-            _ => PluginError::ExecutionError(format!("VM error: {error}")),
-        }
-    }
-}

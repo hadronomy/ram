@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use hir::body::{Body, Expr, ExprKind, Instruction, Label, Literal};
+use hir::body::{AddressingMode, Body, Expr, ExprKind, Instruction, Label, Literal, MemoryRef};
 use hir::expr::ExprId;
 use hir::ids::LocalDefId;
 
@@ -68,15 +68,22 @@ fn create_test_body() -> Body {
         span: 0..0, // Default span
     });
 
+    // `STORE 30` lowers to a direct memory reference around the literal.
     body.exprs.push(Expr {
         id: ExprId(2),
-        kind: ExprKind::Literal(Literal::Int(30)),
+        kind: ExprKind::MemoryRef(MemoryRef { mode: AddressingMode::Direct, address: ExprId(4) }),
         span: 0..0, // Default span
     });
 
     body.exprs.push(Expr {
         id: ExprId(3),
         kind: ExprKind::Literal(Literal::Label("LOOP".to_string())),
+        span: 0..0, // Default span
+    });
+
+    body.exprs.push(Expr {
+        id: ExprId(4),
+        kind: ExprKind::Literal(Literal::Int(30)),
         span: 0..0, // Default span
     });
 
