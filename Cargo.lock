@@ -1997,6 +1997,7 @@ dependencies = [
 name = "ram_syntax"
 version = "0.1.0-alpha.14"
 dependencies = [
+ "codspeed-criterion-compat",
  "cstree",
  "expect-test",
  "proptest",

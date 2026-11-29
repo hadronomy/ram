@@ -15,8 +15,13 @@ cstree     = { workspace = true }
 ram_parser = { workspace = true }
 
 [dev-dependencies]
-expect-test = { workspace = true }
-proptest    = { workspace = true }
+codspeed-criterion-compat = "6.1.0"
+expect-test               = { workspace = true }
+proptest                  = { workspace = true }
+
+[[bench]]
+harness = false
+name    = "syntax"
 
 [lints]
 workspace = true
