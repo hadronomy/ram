@@ -7,6 +7,8 @@ use clap::{CommandFactory, Parser};
 use human_panic::{Metadata, setup_panic};
 use miette::*;
 use ram_error::Error;
+use ram_ide::RootDatabase;
+use ram_ide::prelude::*;
 use serde::Serialize;
 use shadow_rs::shadow;
 use tracing::{debug, error};
@@ -125,33 +127,37 @@ async fn handle_command_iner(
             let src = std::fs::read_to_string(program.clone())
                 .into_diagnostic()
                 .wrap_err(format!("Failed to read file: {}", program))?;
-            let language::Checked { parse, body, pipeline, context, errors, .. } =
-                language::parse_program(&src);
+            let db = RootDatabase::default();
+            let file = File::new(&db, program.clone().into(), src.clone());
 
             // Report any errors
-            for error in errors {
-                eprintln!("{:?}", error);
+            let diagnostics = file.diagnostics(&db);
+            if !diagnostics.is_empty() {
+                let report = ram_diagnostics::convert_errors(&src, diagnostics.to_vec());
+                eprintln!("{:?}", miette::Error::new(report));
             }
 
             if ast {
-                print!("{}", parse.debug_tree());
+                print!("{}", file.parse(&db).debug_tree());
             }
 
             if reprint {
-                println!("{}", parse.syntax());
+                println!("{}", file.parse(&db).syntax());
             }
 
             if show_hir {
-                print!("{}", body.display());
+                print!("{}", file.body(&db).display());
             }
 
             if show_cfg {
                 // Get the control flow graph from the context
-                if let Ok(cfg) =
-                    context.get_result::<hir_analysis::analyzers::ControlFlowAnalysis>()
+                let analysis = ram_ide::analysis(&db, file);
+                if let Ok(context) = &analysis
+                    && let Ok(cfg) =
+                        context.get_result::<hir_analysis::analyzers::ControlFlowAnalysis>()
                 {
                     // Convert the CFG to a mermaid diagram with detailed instruction information
-                    let mermaid = cfg.to_mermaid_with_context(&context);
+                    let mermaid = cfg.to_mermaid_with_context(context);
                     open_mermaid(mermaid)?;
                 } else {
                     error!("Failed to get control flow graph from context");
@@ -159,7 +165,7 @@ async fn handle_command_iner(
             }
 
             if show_pipeline {
-                open_mermaid(pipeline.export_dependency_graph(
+                open_mermaid(ram_ide::pipeline().export_dependency_graph(
                     hir_analysis::ExportFormat::Mermaid,
                     &Default::default(),
                 ))?;

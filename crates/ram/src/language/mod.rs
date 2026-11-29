@@ -33,15 +33,10 @@
 //!
 //! ## Implementation
 //!
-//! Parsing lives in `ram_syntax`, which turns text into a lossless syntax tree with
-//! typed views. [`parse_program`] runs it, lowers the tree to HIR and analyzes the
-//! result.
-//!
-//! The module also provides syntax [`highlighting`] definitions for integration with
-//! the Syntect library.
+//! Checking a program is a query on `ram_ide::RootDatabase`. This module
+//! provides syntax [`highlighting`] definitions for integration with the
+//! Syntect library.
 
 pub use highlighting::*;
-pub use parser::*;
 
 pub mod highlighting;
-pub mod parser;

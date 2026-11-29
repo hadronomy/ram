@@ -1,4 +1,4 @@
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 
 use miette::Result;
 use ram_core::InstructionSet;
@@ -9,15 +9,13 @@ use tower_lsp_server::ls_types::{self, *};
 use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 use tracing::{debug, error, info};
 
-use crate::db::FileId;
-
-mod db;
 mod highlighting;
+mod workspace;
 
-use crate::db::LspDatabase;
-use crate::highlighting::{
-    semantic_tokens, semantic_tokens_legend, to_lsp_semantic_tokens,
-};
+use ram_ide::prelude::*;
+
+use crate::highlighting::{semantic_tokens, semantic_tokens_legend, to_lsp_semantic_tokens};
+use crate::workspace::Workspace;
 
 /// The version of the LSP server
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -29,8 +27,8 @@ const RESTART_COMMAND: &str = "ram.server.restart";
 struct Backend {
     /// The LSP client
     client: Client,
-    /// The database for the LSP server
-    db: Arc<RwLock<LspDatabase>>,
+    /// The open files and the database that checks them
+    workspace: Arc<Mutex<Workspace>>,
     /// Flag to indicate if the server should restart
     should_restart: Arc<Mutex<bool>>,
 }
@@ -153,14 +151,8 @@ impl LanguageServer for Backend {
 
         debug!(uri = uri.as_str(), "File opened");
 
-        // Add the file to the database
-        let file_id = {
-            let mut db = self.db.write().unwrap();
-            db.add_file(uri.clone(), &text)
-        };
-
-        // Publish diagnostics
-        self.publish_diagnostics(file_id, uri).await;
+        self.workspace.lock().unwrap().set_text(&uri, text);
+        self.publish_diagnostics(uri).await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
@@ -168,53 +160,30 @@ impl LanguageServer for Backend {
 
         debug!(uri = uri.as_str(), "File changed");
 
-        // Get the file ID
-        let file_id = {
-            let db = self.db.read().unwrap();
-            match db.file_id_for_uri(&uri) {
-                Some(id) => id,
-                None => {
-                    error!(uri = uri.as_str(), "File not found in database");
-                    return;
-                }
-            }
-        };
-
-        // Apply the changes
         {
-            let mut db = self.db.write().unwrap();
-
-            // Get the current text
-            let current_text = match db.file_text(file_id) {
-                Some(text) => text,
-                None => {
-                    error!("File text not found for file ID: {:?}", file_id);
-                    return;
-                }
+            let mut workspace = self.workspace.lock().unwrap();
+            let Some(file) = workspace.file(&uri) else {
+                error!(uri = uri.as_str(), "File not found in database");
+                return;
             };
 
             // Apply the changes to get the new text
-            let mut new_text = current_text;
+            let mut new_text = file.text(&workspace.db).to_owned();
             for change in params.content_changes {
                 if let Some(range) = change.range {
                     // Convert LSP range to string indices
                     let start_pos = position_to_index(&new_text, range.start);
                     let end_pos = position_to_index(&new_text, range.end);
-
-                    // Apply the change
                     new_text.replace_range(start_pos..end_pos, &change.text);
                 } else {
                     // Full document update
                     new_text = change.text;
                 }
             }
-
-            // Update the file in the database
-            db.add_file(uri.clone(), &new_text);
+            workspace.set_text(&uri, new_text);
         }
 
-        // Publish diagnostics
-        self.publish_diagnostics(file_id, uri).await;
+        self.publish_diagnostics(uri).await;
     }
 
     async fn did_save(&self, params: DidSaveTextDocumentParams) {
@@ -222,32 +191,20 @@ impl LanguageServer for Backend {
 
         debug!(uri = uri.as_str(), "File saved");
 
-        // Get the file ID
-        let file_id = {
-            let db = self.db.read().unwrap();
-            match db.file_id_for_uri(&uri) {
-                Some(id) => id,
-                None => {
-                    error!(uri = uri.as_str(), "File not found in database");
-                    return;
-                }
-            }
-        };
-
         // If text is provided, update the file
         if let Some(text) = params.text {
-            let mut db = self.db.write().unwrap();
-            db.add_file(uri.clone(), &text);
+            self.workspace.lock().unwrap().set_text(&uri, text);
         }
 
-        // Publish diagnostics
-        self.publish_diagnostics(file_id, uri).await;
+        self.publish_diagnostics(uri).await;
     }
 
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
         let uri = params.text_document.uri;
 
         debug!(uri = uri.as_str(), "File closed");
+
+        self.workspace.lock().unwrap().close(&uri);
 
         // Clear diagnostics for the file
         self.client.publish_diagnostics(uri.clone(), vec![], None).await;
@@ -267,28 +224,16 @@ impl LanguageServer for Backend {
     ) -> LspResult<Option<SemanticTokensResult>> {
         let uri = params.text_document.uri;
 
-        // Get the file ID and syntax tree - clone what we need to avoid holding locks across await points
-        let parse = {
-            let db = self.db.read().unwrap();
-            let file_id = match db.file_id_for_uri(&uri) {
-                Some(id) => id,
-                None => {
-                    error!(uri = uri.as_str(), "File not found in database");
-                    return Ok(None);
-                }
+        // Tokens are computed under the lock; nothing is held across an await.
+        let tokens = {
+            let workspace = self.workspace.lock().unwrap();
+            let Some(file) = workspace.file(&uri) else {
+                error!(uri = uri.as_str(), "File not found in database");
+                return Ok(None);
             };
-
-            match db.parse_for_file(file_id) {
-                Some(parse) => parse,
-                None => {
-                    error!(uri = uri.as_str(), "Syntax tree not found for file");
-                    return Ok(None);
-                }
-            }
+            semantic_tokens(file.parse(&workspace.db).tree())
         };
 
-        // Get semantic tokens
-        let tokens = semantic_tokens(parse.tree());
         let lsp_tokens = to_lsp_semantic_tokens(tokens);
 
         Ok(Some(SemanticTokensResult::Tokens(lsp_tokens)))
@@ -318,38 +263,21 @@ impl LanguageServer for Backend {
 
 impl Backend {
     /// Publish diagnostics for a file
-    async fn publish_diagnostics(&self, file_id: FileId, uri: Uri) {
-        // Get the diagnostics and file text from the database
-        // We need to clone the data we need so we don't hold the lock across await points
-        let (diagnostics, file_text) = {
-            let db = self.db.read().unwrap();
-            let diags = match db.diagnostics_for_file(file_id) {
-                Some(diags) => diags.clone(),
-                None => {
-                    debug!(uri = uri.as_str(), "No diagnostics found for file");
-                    return;
-                }
+    async fn publish_diagnostics(&self, uri: Uri) {
+        // Convert under the lock, so nothing is held across the await below.
+        let lsp_diagnostics = {
+            let workspace = self.workspace.lock().unwrap();
+            let Some(file) = workspace.file(&uri) else {
+                debug!(uri = uri.as_str(), "No diagnostics found for file");
+                return;
             };
-
-            let text = match db.file_text(file_id) {
-                Some(text) => text.to_string(),
-                None => {
-                    error!("File text not found for file ID: {:?}", file_id);
-                    return;
-                }
-            };
-
-            (diags, text)
+            let text = file.text(&workspace.db);
+            file.diagnostics(&workspace.db)
+                .iter()
+                .map(|diagnostic| convert_diagnostic_to_lsp(&uri, text, diagnostic))
+                .collect::<Vec<_>>()
         };
 
-        // Convert to LSP diagnostics
-        let lsp_diagnostics = diagnostics
-            .diagnostics()
-            .iter()
-            .map(|diagnostic| convert_diagnostic_to_lsp(&uri, &file_text, diagnostic))
-            .collect::<Vec<_>>();
-
-        // Publish the diagnostics
         self.client.publish_diagnostics(uri, lsp_diagnostics, None).await;
     }
 }
@@ -483,7 +411,7 @@ pub async fn run() -> Result<()> {
         let (stdin, stdout) = (tokio::io::stdin(), tokio::io::stdout());
 
         // Create the database
-        let db = Arc::new(RwLock::new(LspDatabase::new()));
+        let workspace = Arc::new(Mutex::new(Workspace::default()));
 
         // Create the restart flag
         let should_restart = Arc::new(Mutex::new(false));
@@ -491,7 +419,7 @@ pub async fn run() -> Result<()> {
         // Create the service
         let (service, socket) = LspService::new(|client| Backend {
             client,
-            db: Arc::clone(&db),
+            workspace: Arc::clone(&workspace),
             should_restart: Arc::clone(&should_restart),
         });
 

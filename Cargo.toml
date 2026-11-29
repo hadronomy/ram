@@ -29,7 +29,6 @@ num-traits         = "0.2.19"
 open               = "5.4.5"
 owo-colors         = "4.4.0"
 petgraph           = "0.8.3"
-rustc-hash         = "2.1.3"
 salsa              = "0.28.6"
 shadow-rs          = "2.0.0"
 syntect            = { version = "5.3.0", features = ["default-fancy"] }
@@ -64,6 +63,7 @@ hir_analysis    = { path = "crates/hir_analysis" }
 ram_core        = { path = "crates/ram_core" }
 ram_diagnostics = { path = "crates/ram_diagnostics" }
 ram_error       = { path = "crates/ram_error" }
+ram_ide         = { path = "crates/ram_ide" }
 ram_lsp         = { path = "crates/ram_lsp" }
 ram_parser      = { path = "crates/ram_parser" }
 ram_syntax      = { path = "crates/ram_syntax" }

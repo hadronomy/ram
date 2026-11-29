@@ -109,15 +109,18 @@ mod tests {
             .iter()
             .map(|it| (it.delta_line, it.delta_start, it.length, it.token_type))
             .collect();
-        assert_eq!(found, [
-            (0, 0, 4, token_type::FUNCTION), // loop
-            (0, 4, 1, token_type::OPERATOR), // :
-            (0, 2, 4, token_type::KEYWORD),  // LOAD
-            (0, 5, 1, token_type::OPERATOR), // =
-            (0, 1, 1, token_type::NUMBER),   // 5
-            (0, 2, 3, token_type::COMMENT),  // # c
-            (1, 2, 4, token_type::KEYWORD),  // JUMP
-            (0, 5, 4, token_type::FUNCTION), // loop
-        ]);
+        assert_eq!(
+            found,
+            [
+                (0, 0, 4, token_type::FUNCTION), // loop
+                (0, 4, 1, token_type::OPERATOR), // :
+                (0, 2, 4, token_type::KEYWORD),  // LOAD
+                (0, 5, 1, token_type::OPERATOR), // =
+                (0, 1, 1, token_type::NUMBER),   // 5
+                (0, 2, 3, token_type::COMMENT),  // # c
+                (1, 2, 4, token_type::KEYWORD),  // JUMP
+                (0, 5, 4, token_type::FUNCTION), // loop
+            ]
+        );
     }
 }

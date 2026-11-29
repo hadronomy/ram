@@ -9,6 +9,9 @@
 //! changing it gives an equal body, so whatever reads only the body can keep
 //! its result.
 //!
+//! [`FileExt`] gives a [`File`](base_db::File) the same two results as salsa
+//! queries.
+//!
 //! ```
 //! let parse = ram_syntax::parse("loop: LOAD =1\nJUMP loop\n");
 //! let (body, source_map) = hir::lower(parse.tree());
@@ -18,10 +21,12 @@
 
 mod body;
 mod lower;
+mod queries;
 mod source_map;
 
 pub use crate::body::{Body, Broken, Instruction, InstructionId, Label, LabelId, Name};
 pub use crate::lower::lower;
+pub use crate::queries::FileExt;
 pub use crate::source_map::{BodyDiagnostic, BodySourceMap};
 
 #[cfg(test)]

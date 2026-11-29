@@ -8,10 +8,9 @@ use hir::{BodySourceMap, InstructionId};
 use miette::{
     Diagnostic, IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette,
 };
-use ram_core::InstructionSet;
-use ram_vm::{Machine, Program, Tape};
-
-use crate::language;
+use ram_ide::RootDatabase;
+use ram_ide::prelude::*;
+use ram_vm::{Machine, Tape};
 
 /// Run a RAM program from a file path
 pub fn run_program(
@@ -22,18 +21,15 @@ pub fn run_program(
     // Read the program file
     let program_text = std::fs::read_to_string(program_path).into_diagnostic()?;
 
-    // Parse and Validate using the full language pipeline
-    // This runs lexer -> parser -> hir lowering -> analysis pipeline
-    let language::Checked { body, source_map, errors, .. } = language::parse_program(&program_text);
+    let db = RootDatabase::default();
+    let file = File::new(&db, program_path.to_owned(), program_text.clone());
 
-    // Check for validation errors
-    if !errors.is_empty() {
-        // Print all errors
-        for error in &errors {
-            eprintln!("{:?}", error);
-        }
-        // Fail the run command
-        return Err(miette!("Program validation failed with {} errors", errors.len()));
+    // A program runs only when nothing is wrong with it.
+    let diagnostics = file.diagnostics(&db);
+    if !diagnostics.is_empty() {
+        let report = ram_diagnostics::convert_errors(&program_text, diagnostics.to_vec());
+        eprintln!("{:?}", miette::Error::new(report));
+        return Err(miette!("Program validation failed with {} errors", diagnostics.len()));
     }
 
     // Determine input values: use provided CLI args or prompt interactively
@@ -56,25 +52,23 @@ pub fn run_program(
     };
 
     let source = || NamedSource::new(program_path.display().to_string(), program_text.clone());
-    let program = match Program::compile(&body, &InstructionSet::standard()) {
+    let source_map = file.source_map(&db);
+    let program = match file.program(&db) {
         Ok(program) => program,
         Err(error) => {
-            eprintln!(
-                "{:?}",
-                at_instruction(&error, &source_map, Some(error.instruction), source())
-            );
+            eprintln!("{:?}", at_instruction(error, source_map, Some(error.instruction), source()));
             return Err(miette!("the program does not compile"));
         }
     };
 
     let mut tape = Tape::new(values);
-    let outcome = Machine::new(&program).run(&mut tape);
+    let outcome = Machine::new(program).run(&mut tape);
     println!("Output: {:?}", tape.output);
 
     if let Err(fault) = outcome {
         // The op at `pc` is the body's instruction at the same index.
-        let instruction = body.instructions().nth(fault.pc.index()).map(|(id, _)| id);
-        eprintln!("{:?}", at_instruction(&fault, &source_map, instruction, source()));
+        let instruction = file.body(&db).instructions().nth(fault.pc.index()).map(|(id, _)| id);
+        eprintln!("{:?}", at_instruction(&fault, source_map, instruction, source()));
         return Err(miette!("the program stopped with a fault"));
     }
     Ok(())

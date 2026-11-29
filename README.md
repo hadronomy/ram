@@ -206,6 +206,8 @@ graph TD
 
 ### Pipeline Stages
 
+Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`, which the CLI and the language server share. A source file is the only input. Each query result is memoized, and after an edit salsa computes again only the results whose inputs changed. `use ram_ide::prelude::*` brings every query into scope: `file.parse(db)`, `file.body(db)`, `file.program(db)` and `file.diagnostics(db)`.
+
 1.  **Lexer** (`ram_parser::Lexed`): Splits the source text into tokens. Each token is a kind and a start offset; no text is copied.
 
 2.  **Parser** (`ram_parser::parse`): A recursive descent parser that reads token kinds and writes a flat list of events. It skips whitespace and comments, and it recovers from errors line by line.

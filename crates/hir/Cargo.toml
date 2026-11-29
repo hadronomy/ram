@@ -11,10 +11,12 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
+base_db.workspace    = true
 la-arena.workspace   = true
 miette.workspace     = true
 ram_core.workspace   = true
 ram_syntax.workspace = true
+salsa.workspace      = true
 thiserror.workspace  = true
 
 [dev-dependencies]

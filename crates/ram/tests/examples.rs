@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 
 use expect_test::expect_file;
 use miette::{GraphicalReportHandler, GraphicalTheme};
-use ram_core::InstructionSet;
-use ram_vm::{Machine, Program, Tape};
+use ram_ide::RootDatabase;
+use ram_ide::prelude::*;
+use ram_vm::{Machine, Tape};
 
 /// Enough values for every example: a size of 5, then the elements.
 const INPUT: [i64; 10] = [5, 9, 3, 7, 1, 4, 8, 2, 6, 0];
@@ -29,27 +30,28 @@ fn examples() {
     for path in paths {
         let text = std::fs::read_to_string(&path).unwrap();
         let name = path.file_stem().unwrap().to_str().unwrap();
-        expect_file![format!("examples/{name}.txt")].assert_eq(&report(&text));
+        expect_file![format!("examples/{name}.txt")].assert_eq(&report(&path, text));
     }
 }
 
-fn report(text: &str) -> String {
+fn report(path: &Path, text: String) -> String {
     let mut out = String::new();
-    let ramlang::language::Checked { body, errors, .. } = ramlang::language::parse_program(text);
-    let handler =
-        GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor()).with_width(100);
-    for error in &errors {
-        handler.render_report(&mut out, error.as_ref()).unwrap();
-    }
-    if !errors.is_empty() {
+    let db = RootDatabase::default();
+    let file = File::new(&db, path.to_owned(), text);
+    let diagnostics = file.diagnostics(&db);
+    if !diagnostics.is_empty() {
+        let report = ram_diagnostics::convert_errors(file.text(&db), diagnostics.to_vec());
+        let handler =
+            GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor()).with_width(100);
+        handler.render_report(&mut out, &report).unwrap();
         return out;
     }
 
-    match Program::compile(&body, &InstructionSet::standard()) {
+    match file.program(&db) {
         Err(error) => writeln!(out, "compile error: {error}").unwrap(),
         Ok(program) => {
             let mut tape = Tape::new(INPUT.to_vec());
-            let outcome = Machine::new(&program).run_for(&mut tape, MAX_STEPS);
+            let outcome = Machine::new(program).run_for(&mut tape, MAX_STEPS);
             writeln!(out, "output: {:?}", tape.output).unwrap();
             match outcome {
                 Ok(halted) => writeln!(out, "halted after {} steps", halted.steps).unwrap(),

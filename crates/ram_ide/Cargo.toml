@@ -1,0 +1,26 @@
+[package]
+name = "ram_ide"
+
+publish.workspace = true
+
+authors.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
+
+[dependencies]
+base_db.workspace         = true
+hir.workspace             = true
+hir_analysis.workspace    = true
+ram_core.workspace        = true
+ram_diagnostics.workspace = true
+ram_vm.workspace          = true
+salsa.workspace           = true
+
+[dev-dependencies]
+expect-test.workspace = true
+
+[lints]
+workspace = true

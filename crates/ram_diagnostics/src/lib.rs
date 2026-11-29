@@ -34,7 +34,7 @@ use std::ops::Range;
 
 /// A diagnostic type used during compilation.
 /// This is compatible with ariadne's Report type and can be converted to ram_error::SingleParserError.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     /// The error message.
     pub message: String,

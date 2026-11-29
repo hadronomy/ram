@@ -52,6 +52,7 @@ open            = { workspace = true }
 ram_core        = { workspace = true }
 ram_diagnostics = { workspace = true }
 ram_error       = { workspace = true }
+ram_ide         = { workspace = true }
 ram_lsp         = { workspace = true }
 ram_syntax      = { workspace = true }
 ram_vm          = { workspace = true }
