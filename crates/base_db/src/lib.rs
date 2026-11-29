@@ -19,26 +19,6 @@ pub use {indexmap, la_arena, salsa, typed_arena};
 pub use crate::change::FileChange;
 pub use crate::input::{FileId, SourceRoot, SourceRootId};
 
-/// Macro for implementing interned keys
-#[macro_export]
-macro_rules! impl_intern_key {
-    ($id:ident, $loc:ident) => {
-        #[salsa::interned(no_debug, no_lifetime)]
-        pub struct $id {
-            pub loc: $loc,
-        }
-
-        // If we derive this salsa prints the values recursively, and this causes us to blow.
-        impl ::std::fmt::Debug for $id {
-            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                f.debug_tuple(stringify!($id))
-                    .field(&format_args!("{:04x}", self.0.as_u32()))
-                    .finish()
-            }
-        }
-    };
-}
-
 /// Default LRU cache capacity for file text
 pub const DEFAULT_FILE_TEXT_LRU_CAP: u16 = 16;
 
@@ -157,19 +137,6 @@ impl Files {
                 vacant.insert(file_source_root);
             }
         }
-    }
-}
-
-/// A file ID that can be interned in the salsa database
-#[salsa::interned(no_lifetime)]
-pub struct InternedFileId {
-    pub file_id: FileId,
-}
-
-impl InternedFileId {
-    /// Get the file ID
-    pub fn get(&self, db: &dyn salsa::Database) -> FileId {
-        self.file_id(db)
     }
 }
 
