@@ -48,7 +48,7 @@ fn test_simple_program() {
 
     // Check the final state
     assert_eq!(vm.accumulator(), 8, "Accumulator should be 8");
-    assert_eq!(vm.get_memory(1).unwrap(), 8, "Memory[1] should be 8");
+    assert_eq!(vm.get_register(1).unwrap(), 8, "Register 1 should be 8");
 
     // Check the output
     let output = vm.output.values;
