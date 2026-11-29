@@ -20,7 +20,12 @@ ram_vm.workspace          = true
 salsa.workspace           = true
 
 [dev-dependencies]
-expect-test.workspace = true
+codspeed-criterion-compat = "6.1.0"
+expect-test.workspace     = true
+
+[[bench]]
+harness = false
+name    = "check"
 
 [lints]
 workspace = true

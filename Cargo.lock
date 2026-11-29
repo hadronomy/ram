@@ -1930,6 +1930,7 @@ name = "ram_ide"
 version = "0.1.0-alpha.14"
 dependencies = [
  "base_db",
+ "codspeed-criterion-compat",
  "expect-test",
  "hir",
  "hir_analysis",
