@@ -8,15 +8,17 @@
 
 use std::cell::Cell;
 use std::ops::Range;
+use std::sync::Arc;
 
 use drop_bomb::DropBomb;
-use ram_syntax::SyntaxKind;
 use ram_syntax::SyntaxKind::*;
+use ram_syntax::{AstNode, Program, ResolvedNode, SyntaxKind};
 
 use crate::diagnostic::{Diagnostic, DiagnosticBuilder, DiagnosticKind};
 use crate::event::Event;
 use crate::grammar;
-use crate::lexer::{Lexer, Token};
+use crate::lexer::Lexed;
+use crate::tree_builder::build_tree;
 
 /// The maximum number of steps the parser will take before giving up.
 const PARSER_STEP_LIMIT: usize = 100_000;
@@ -24,22 +26,37 @@ const PARSER_STEP_LIMIT: usize = 100_000;
 /// EOF (end of file) token is used to indicate that there are no more tokens.
 const EOF: SyntaxKind = SyntaxKind::EOF;
 
-/// Parse RAM assembly code into a sequence of events and diagnostics.
+/// A syntax tree and the errors found while building it.
 ///
-/// The events can be used to build a syntax tree using the `build_tree` function.
-pub fn parse(source: &str) -> (Vec<Event>, Vec<Diagnostic>) {
-    // Tokenize the source text
-    let mut lexer = Lexer::new(source);
-    let tokens = lexer.tokenize();
+/// Parsing never fails. Text the grammar cannot place still goes into the
+/// tree, so the tree always holds the whole text.
+#[derive(Debug, Clone)]
+pub struct Parse {
+    root: ResolvedNode,
+    errors: Arc<[Diagnostic]>,
+}
 
-    // Create the input and parser
-    let input = Input::new(tokens);
-    let mut parser = Parser::new(&input);
+impl Parse {
+    pub fn syntax(&self) -> &ResolvedNode {
+        &self.root
+    }
 
+    pub fn program(&self) -> Program {
+        Program::cast(self.root.clone()).expect("the root is always a program")
+    }
+
+    pub fn errors(&self) -> &[Diagnostic] {
+        &self.errors
+    }
+}
+
+/// Parses RAM assembly text.
+pub fn parse(text: &str) -> Parse {
+    let lexed = Lexed::new(text);
+    let mut parser = Parser::new(&lexed);
     grammar::entry::top::program(&mut parser);
-
-    // Return the events and errors
-    parser.finish()
+    let (events, errors) = parser.finish();
+    Parse { root: build_tree(&lexed, &events), errors: errors.into() }
 }
 
 /// Convert internal Diagnostic to ram_error types.
@@ -55,7 +72,7 @@ pub fn convert_errors(source: &str, errors: Vec<Diagnostic>) -> ram_error::Repor
 /// constructing the parse tree.
 pub struct Parser<'t> {
     /// The input tokens.
-    inp: &'t Input,
+    inp: &'t Lexed<'t>,
     /// Current position in the token stream.
     pos: usize,
     /// The events produced by the parser.
@@ -68,12 +85,12 @@ pub struct Parser<'t> {
 
 impl<'t> Parser<'t> {
     /// Create a new parser for the given tokens.
-    pub fn new(inp: &'t Input) -> Parser<'t> {
+    pub(crate) fn new(inp: &'t Lexed<'t>) -> Parser<'t> {
         Parser { inp, pos: 0, events: Vec::new(), errors: Vec::new(), steps: Cell::new(0) }
     }
 
     /// Extract the events produced by the parser.
-    pub fn finish(self) -> (Vec<Event>, Vec<Diagnostic>) {
+    pub(crate) fn finish(self) -> (Vec<Event>, Vec<Diagnostic>) {
         (self.events, self.errors)
     }
 
@@ -96,12 +113,12 @@ impl<'t> Parser<'t> {
 
     /// Returns the text of the current token.
     pub(crate) fn token_text(&self) -> &str {
-        self.inp.token(self.pos).map_or("", |t| &t.text)
+        if self.pos < self.inp.len() { self.inp.text(self.pos) } else { "" }
     }
 
     /// Returns the span of the current token.
     pub(crate) fn token_span(&self) -> Range<usize> {
-        self.inp.token(self.pos).map_or(0..0, |t| t.span.clone())
+        if self.pos < self.inp.len() { self.inp.range(self.pos) } else { 0..0 }
     }
 
     /// Checks if the current token is `kind`.
@@ -245,7 +262,7 @@ impl<'t> Parser<'t> {
     /// belong to the same node.
     pub(crate) fn start(&mut self) -> Marker {
         let pos = u32::try_from(self.events.len()).expect("Too many parser events");
-        self.push_event(Event::Placeholder { kind_slot: ROOT });
+        self.push_event(Event::Tombstone);
         Marker::new(pos)
     }
 
@@ -355,13 +372,8 @@ impl<'t> Parser<'t> {
     }
 
     fn do_bump(&mut self) {
-        // Get the current token and create an AddToken event
-        if let Some(token) = self.inp.token(self.pos) {
-            self.push_event(Event::AddToken {
-                kind: token.kind,
-                text: token.text.clone(),
-                span: token.span.clone(),
-            });
+        if self.pos < self.inp.len() {
+            self.push_event(Event::Token);
         }
         self.pos += 1;
         self.steps.set(0);
@@ -417,10 +429,8 @@ impl<'t> Parser<'t> {
                 return None;
             }
 
-            if predicate(kind)
-                && let Some(token) = self.inp.token(pos)
-            {
-                return Some((pos, token.span.clone()));
+            if predicate(kind) {
+                return Some((pos, self.inp.range(pos)));
             }
 
             pos += 1;
@@ -449,30 +459,6 @@ impl<'t> Parser<'t> {
     #[deprecated(note = "Use [`crate::grammar::entry::top::program`] instead")]
     pub(crate) fn parse_program(&mut self) {
         grammar::entry::top::program(self);
-    }
-}
-
-/// Input to the parser - a sequence of tokens.
-#[derive(Debug)]
-pub struct Input {
-    /// The tokens in the input.
-    tokens: Vec<Token>,
-}
-
-impl Input {
-    /// Create a new input from a sequence of tokens.
-    pub fn new(tokens: Vec<Token>) -> Self {
-        Self { tokens }
-    }
-
-    /// Get the kind of token at the given position.
-    fn kind(&self, pos: usize) -> SyntaxKind {
-        self.tokens.get(pos).map_or(EOF, |t| t.kind)
-    }
-
-    /// Get a reference to the token at the given position.
-    fn token(&self, pos: usize) -> Option<&Token> {
-        self.tokens.get(pos)
     }
 }
 
@@ -524,13 +510,9 @@ impl Marker {
     pub fn complete(mut self, p: &mut Parser<'_>, kind: SyntaxKind) -> CompletedMarker {
         self.bomb.defuse();
         let idx = self.pos as usize;
-        match &mut p.events[idx] {
-            Event::Placeholder { kind_slot } => {
-                *kind_slot = kind;
-            }
-            _ => unreachable!(),
-        }
-        p.push_event(Event::FinishNode);
+        debug_assert_eq!(p.events[idx], Event::Tombstone, "a marker is completed once");
+        p.events[idx] = Event::Start { kind };
+        p.push_event(Event::Finish);
         CompletedMarker::new(self.pos, kind)
     }
 
@@ -539,12 +521,9 @@ impl Marker {
     pub fn abandon(mut self, p: &mut Parser<'_>) {
         self.bomb.defuse();
         let idx = self.pos as usize;
+        // The event stays a tombstone unless nothing came after it.
         if idx == p.events.len() - 1 {
-            // If this is the last event, just pop it
             p.events.pop();
-        } else {
-            // Otherwise replace it with a Tombstone
-            p.events[idx] = Event::Tombstone;
         }
     }
 }
@@ -558,25 +537,6 @@ pub struct CompletedMarker {
 impl CompletedMarker {
     fn new(start_pos: u32, kind: SyntaxKind) -> Self {
         Self { start_pos, kind }
-    }
-
-    /// This method allows to create a new node which starts
-    /// *before* the current one. That is, parser could start
-    /// node `A`, then complete it, and then after parsing the
-    /// whole `A`, decide that it should have started some node
-    /// `B` before starting `A`. `precede` allows to do exactly
-    /// that.
-    pub fn precede(self, p: &mut Parser<'_>) -> Marker {
-        let new_pos = p.start();
-        let idx = self.start_pos as usize;
-        match &mut p.events[idx] {
-            Event::Placeholder { kind_slot: _ } => {
-                p.events[idx] =
-                    Event::StartNodeBefore { kind: self.kind, before_pos: new_pos.pos as usize };
-            }
-            _ => unreachable!(),
-        }
-        new_pos
     }
 
     /// Returns the kind of syntax tree node this marker represents.

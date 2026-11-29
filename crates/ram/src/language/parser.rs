@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use hir_analysis::{AnalysisContext, AnalysisPipeline};
-use ram_parser::{AstNode, Program, SyntaxNode, build_tree, convert_errors, parse};
+use ram_parser::{AstNode, Program, convert_errors, parse};
 
 /// Create a parser for RAM assembly language.
 ///
@@ -25,14 +25,9 @@ pub fn parser()
 pub fn parse_program(
     source: &str,
 ) -> (Program, hir::body::Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>) {
-    // Parse the source text using our recursive descent parser
-    let (events, errors) = parse(source);
-    let mut errors = errors;
-
-    // Convert the events into a syntax tree
-    let (tree, cache) = build_tree(events);
-    let syntax_node = SyntaxNode::new_root_with_resolver(tree, cache);
-    let program = Program::cast(syntax_node).expect("Failed to cast root node to Program");
+    let parse = parse(source);
+    let mut errors = parse.errors().to_vec();
+    let program = parse.program();
     // Create a file ID for this program
     let file_id = base_db::input::FileId(0);
 

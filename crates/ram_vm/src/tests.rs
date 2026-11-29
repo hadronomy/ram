@@ -3,15 +3,13 @@ use hir::ids::DefId;
 use hir_def::item_tree::ItemTree;
 use ram_core::examples::math_plugin::MATH;
 use ram_core::{Fault, FaultKind, InstructionSet, OperandError, OperandKind, Pc, Register};
-use ram_syntax::{AstNode, SyntaxNode};
 
 use crate::{CompileErrorKind, Halted, Machine, Program, Tape};
 
 fn compile_with(source: &str, set: &InstructionSet) -> Result<Program, CompileErrorKind> {
-    let (events, errors) = ram_parser::parse(source);
-    assert!(errors.is_empty(), "{source:?} does not parse: {errors:?}");
-    let (tree, cache) = ram_parser::build_tree(events);
-    let root = ram_syntax::Program::cast(SyntaxNode::new_root_with_resolver(tree, cache)).unwrap();
+    let parse = ram_parser::parse(source);
+    assert!(parse.errors().is_empty(), "{source:?} does not parse: {:?}", parse.errors());
+    let root = parse.program();
     let file = FileId(0);
     let item_tree = ItemTree::lower(&root, file);
     let body = hir::lower::lower_program(&root, DefId::default(), file, &item_tree).unwrap();

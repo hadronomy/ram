@@ -9,7 +9,7 @@ use hir_analysis::{
 };
 use ram_diagnostics::DiagnosticCollection;
 use ram_parser::parse;
-use ram_syntax::{AstNode, Program, ResolvedNode, SyntaxNode};
+use ram_syntax::{AstNode, Program, ResolvedNode};
 use tower_lsp_server::ls_types::Uri;
 
 /// A file ID for the LSP database
@@ -93,37 +93,13 @@ impl LspDatabase {
 
     /// Update the syntax tree and diagnostics for a file
     fn update_file_analysis(&mut self, file_id: FileId, text: &str) {
-        // Parse the file
-        let (events, parser_diagnostics) = parse(text);
-
-        // Build the syntax tree
-        let (green_node, interner) = ram_parser::build_tree(events);
-        let syntax_tree = SyntaxNode::new_root_with_resolver(green_node, interner);
-
-        // Store the syntax tree
+        let parse = parse(text);
+        let syntax_tree = parse.syntax().clone();
         self.syntax_trees.insert(file_id, syntax_tree.clone());
 
-        // Create a diagnostic collection
         let mut diagnostic_collection = DiagnosticCollection::new();
-
-        // Convert parser diagnostics to ram_diagnostics::Diagnostic
-        for parser_diag in parser_diagnostics {
-            let ram_diag = ram_diagnostics::Diagnostic {
-                message: parser_diag.message,
-                help: parser_diag.help,
-                labeled_spans: parser_diag.labeled_spans,
-                kind: match parser_diag.kind {
-                    ram_parser::DiagnosticKind::Error => ram_diagnostics::DiagnosticKind::Error,
-                    ram_parser::DiagnosticKind::Warning => ram_diagnostics::DiagnosticKind::Warning,
-                    ram_parser::DiagnosticKind::Advice => ram_diagnostics::DiagnosticKind::Advice,
-                    ram_parser::DiagnosticKind::Custom(name) => {
-                        ram_diagnostics::DiagnosticKind::Custom(name)
-                    }
-                },
-                code: parser_diag.code,
-                notes: parser_diag.notes,
-            };
-            diagnostic_collection.add(ram_diag);
+        for diagnostic in parse.errors() {
+            diagnostic_collection.add(diagnostic.clone());
         }
 
         // Try to perform semantic analysis if the syntax is valid

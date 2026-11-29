@@ -9,18 +9,12 @@ use std::fmt::Write;
 use std::path::Path;
 
 use proptest::prelude::*;
-use ram_syntax::{AstNode, Program, ResolvedNode, SyntaxNode};
-
-fn parse(text: &str) -> (ResolvedNode, Vec<ram_parser::Diagnostic>) {
-    let (events, errors) = ram_parser::parse(text);
-    let (tree, cache) = ram_parser::build_tree(events);
-    (SyntaxNode::new_root_with_resolver(tree, cache), errors)
-}
+use ram_syntax::AstNode;
 
 /// One line per node and token, indented by depth, then one line per error.
 fn dump(text: &str) -> String {
-    let (root, errors) = parse(text);
-    let program = Program::cast(root).expect("the root is always a program");
+    let parse = ram_parser::parse(text);
+    let program = parse.program();
     let mut out = String::new();
     let mut depth = 0;
     for event in program.syntax().preorder_with_tokens() {
@@ -40,7 +34,7 @@ fn dump(text: &str) -> String {
             }
         }
     }
-    for error in errors {
+    for error in parse.errors() {
         let range = error.labeled_spans.first().map_or(0..0, |(span, _)| span.clone());
         writeln!(out, "error {range:?}: {}", error.message).unwrap();
     }
@@ -112,11 +106,11 @@ fn ram_like_text() -> impl Strategy<Value = String> {
 proptest! {
     #[test]
     fn parsing_any_text_keeps_every_byte(text in "(\\PC|\n|\t|\r){0,300}") {
-        prop_assert_eq!(parse(&text).0.to_string(), text);
+        prop_assert_eq!(ram_parser::parse(&text).syntax().to_string(), text);
     }
 
     #[test]
     fn parsing_ram_like_text_keeps_every_byte(text in ram_like_text()) {
-        prop_assert_eq!(parse(&text).0.to_string(), text);
+        prop_assert_eq!(ram_parser::parse(&text).syntax().to_string(), text);
     }
 }

@@ -8,7 +8,6 @@ use std::fmt;
 use std::sync::Arc;
 
 use ram_core::{Operand, Register};
-use ram_syntax::AstNode;
 
 use crate::expr::ExprId;
 use crate::ids::{DefId, LocalDefId};
@@ -253,11 +252,7 @@ pub(crate) fn body_query(db: &dyn crate::db::HirDatabase, def_id: DefId) -> Arc<
     let file_text = db.file_text(file_id).text(db).to_string();
 
     // Parse the file text into an AST Program
-    let (program, _errors) = ram_parser::parse(&file_text);
-    let (tree, cache) = ram_parser::build_tree(program);
-    let syntax_node = ram_syntax::SyntaxNode::new_root_with_resolver(tree, cache);
-    let program =
-        ram_syntax::Program::cast(syntax_node).expect("Failed to cast root node to Program");
+    let program = ram_parser::parse(&file_text).program();
 
     // Lower the AST to HIR
     let body = crate::lower::lower_program(&program, def_id, file_id, &item_tree)

@@ -2,7 +2,6 @@ use base_db::input::FileId;
 use hir::ids::DefId;
 use hir::lower::lower_program;
 use hir_def::item_tree::ItemTree;
-use ram_syntax::{AstNode, ast};
 
 #[test]
 fn test_array_access_lowering() {
@@ -10,15 +9,9 @@ fn test_array_access_lowering() {
     let source = "LOAD 2[3]\n";
 
     // Parse the source into an AST
-    let (events, errors) = ram_parser::parse(source);
-    assert!(errors.is_empty(), "Parse errors: {:?}", errors);
-
-    // Convert events to a syntax tree
-    let (tree, cache) = ram_parser::build_tree(events);
-    let syntax_node = ram_syntax::SyntaxNode::new_root_with_resolver(tree, cache);
-
-    // Extract the AST program
-    let program = ast::Program::cast(syntax_node).unwrap();
+    let parse = ram_parser::parse(source);
+    assert!(parse.errors().is_empty(), "Parse errors: {:?}", parse.errors());
+    let program = parse.program();
 
     // Create a dummy ItemTree
     let item_tree = ItemTree::default();
@@ -59,15 +52,9 @@ fn test_indirect_array_access_lowering() {
     let source = "LOAD *2[3]\n";
 
     // Parse the source into an AST
-    let (events, errors) = ram_parser::parse(source);
-    assert!(errors.is_empty(), "Parse errors: {:?}", errors);
-
-    // Convert events to a syntax tree
-    let (tree, cache) = ram_parser::build_tree(events);
-    let syntax_node = ram_syntax::SyntaxNode::new_root_with_resolver(tree, cache);
-
-    // Extract the AST program
-    let program = ast::Program::cast(syntax_node).unwrap();
+    let parse = ram_parser::parse(source);
+    assert!(parse.errors().is_empty(), "Parse errors: {:?}", parse.errors());
+    let program = parse.program();
 
     // Create a dummy ItemTree
     let item_tree = ItemTree::default();
@@ -110,15 +97,9 @@ fn test_immediate_array_access_lowering() {
     let source = "LOAD #2[3]\n";
 
     // Parse the source into an AST
-    let (events, errors) = ram_parser::parse(source);
-    assert!(errors.is_empty(), "Parse errors: {:?}", errors);
-
-    // Convert events to a syntax tree
-    let (tree, cache) = ram_parser::build_tree(events);
-    let syntax_node = ram_syntax::SyntaxNode::new_root_with_resolver(tree, cache);
-
-    // Extract the AST program
-    let program = ast::Program::cast(syntax_node).unwrap();
+    let parse = ram_parser::parse(source);
+    assert!(parse.errors().is_empty(), "Parse errors: {:?}", parse.errors());
+    let program = parse.program();
 
     // Create a dummy ItemTree
     let item_tree = ItemTree::default();

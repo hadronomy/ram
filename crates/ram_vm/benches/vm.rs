@@ -7,7 +7,6 @@ use codspeed_criterion_compat::{BatchSize, Criterion, criterion_group, criterion
 use hir::ids::DefId;
 use hir_def::item_tree::ItemTree;
 use ram_core::InstructionSet;
-use ram_syntax::{AstNode, SyntaxNode};
 use ram_vm::{Machine, Program, Tape};
 
 /// Counts register 1 down from 10 000 to zero: arithmetic and branches only.
@@ -25,9 +24,7 @@ end:    HALT
 const BUBBLE_SORT: &str = include_str!("../../../inputs/bubble_sort.ram");
 
 fn compile(source: &str) -> Program {
-    let (events, _) = ram_parser::parse(source);
-    let (tree, cache) = ram_parser::build_tree(events);
-    let root = ram_syntax::Program::cast(SyntaxNode::new_root_with_resolver(tree, cache)).unwrap();
+    let root = ram_parser::parse(source).program();
     let item_tree = ItemTree::lower(&root, FileId(0));
     let body = hir::lower::lower_program(&root, DefId::default(), FileId(0), &item_tree).unwrap();
     Program::compile(&body, &InstructionSet::standard()).unwrap()

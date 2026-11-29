@@ -1,304 +1,162 @@
-//! Lexer for RAM assembly language.
-//!
-//! This module provides the lexer for tokenizing RAM assembly code.
-#![allow(clippy::enum_glob_use)]
+//! Splits text into tokens.
 
 use std::ops::Range;
 
-use ram_syntax::SyntaxKind;
-use ram_syntax::SyntaxKind::*;
-#[cfg(feature = "serde")]
-use serde::Serialize;
+use ram_syntax::SyntaxKind::{
+    self, COLON, COMMA, COMMENT_TEXT, EOF, EQUALS, ERROR_TOKEN, HASH, HASH_STAR, IDENTIFIER,
+    LBRACE, LBRACKET, MOD_KW, NEWLINE, NUMBER, RBRACE, RBRACKET, STAR, STRING, USE_KW, WHITESPACE,
+};
 
-/// A token produced by the lexer.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(Serialize))]
-pub struct Token {
-    /// The kind of token.
-    pub kind: SyntaxKind,
-    /// The text of the token.
-    pub text: String,
-    /// The span of the token in the source text.
-    pub span: Range<usize>,
-}
-
-/// Lexer for RAM assembly language.
+/// The tokens of a text, stored as kinds and start offsets.
 ///
-/// Converts a string into a sequence of tokens.
-pub struct Lexer<'a> {
-    /// The source text.
-    source: &'a str,
-    /// The current position in the source text.
-    position: usize,
-    /// The current line number (1-based).
-    line: usize,
-    /// The current column number (1-based).
-    column: usize,
+/// Token `i` covers `range(i)`, and consecutive tokens touch, so the tokens
+/// tile the text without gaps. That is what makes the tree lossless.
+#[derive(Debug)]
+pub struct Lexed<'t> {
+    text: &'t str,
+    kinds: Vec<SyntaxKind>,
+    /// One start per token, then the length of the text, so that the end of
+    /// token `i` is always `starts[i + 1]`.
+    starts: Vec<u32>,
 }
 
-impl<'a> Lexer<'a> {
-    /// Create a new lexer for the given source text.
-    pub fn new(source: &'a str) -> Self {
-        Self { source, position: 0, line: 1, column: 1 }
-    }
-
-    /// Get the current character without advancing.
-    fn peek(&self) -> Option<char> {
-        self.source[self.position..].chars().next()
-    }
-
-    /// Advance to the next character.
-    fn advance(&mut self) {
-        if let Some(c) = self.peek() {
-            self.position += c.len_utf8();
-            if c == '\n' {
-                self.line += 1;
-                self.column = 1;
-            } else {
-                self.column += 1;
-            }
-        }
-    }
-
-    /// Skip whitespace characters.
-    fn skip_whitespace(&mut self) -> Option<Token> {
-        let start = self.position;
-        let mut has_whitespace = false;
-
-        while let Some(c) = self.peek() {
-            if c.is_whitespace() && c != '\n' {
-                has_whitespace = true;
-                self.advance();
-            } else {
-                break;
-            }
-        }
-
-        if has_whitespace {
-            Some(Token {
-                kind: WHITESPACE,
-                text: self.source[start..self.position].to_string(),
-                span: start..self.position,
-            })
-        } else {
-            None
-        }
-    }
-
-    /// Tokenize a newline character.
-    fn tokenize_newline(&mut self) -> Token {
-        let start = self.position;
-        self.advance(); // Consume '\n'
-
-        Token { kind: NEWLINE, text: "\n".to_string(), span: start..self.position }
-    }
-
-    /// Tokenize a comment (# followed by text until end of line).
+impl<'t> Lexed<'t> {
+    /// # Panics
     ///
-    /// Returns a tuple containing:
-    /// - The comment marker token (HASH or HASH_STAR)
-    /// - An optional comment text token (if there is any text after the marker)
-    fn tokenize_comment(&mut self) -> (Token, Option<Token>) {
-        let hash_start = self.position;
-        self.advance(); // Consume '#'
-
-        // Check if this is a documentation comment (#*)
-        let is_doc_comment = self.peek() == Some('*');
-        let marker_kind = if is_doc_comment {
-            self.advance(); // Consume '*'
-            HASH_STAR
-        } else {
-            HASH
-        };
-
-        let marker_text = if is_doc_comment { "#*" } else { "#" };
-        let marker_token = Token {
-            kind: marker_kind,
-            text: marker_text.to_string(),
-            span: hash_start..self.position,
-        };
-
-        let comment_start = self.position;
-        while let Some(c) = self.peek() {
-            if c == '\n' {
-                break;
-            }
-            self.advance();
-        }
-
-        let comment_text = self.source[comment_start..self.position].to_string();
-        let comment_token = if comment_text.is_empty() {
-            None
-        } else {
-            Some(Token {
-                kind: COMMENT_TEXT,
-                text: comment_text,
-                span: comment_start..self.position,
-            })
-        };
-
-        (marker_token, comment_token)
-    }
-
-    /// Tokenize a number.
-    fn tokenize_number(&mut self) -> Token {
-        let start = self.position;
-
-        while let Some(c) = self.peek() {
-            if c.is_ascii_digit() {
-                self.advance();
-            } else {
-                break;
-            }
-        }
-
-        Token {
-            kind: NUMBER,
-            text: self.source[start..self.position].to_string(),
-            span: start..self.position,
-        }
-    }
-
-    /// Tokenize an identifier or keyword.
-    fn tokenize_identifier(&mut self) -> Token {
-        let start = self.position;
-
-        // First character must be a letter
-        if let Some(c) = self.peek()
-            && c.is_ascii_alphabetic()
-        {
-            self.advance();
-        }
-
-        // Subsequent characters can be letters, digits, or underscores
-        while let Some(c) = self.peek() {
-            if c.is_ascii_alphanumeric() || c == '_' {
-                self.advance();
-            } else {
-                break;
-            }
-        }
-
-        let text = self.source[start..self.position].to_string();
-        // Only module-related keywords are treated specially, all other identifiers
-        // (including instruction names) are treated as regular identifiers
-        let kind = match text.as_str() {
-            "mod" => MOD_KW,
-            "use" => USE_KW,
-            _ => IDENTIFIER,
-        };
-
-        Token { kind, text, span: start..self.position }
-    }
-
-    /// Tokenize a single character token.
-    fn tokenize_single_char(&mut self, kind: SyntaxKind) -> Token {
-        let start = self.position;
-        let c = self.peek().unwrap();
-        self.advance();
-
-        Token { kind, text: c.to_string(), span: start..self.position }
-    }
-
-    /// Tokenize a string literal.
-    fn tokenize_string(&mut self, quote_char: char) -> Token {
-        let start = self.position;
-        self.advance(); // Consume the opening quote
-
-        // Read until closing quote or end of line/file
-        while let Some(c) = self.peek() {
-            if c == quote_char {
-                self.advance(); // Consume the closing quote
-                break;
-            } else if c == '\\' {
-                self.advance(); // Consume the escape character
-                if self.peek().is_some() {
-                    self.advance(); // Consume the escaped character
+    /// If `text` is 4 GiB or longer. Offsets are `u32`, as they are in the tree.
+    pub fn new(text: &'t str) -> Self {
+        let end = u32::try_from(text.len()).expect("source text is shorter than 4 GiB");
+        let mut lexed = Self { text, kinds: Vec::new(), starts: Vec::new() };
+        let mut offset = 0;
+        while offset < text.len() {
+            let (kind, len) = token(&text[offset..]);
+            lexed.push(kind, offset);
+            offset += len;
+            if matches!(kind, HASH | HASH_STAR) {
+                let len = text[offset..].find('\n').unwrap_or(text.len() - offset);
+                if len > 0 {
+                    lexed.push(COMMENT_TEXT, offset);
+                    offset += len;
                 }
-            } else if c == '\n' {
-                // Unterminated string
-                break;
-            } else {
-                self.advance();
             }
         }
-
-        Token {
-            kind: STRING,
-            text: self.source[start..self.position].to_string(),
-            span: start..self.position,
-        }
+        lexed.starts.push(end);
+        lexed
     }
 
-    /// Get the next token from the source text.
-    fn next_token(&mut self) -> Option<Token> {
-        if self.position >= self.source.len() {
-            return None;
-        }
-
-        // Skip whitespace first
-        if let Some(ws_token) = self.skip_whitespace() {
-            return Some(ws_token);
-        }
-
-        // Check the current character
-        match self.peek() {
-            // Special characters
-            Some('\n') => Some(self.tokenize_newline()),
-            Some('#') => {
-                let (marker_token, _) = self.tokenize_comment();
-                Some(marker_token)
-            }
-
-            // Single character tokens
-            Some(':') => Some(self.tokenize_single_char(COLON)),
-            Some('*') => Some(self.tokenize_single_char(STAR)),
-            Some('=') => Some(self.tokenize_single_char(EQUALS)),
-            Some('[') => Some(self.tokenize_single_char(LBRACKET)),
-            Some(']') => Some(self.tokenize_single_char(RBRACKET)),
-            Some('{') => Some(self.tokenize_single_char(LBRACE)),
-            Some('}') => Some(self.tokenize_single_char(RBRACE)),
-            Some(',') => Some(self.tokenize_single_char(COMMA)),
-
-            // String literals
-            Some(c @ ('"' | '\'')) => Some(self.tokenize_string(c)),
-
-            // Numbers and identifiers
-            Some(c) if c.is_ascii_digit() => Some(self.tokenize_number()),
-            Some(c) if c.is_ascii_alphabetic() => Some(self.tokenize_identifier()),
-
-            // Error handling
-            Some(_) => {
-                // Unrecognized character
-                let start = self.position;
-                self.advance();
-                Some(Token {
-                    kind: ERROR_TOKEN,
-                    text: self.source[start..self.position].to_string(),
-                    span: start..self.position,
-                })
-            }
-            None => None,
-        }
+    fn push(&mut self, kind: SyntaxKind, offset: usize) {
+        self.kinds.push(kind);
+        // Cannot truncate: `new` checked that the whole text fits in a `u32`.
+        #[expect(clippy::cast_possible_truncation)]
+        self.starts.push(offset as u32);
     }
 
-    /// Tokenize the entire source text.
-    pub fn tokenize(&mut self) -> Vec<Token> {
-        let mut tokens = Vec::new();
+    pub fn len(&self) -> usize {
+        self.kinds.len()
+    }
 
-        while self.position < self.source.len() {
-            // Handle comments specially to include both the marker and the comment text
-            if self.peek() == Some('#') {
-                let (marker_token, comment_token) = self.tokenize_comment();
-                tokens.push(marker_token);
-                if let Some(token) = comment_token {
-                    tokens.push(token);
-                }
-            } else if let Some(token) = self.next_token() {
-                tokens.push(token);
-            }
+    /// The kind of token `i`, or `EOF` past the last token.
+    pub fn kind(&self, i: usize) -> SyntaxKind {
+        self.kinds.get(i).copied().unwrap_or(EOF)
+    }
+
+    /// # Panics
+    ///
+    /// If there is no token `i`.
+    pub fn text(&self, i: usize) -> &'t str {
+        &self.text[self.range(i)]
+    }
+
+    /// # Panics
+    ///
+    /// If there is no token `i`.
+    pub fn range(&self, i: usize) -> Range<usize> {
+        self.starts[i] as usize..self.starts[i + 1] as usize
+    }
+}
+
+/// The kind and byte length of the token at the start of `rest`, which is not
+/// empty.
+fn token(rest: &str) -> (SyntaxKind, usize) {
+    let first = rest.chars().next().expect("there is text left to lex");
+    let kind = match first {
+        '\n' => NEWLINE,
+        '#' if rest[1..].starts_with('*') => return (HASH_STAR, 2),
+        '#' => HASH,
+        ':' => COLON,
+        '*' => STAR,
+        '=' => EQUALS,
+        '[' => LBRACKET,
+        ']' => RBRACKET,
+        '{' => LBRACE,
+        '}' => RBRACE,
+        ',' => COMMA,
+        '"' | '\'' => return (STRING, string_len(rest, first)),
+        c if c.is_whitespace() => {
+            return (WHITESPACE, prefix_len(rest, |c| c.is_whitespace() && c != '\n'));
         }
+        c if c.is_ascii_digit() => return (NUMBER, prefix_len(rest, |c| c.is_ascii_digit())),
+        c if c.is_ascii_alphabetic() => {
+            let len = 1 + prefix_len(&rest[1..], |c| c.is_ascii_alphanumeric() || c == '_');
+            let kind = match &rest[..len] {
+                "mod" => MOD_KW,
+                "use" => USE_KW,
+                _ => IDENTIFIER,
+            };
+            return (kind, len);
+        }
+        _ => ERROR_TOKEN,
+    };
+    (kind, first.len_utf8())
+}
 
-        tokens
+/// The length of the longest prefix of `text` whose characters all match.
+fn prefix_len(text: &str, matches: impl Fn(char) -> bool) -> usize {
+    text.find(|c| !matches(c)).unwrap_or(text.len())
+}
+
+/// The length of the string literal at the start of `rest`. An unterminated
+/// literal stops before the end of its line, so the next line still lexes.
+fn string_len(rest: &str, quote: char) -> usize {
+    let mut chars = rest.char_indices().skip(1);
+    while let Some((i, c)) = chars.next() {
+        match c {
+            // The escaped character is part of the literal, even a quote.
+            '\\' => _ = chars.next(),
+            '\n' => return i,
+            c if c == quote => return i + c.len_utf8(),
+            _ => {}
+        }
+    }
+    rest.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kinds(text: &str) -> Vec<SyntaxKind> {
+        let lexed = Lexed::new(text);
+        (0..lexed.len()).map(|i| lexed.kind(i)).collect()
+    }
+
+    #[test]
+    fn comments_split_into_marker_and_text() {
+        assert_eq!(
+            kinds("LOAD 1 # Load value\n"),
+            [IDENTIFIER, WHITESPACE, NUMBER, WHITESPACE, HASH, COMMENT_TEXT, NEWLINE]
+        );
+        assert_eq!(kinds("#* doc"), [HASH_STAR, COMMENT_TEXT]);
+        assert_eq!(kinds("#\n"), [HASH, NEWLINE]);
+    }
+
+    #[test]
+    fn tokens_tile_the_text() {
+        let text = "x: \"open\n\t=é[2]";
+        let lexed = Lexed::new(text);
+        let joined: String = (0..lexed.len()).map(|i| lexed.text(i)).collect();
+        assert_eq!(joined, text);
+        assert_eq!(lexed.text(3), "\"open");
+        assert_eq!(lexed.kind(lexed.len()), EOF);
     }
 }
