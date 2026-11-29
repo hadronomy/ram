@@ -24,14 +24,10 @@ clap               = { workspace = true }
 futures            = { version = "0.3.31", default-features = false, features = ["std", "async-await"] }
 globset            = { workspace = true, features = ["serde"] }
 human-panic        = { workspace = true }
-itertools          = { workspace = true }
 miette             = { workspace = true, features = ["fancy", "syntect-highlighter"] }
-num-derive         = { workspace = true }
 num-traits         = { workspace = true }
 owo-colors         = { workspace = true }
-rowan              = { workspace = true }
 salsa              = { workspace = true }
-semver             = { workspace = true }
 serde              = { workspace = true, optional = true }
 serde_derive       = { workspace = true, optional = true }
 serde_json         = { workspace = true, optional = true }
@@ -44,7 +40,6 @@ thiserror          = { workspace = true }
 tokio              = { workspace = true, features = ["io-util", "io-std", "macros", "rt-multi-thread", "time"] }
 tokio-util         = { workspace = true }
 toml               = { workspace = true }
-tower              = { workspace = true, features = ["util"] }
 tower-lsp          = { workspace = true }
 tower-lsp-macros   = { workspace = true }
 tracing            = { workspace = true }

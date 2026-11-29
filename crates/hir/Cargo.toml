@@ -15,7 +15,6 @@ anyhow.workspace      = true
 cstree.workspace      = true
 drop_bomb.workspace   = true
 indexmap.workspace    = true
-itertools.workspace   = true
 la-arena.workspace    = true
 salsa.workspace       = true
 thiserror.workspace   = true

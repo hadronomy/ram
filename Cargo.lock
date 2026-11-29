@@ -208,12 +208,9 @@ dependencies = [
  "dashmap 6.1.0",
  "indexmap",
  "la-arena",
- "ram_error",
- "ram_syntax",
  "rustc-hash 2.1.1",
  "salsa",
  "tracing",
- "triomphe",
  "typed-arena",
 ]
 
@@ -452,7 +449,7 @@ dependencies = [
  "codspeed",
  "criterion-plot",
  "is-terminal",
- "itertools 0.10.5",
+ "itertools",
  "num-traits",
  "once_cell",
  "oorandom",
@@ -524,39 +521,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "criterion"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2b12d017a929603d80db1831cd3a24082f8137ce19c69e6447f54f5fc8d692f"
-dependencies = [
- "anes",
- "cast",
- "ciborium",
- "clap",
- "criterion-plot",
- "is-terminal",
- "itertools 0.10.5",
- "num-traits",
- "once_cell",
- "oorandom",
- "plotters",
- "rayon",
- "regex",
- "serde",
- "serde_derive",
- "serde_json",
- "tinytemplate",
- "walkdir",
-]
-
-[[package]]
 name = "criterion-plot"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b50826342786a51a89e2da3a28f1c32b06e387201bc2d19791f622c673706b1"
 dependencies = [
  "cast",
- "itertools 0.10.5",
+ "itertools",
 ]
 
 [[package]]
@@ -988,7 +959,6 @@ dependencies = [
  "drop_bomb",
  "hir_def",
  "indexmap",
- "itertools 0.14.0",
  "la-arena",
  "ram_core",
  "ram_error",
@@ -1021,18 +991,12 @@ dependencies = [
 name = "hir_def"
 version = "0.1.0-alpha.14"
 dependencies = [
- "anyhow",
  "base_db",
  "cstree",
- "drop_bomb",
  "indexmap",
- "itertools 0.14.0",
  "la-arena",
- "ram_error",
- "ram_parser",
  "ram_syntax",
  "salsa",
- "thiserror 2.0.12",
  "tracing",
  "typed-arena",
 ]
@@ -1297,15 +1261,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "itertools"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
-dependencies = [
- "either",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1544,17 +1499,6 @@ name = "num-conv"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "51d515d32fb182ee37cda2ccdcb92950d6a3c2893aa280e540671c2cd0f3b1d9"
-
-[[package]]
-name = "num-derive"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed3955f1a9c7c0c15e092f9c887db08b1fc683305fdf6eb6684f22555355e202"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.101",
-]
 
 [[package]]
 name = "num-traits"
@@ -1871,19 +1815,15 @@ checksum = "74765f6d916ee2faa39bc8e68e4f3ed8949b48cccdac59983d287a7cb71ce9c5"
 name = "ram_core"
 version = "0.1.0-alpha.14"
 dependencies = [
- "base_db",
  "dashmap 6.1.0",
  "indexmap",
- "la-arena",
  "miette",
  "once_cell",
  "ram_error",
- "ram_syntax",
  "rustc-hash 2.1.1",
  "salsa",
  "thiserror 2.0.12",
  "tracing",
- "typed-arena",
 ]
 
 [[package]]
@@ -1944,14 +1884,9 @@ dependencies = [
  "anyhow",
  "clap",
  "codspeed-criterion-compat",
- "criterion",
  "cstree",
  "drop_bomb",
- "globset",
- "human-panic",
- "itertools 0.14.0",
  "miette",
- "num-derive",
  "num-traits",
  "owo-colors",
  "proptest",
@@ -1959,9 +1894,6 @@ dependencies = [
  "ram_diagnostics",
  "ram_error",
  "ram_syntax",
- "rowan 0.16.1",
- "salsa",
- "semver",
  "serde",
  "serde_derive",
  "serde_json",
@@ -1969,8 +1901,6 @@ dependencies = [
  "tempfile",
  "textwrap",
  "thiserror 2.0.12",
- "tracing",
- "tracing-subscriber",
  "walkdir",
 ]
 
@@ -1997,7 +1927,6 @@ dependencies = [
  "ram_derive",
  "serde",
  "serde_derive",
- "tracing",
 ]
 
 [[package]]
@@ -2038,9 +1967,7 @@ dependencies = [
  "hir_analysis",
  "hir_def",
  "human-panic",
- "itertools 0.14.0",
  "miette",
- "num-derive",
  "num-traits",
  "open",
  "owo-colors",
@@ -2050,9 +1977,7 @@ dependencies = [
  "ram_parser",
  "ram_syntax",
  "ram_vm",
- "rowan 0.16.1",
  "salsa",
- "semver",
  "serde",
  "serde_derive",
  "serde_json",
@@ -2065,7 +1990,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
- "tower 0.5.2",
  "tower-lsp",
  "tower-lsp-macros",
  "tracing",
@@ -2190,18 +2114,6 @@ name = "rowan"
 version = "0.15.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0a542b0253fa46e632d27a1dc5cf7b930de4df8659dc6e720b647fc72147ae3d"
-dependencies = [
- "countme",
- "hashbrown 0.14.5",
- "rustc-hash 1.1.0",
- "text-size",
-]
-
-[[package]]
-name = "rowan"
-version = "0.16.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "417a3a9f582e349834051b8a10c8d71ca88da4211e4093528e36b9845f6b5f21"
 dependencies = [
  "countme",
  "hashbrown 0.14.5",
@@ -2518,12 +2430,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sync_wrapper"
-version = "1.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263"
-
-[[package]]
 name = "synstructure"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2567,10 +2473,10 @@ dependencies = [
  "arc-swap",
  "either",
  "globset",
- "itertools 0.10.5",
+ "itertools",
  "logos",
  "once_cell",
- "rowan 0.15.16",
+ "rowan",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -2826,20 +2732,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tower"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d039ad9159c98b70ecfd540b2573b97f7f52c3e8d9f8ad57a24b916a536975f9"
-dependencies = [
- "futures-core",
- "futures-util",
- "pin-project-lite",
- "sync_wrapper",
- "tower-layer",
- "tower-service",
-]
-
-[[package]]
 name = "tower-layer"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2863,7 +2755,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-util",
- "tower 0.4.13",
+ "tower",
  "tower-lsp-macros",
  "tracing",
 ]
@@ -2953,7 +2845,6 @@ version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef8f7726da4807b58ea5c96fdc122f80702030edc33b35aff9190a51148ccc85"
 dependencies = [
- "serde",
  "stable_deref_trait",
 ]
 
