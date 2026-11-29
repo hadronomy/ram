@@ -3,11 +3,10 @@ use std::sync::{Arc, Mutex, RwLock};
 use miette::Result;
 use ram_diagnostics::{Diagnostic, DiagnosticKind};
 use serde_json::Value;
-use tower_lsp::jsonrpc::Result as LspResult;
-use tower_lsp::lsp_types::*;
-use tower_lsp::{Client, LanguageServer, LspService, Server};
+use tower_lsp_server::jsonrpc::Result as LspResult;
+use tower_lsp_server::ls_types::{self, *};
+use tower_lsp_server::{Client, LanguageServer, LspService, Server};
 use tracing::{debug, error, info};
-use url::Url;
 
 use crate::db::FileId;
 
@@ -35,12 +34,12 @@ struct Backend {
     should_restart: Arc<Mutex<bool>>,
 }
 
-#[tower_lsp::async_trait]
 impl LanguageServer for Backend {
     async fn initialize(&self, _: InitializeParams) -> LspResult<InitializeResult> {
         self.client.log_message(MessageType::INFO, "Initializing RAM Language Server").await;
 
         Ok(InitializeResult {
+            offset_encoding: None,
             server_info: Some(ServerInfo {
                 name: "RAM Language Server".to_string(),
                 version: Some(VERSION.to_string()),
@@ -151,7 +150,7 @@ impl LanguageServer for Backend {
         let uri = params.text_document.uri;
         let text = params.text_document.text;
 
-        debug!("File opened: {}", uri);
+        debug!(uri = uri.as_str(), "File opened");
 
         // Add the file to the database
         let file_id = {
@@ -166,15 +165,15 @@ impl LanguageServer for Backend {
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
         let uri = params.text_document.uri;
 
-        debug!("File changed: {}", uri);
+        debug!(uri = uri.as_str(), "File changed");
 
         // Get the file ID
         let file_id = {
             let db = self.db.read().unwrap();
-            match db.file_id_for_url(&uri) {
+            match db.file_id_for_uri(&uri) {
                 Some(id) => id,
                 None => {
-                    error!("File not found in database: {}", uri);
+                    error!(uri = uri.as_str(), "File not found in database");
                     return;
                 }
             }
@@ -220,15 +219,15 @@ impl LanguageServer for Backend {
     async fn did_save(&self, params: DidSaveTextDocumentParams) {
         let uri = params.text_document.uri;
 
-        debug!("File saved: {}", uri);
+        debug!(uri = uri.as_str(), "File saved");
 
         // Get the file ID
         let file_id = {
             let db = self.db.read().unwrap();
-            match db.file_id_for_url(&uri) {
+            match db.file_id_for_uri(&uri) {
                 Some(id) => id,
                 None => {
-                    error!("File not found in database: {}", uri);
+                    error!(uri = uri.as_str(), "File not found in database");
                     return;
                 }
             }
@@ -247,7 +246,7 @@ impl LanguageServer for Backend {
     async fn did_close(&self, params: DidCloseTextDocumentParams) {
         let uri = params.text_document.uri;
 
-        debug!("File closed: {}", uri);
+        debug!(uri = uri.as_str(), "File closed");
 
         // Clear diagnostics for the file
         self.client.publish_diagnostics(uri.clone(), vec![], None).await;
@@ -304,10 +303,10 @@ impl LanguageServer for Backend {
         // Get the file ID and syntax tree - clone what we need to avoid holding locks across await points
         let syntax_tree = {
             let db = self.db.read().unwrap();
-            let file_id = match db.file_id_for_url(&uri) {
+            let file_id = match db.file_id_for_uri(&uri) {
                 Some(id) => id,
                 None => {
-                    error!("File not found in database: {}", uri);
+                    error!(uri = uri.as_str(), "File not found in database");
                     return Ok(None);
                 }
             };
@@ -315,7 +314,7 @@ impl LanguageServer for Backend {
             match db.syntax_tree_for_file(file_id) {
                 Some(tree) => tree.clone(),
                 None => {
-                    error!("Syntax tree not found for file: {}", uri);
+                    error!(uri = uri.as_str(), "Syntax tree not found for file");
                     return Ok(None);
                 }
             }
@@ -352,7 +351,7 @@ impl LanguageServer for Backend {
 
 impl Backend {
     /// Publish diagnostics for a file
-    async fn publish_diagnostics(&self, file_id: FileId, uri: Url) {
+    async fn publish_diagnostics(&self, file_id: FileId, uri: Uri) {
         // Get the diagnostics and file text from the database
         // We need to clone the data we need so we don't hold the lock across await points
         let (diagnostics, file_text) = {
@@ -360,7 +359,7 @@ impl Backend {
             let diags = match db.diagnostics_for_file(file_id) {
                 Some(diags) => diags.clone(),
                 None => {
-                    debug!("No diagnostics found for file: {}", uri);
+                    debug!(uri = uri.as_str(), "No diagnostics found for file");
                     return;
                 }
             };
@@ -437,7 +436,7 @@ fn position_at_offset(text: &str, offset: usize) -> Position {
 fn convert_diagnostic_to_lsp(
     source: &str,
     diagnostic: &Diagnostic,
-) -> tower_lsp::lsp_types::Diagnostic {
+) -> ls_types::Diagnostic {
     // Get the primary span
     let primary_span = diagnostic.labeled_spans.first().cloned().unwrap_or((0..0, "".to_string()));
 
@@ -465,8 +464,7 @@ fn convert_diagnostic_to_lsp(
             .skip(1)
             .map(|(span, label)| DiagnosticRelatedInformation {
                 location: Location {
-                    uri: Url::parse("file:///")
-                        .unwrap_or_else(|_| Url::parse("about:blank").unwrap()),
+                    uri: "file:///".parse().expect("`file:///` is a valid URI"),
                     range: Range {
                         start: position_at_offset(file_text, span.start),
                         end: position_at_offset(file_text, span.end),
@@ -496,7 +494,7 @@ fn convert_diagnostic_to_lsp(
         }
     }
 
-    tower_lsp::lsp_types::Diagnostic {
+    ls_types::Diagnostic {
         range,
         severity,
         code: diagnostic.code.clone().map(NumberOrString::String),

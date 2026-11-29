@@ -10,7 +10,7 @@ use hir_analysis::{
 use ram_diagnostics::DiagnosticCollection;
 use ram_parser::parse;
 use ram_syntax::{AstNode, Program, ResolvedNode, SyntaxNode};
-use tower_lsp::lsp_types::Url;
+use tower_lsp_server::ls_types::Uri;
 
 /// A file ID for the LSP database
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,9 +22,9 @@ pub struct LspDatabase {
     /// Map from FileId to file content
     files: DashMap<FileId, String>,
     /// Map from URL to FileId
-    url_to_file: DashMap<Url, FileId>,
+    uri_to_file: DashMap<Uri, FileId>,
     /// Map from FileId to URL
-    file_to_url: DashMap<FileId, Url>,
+    file_to_uri: DashMap<FileId, Uri>,
     /// Map from FileId to diagnostics
     diagnostics: DashMap<FileId, DiagnosticCollection>,
     /// Map from FileId to syntax tree
@@ -39,13 +39,13 @@ impl LspDatabase {
     }
 
     /// Get the file ID for a URL
-    pub fn file_id_for_url(&self, url: &Url) -> Option<FileId> {
-        self.url_to_file.get(url).map(|id| *id)
+    pub fn file_id_for_uri(&self, uri: &Uri) -> Option<FileId> {
+        self.uri_to_file.get(uri).map(|id| *id)
     }
 
     /// Get the URL for a file ID
-    pub fn url_for_file_id(&self, file_id: FileId) -> Option<Url> {
-        self.file_to_url.get(&file_id).map(|url| url.clone())
+    pub fn uri_for_file_id(&self, file_id: FileId) -> Option<Uri> {
+        self.file_to_uri.get(&file_id).map(|uri| uri.clone())
     }
 
     /// Get the text of a file
@@ -54,9 +54,9 @@ impl LspDatabase {
     }
 
     /// Add or update a file in the database
-    pub fn add_file(&mut self, url: Url, text: &str) -> FileId {
+    pub fn add_file(&mut self, uri: Uri, text: &str) -> FileId {
         // Check if we already have this file
-        if let Some(file_id) = self.file_id_for_url(&url) {
+        if let Some(file_id) = self.file_id_for_uri(&uri) {
             // Update the file text
             self.files.insert(file_id, text.to_string());
             // Update the syntax tree and diagnostics
@@ -64,14 +64,14 @@ impl LspDatabase {
             file_id
         } else {
             // Create a new file ID
-            let file_id = FileId(self.url_to_file.len() as u32);
+            let file_id = FileId(self.uri_to_file.len() as u32);
 
             // Add the file to the database
             self.files.insert(file_id, text.to_string());
 
             // Add the URL mappings
-            self.url_to_file.insert(url.clone(), file_id);
-            self.file_to_url.insert(file_id, url);
+            self.uri_to_file.insert(uri.clone(), file_id);
+            self.file_to_uri.insert(file_id, uri);
 
             // Update the syntax tree and diagnostics
             self.update_file_analysis(file_id, text);
@@ -81,11 +81,11 @@ impl LspDatabase {
     }
 
     /// Remove a file from the database
-    pub fn remove_file(&mut self, url: &Url) {
-        if let Some(file_id) = self.file_id_for_url(url) {
+    pub fn remove_file(&mut self, uri: &Uri) {
+        if let Some(file_id) = self.file_id_for_uri(uri) {
             self.files.remove(&file_id);
-            self.url_to_file.remove(url);
-            self.file_to_url.remove(&file_id);
+            self.uri_to_file.remove(uri);
+            self.file_to_uri.remove(&file_id);
             self.diagnostics.remove(&file_id);
             self.syntax_trees.remove(&file_id);
         }

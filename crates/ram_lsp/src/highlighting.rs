@@ -1,5 +1,5 @@
 use ram_syntax::{ResolvedNode, SyntaxKind, cstree};
-use tower_lsp::lsp_types::{
+use tower_lsp_server::ls_types::{
     SemanticToken, SemanticTokenModifier, SemanticTokenType, SemanticTokens, SemanticTokensLegend,
 };
 
