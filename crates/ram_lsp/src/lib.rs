@@ -379,7 +379,7 @@ impl Backend {
         let lsp_diagnostics = diagnostics
             .diagnostics()
             .iter()
-            .map(|diagnostic| convert_diagnostic_to_lsp(&file_text, diagnostic))
+            .map(|diagnostic| convert_diagnostic_to_lsp(&uri, &file_text, diagnostic))
             .collect::<Vec<_>>();
 
         // Publish the diagnostics
@@ -434,6 +434,7 @@ fn position_at_offset(text: &str, offset: usize) -> Position {
 
 /// Convert a diagnostic to an LSP diagnostic
 fn convert_diagnostic_to_lsp(
+    uri: &Uri,
     source: &str,
     diagnostic: &Diagnostic,
 ) -> ls_types::Diagnostic {
@@ -464,7 +465,7 @@ fn convert_diagnostic_to_lsp(
             .skip(1)
             .map(|(span, label)| DiagnosticRelatedInformation {
                 location: Location {
-                    uri: "file:///".parse().expect("`file:///` is a valid URI"),
+                    uri: uri.clone(),
                     range: Range {
                         start: position_at_offset(file_text, span.start),
                         end: position_at_offset(file_text, span.end),
