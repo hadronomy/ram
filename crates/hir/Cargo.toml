@@ -12,7 +12,6 @@ version.workspace      = true
 
 [dependencies]
 anyhow.workspace      = true
-cstree.workspace      = true
 drop_bomb.workspace   = true
 indexmap.workspace    = true
 la-arena.workspace    = true
@@ -27,5 +26,4 @@ base_db.workspace    = true
 hir_def.workspace    = true
 ram_core.workspace   = true
 ram_error.workspace  = true
-ram_parser.workspace = true
 ram_syntax.workspace = true

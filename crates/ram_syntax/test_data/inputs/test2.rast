@@ -1,0 +1,247 @@
+SOURCE_FILE@0..620
+  COMMENT@0..54 "# Program that recognizes the language formed by words"
+  NEWLINE@54..55 "\n"
+  COMMENT@55..96 "# that have the same number of 1s and 2s."
+  NEWLINE@96..97 "\n"
+  COMMENT@97..127 "# Words end with the number 0."
+  NEWLINE@127..128 "\n"
+  COMMENT@128..178 "# The only possible input symbols are 0, 1, and 2."
+  NEWLINE@178..179 "\n"
+  COMMENT@179..239 "# The output tape will contain a 1 if the word is recognized"
+  NEWLINE@239..240 "\n"
+  COMMENT@240..288 "# and a 0 if it does not belong to the language."
+  NEWLINE@288..289 "\n"
+  NEWLINE@289..290 "\n"
+  WHITESPACE@290..295 "\t\t\t\t\t"
+  STATEMENT@295..303
+    INSTRUCTION@295..302
+      IDENT@295..299 "LOAD"
+      WHITESPACE@299..300 " "
+      IMMEDIATE@300..302
+        EQ@300..301 "="
+        LITERAL@301..302
+          NUMBER@301..302 "0"
+    NEWLINE@302..303 "\n"
+  WHITESPACE@303..308 "\t\t\t\t\t"
+  STATEMENT@308..316
+    INSTRUCTION@308..315
+      IDENT@308..313 "STORE"
+      WHITESPACE@313..314 " "
+      DIRECT@314..315
+        LITERAL@314..315
+          NUMBER@314..315 "2"
+    NEWLINE@315..316 "\n"
+  WHITESPACE@316..321 "\t\t\t\t\t"
+  STATEMENT@321..328
+    INSTRUCTION@321..327
+      IDENT@321..325 "READ"
+      WHITESPACE@325..326 " "
+      DIRECT@326..327
+        LITERAL@326..327
+          NUMBER@326..327 "1"
+    NEWLINE@327..328 "\n"
+  STATEMENT@328..343
+    LABEL_DEF@328..334
+      NAME@328..333
+        IDENT@328..333 "while"
+      COLON@333..334 ":"
+    WHITESPACE@334..336 "\t\t"
+    INSTRUCTION@336..342
+      IDENT@336..340 "LOAD"
+      WHITESPACE@340..341 " "
+      DIRECT@341..342
+        LITERAL@341..342
+          NUMBER@341..342 "1"
+    NEWLINE@342..343 "\n"
+  WHITESPACE@343..348 "\t\t\t\t\t"
+  STATEMENT@348..361
+    INSTRUCTION@348..360
+      IDENT@348..353 "JZERO"
+      WHITESPACE@353..354 " "
+      DIRECT@354..360
+        NAME_REF@354..360
+          IDENT@354..360 "end_wh"
+    NEWLINE@360..361 "\n"
+  WHITESPACE@361..366 "\t\t\t\t\t"
+  STATEMENT@366..373
+    INSTRUCTION@366..372
+      IDENT@366..370 "LOAD"
+      WHITESPACE@370..371 " "
+      DIRECT@371..372
+        LITERAL@371..372
+          NUMBER@371..372 "1"
+    NEWLINE@372..373 "\n"
+  WHITESPACE@373..378 "\t\t\t\t\t"
+  STATEMENT@378..385
+    INSTRUCTION@378..384
+      IDENT@378..381 "SUB"
+      WHITESPACE@381..382 " "
+      IMMEDIATE@382..384
+        EQ@382..383 "="
+        LITERAL@383..384
+          NUMBER@383..384 "1"
+    NEWLINE@384..385 "\n"
+  WHITESPACE@385..390 "\t\t\t\t\t"
+  STATEMENT@390..401
+    INSTRUCTION@390..400
+      IDENT@390..395 "JZERO"
+      WHITESPACE@395..396 " "
+      DIRECT@396..400
+        NAME_REF@396..400
+          IDENT@396..400 "else"
+    NEWLINE@400..401 "\n"
+  WHITESPACE@401..406 "\t\t\t\t\t"
+  STATEMENT@406..413
+    INSTRUCTION@406..412
+      IDENT@406..410 "LOAD"
+      WHITESPACE@410..411 " "
+      DIRECT@411..412
+        LITERAL@411..412
+          NUMBER@411..412 "2"
+    NEWLINE@412..413 "\n"
+  WHITESPACE@413..418 "\t\t\t\t\t"
+  STATEMENT@418..425
+    INSTRUCTION@418..424
+      IDENT@418..421 "SUB"
+      WHITESPACE@421..422 " "
+      IMMEDIATE@422..424
+        EQ@422..423 "="
+        LITERAL@423..424
+          NUMBER@423..424 "1"
+    NEWLINE@424..425 "\n"
+  WHITESPACE@425..430 "\t\t\t\t\t"
+  STATEMENT@430..438
+    INSTRUCTION@430..437
+      IDENT@430..435 "STORE"
+      WHITESPACE@435..436 " "
+      DIRECT@436..437
+        LITERAL@436..437
+          NUMBER@436..437 "2"
+    NEWLINE@437..438 "\n"
+  WHITESPACE@438..443 "\t\t\t\t\t"
+  STATEMENT@443..455
+    INSTRUCTION@443..454
+      IDENT@443..447 "JUMP"
+      WHITESPACE@447..448 " "
+      DIRECT@448..454
+        NAME_REF@448..454
+          IDENT@448..454 "end_if"
+    NEWLINE@454..455 "\n"
+  STATEMENT@455..470
+    LABEL_DEF@455..460
+      NAME@455..459
+        IDENT@455..459 "else"
+      COLON@459..460 ":"
+    WHITESPACE@460..463 "\t\t\t"
+    INSTRUCTION@463..469
+      IDENT@463..467 "LOAD"
+      WHITESPACE@467..468 " "
+      DIRECT@468..469
+        LITERAL@468..469
+          NUMBER@468..469 "2"
+    NEWLINE@469..470 "\n"
+  WHITESPACE@470..475 "\t\t\t\t\t"
+  STATEMENT@475..482
+    INSTRUCTION@475..481
+      IDENT@475..478 "ADD"
+      WHITESPACE@478..479 " "
+      IMMEDIATE@479..481
+        EQ@479..480 "="
+        LITERAL@480..481
+          NUMBER@480..481 "1"
+    NEWLINE@481..482 "\n"
+  WHITESPACE@482..487 "\t\t\t\t\t"
+  STATEMENT@487..495
+    INSTRUCTION@487..494
+      IDENT@487..492 "STORE"
+      WHITESPACE@492..493 " "
+      DIRECT@493..494
+        LITERAL@493..494
+          NUMBER@493..494 "2"
+    NEWLINE@494..495 "\n"
+  STATEMENT@495..511
+    LABEL_DEF@495..502
+      NAME@495..501
+        IDENT@495..501 "end_if"
+      COLON@501..502 ":"
+    WHITESPACE@502..504 "\t\t"
+    INSTRUCTION@504..510
+      IDENT@504..508 "READ"
+      WHITESPACE@508..509 " "
+      DIRECT@509..510
+        LITERAL@509..510
+          NUMBER@509..510 "1"
+    NEWLINE@510..511 "\n"
+  WHITESPACE@511..516 "\t\t\t\t\t"
+  STATEMENT@516..527
+    INSTRUCTION@516..526
+      IDENT@516..520 "JUMP"
+      WHITESPACE@520..521 " "
+      DIRECT@521..526
+        NAME_REF@521..526
+          IDENT@521..526 "while"
+    NEWLINE@526..527 "\n"
+  STATEMENT@527..543
+    LABEL_DEF@527..534
+      NAME@527..533
+        IDENT@527..533 "end_wh"
+      COLON@533..534 ":"
+    WHITESPACE@534..536 "\t\t"
+    INSTRUCTION@536..542
+      IDENT@536..540 "LOAD"
+      WHITESPACE@540..541 " "
+      DIRECT@541..542
+        LITERAL@541..542
+          NUMBER@541..542 "2"
+    NEWLINE@542..543 "\n"
+  WHITESPACE@543..548 "\t\t\t\t\t"
+  STATEMENT@548..562
+    INSTRUCTION@548..561
+      IDENT@548..553 "JZERO"
+      WHITESPACE@553..554 " "
+      DIRECT@554..561
+        NAME_REF@554..561
+          IDENT@554..561 "iguales"
+    NEWLINE@561..562 "\n"
+  WHITESPACE@562..567 "\t\t\t\t\t"
+  STATEMENT@567..576
+    INSTRUCTION@567..575
+      IDENT@567..572 "WRITE"
+      WHITESPACE@572..573 " "
+      IMMEDIATE@573..575
+        EQ@573..574 "="
+        LITERAL@574..575
+          NUMBER@574..575 "0"
+    NEWLINE@575..576 "\n"
+  WHITESPACE@576..581 "\t\t\t\t\t"
+  STATEMENT@581..590
+    INSTRUCTION@581..589
+      IDENT@581..585 "JUMP"
+      WHITESPACE@585..586 " "
+      DIRECT@586..589
+        NAME_REF@586..589
+          IDENT@586..589 "fin"
+    NEWLINE@589..590 "\n"
+  STATEMENT@590..608
+    LABEL_DEF@590..598
+      NAME@590..597
+        IDENT@590..597 "iguales"
+      COLON@597..598 ":"
+    WHITESPACE@598..599 "\t"
+    INSTRUCTION@599..607
+      IDENT@599..604 "WRITE"
+      WHITESPACE@604..605 " "
+      IMMEDIATE@605..607
+        EQ@605..606 "="
+        LITERAL@606..607
+          NUMBER@606..607 "1"
+    NEWLINE@607..608 "\n"
+  STATEMENT@608..620
+    LABEL_DEF@608..612
+      NAME@608..611
+        IDENT@608..611 "fin"
+      COLON@611..612 ":"
+    WHITESPACE@612..615 "\t\t\t"
+    INSTRUCTION@615..619
+      IDENT@615..619 "HALT"
+    NEWLINE@619..620 "\n"

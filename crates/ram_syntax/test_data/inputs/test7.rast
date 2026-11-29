@@ -1,0 +1,261 @@
+SOURCE_FILE@0..581
+  COMMENT@0..55 "# Program that reads elements from the input tape until"
+  NEWLINE@55..56 "\n"
+  COMMENT@56..116 "# it finds a 0 and stores the values in successive registers"
+  NEWLINE@116..117 "\n"
+  COMMENT@117..179 "# starting from register R3. Then, multiplies all those values"
+  NEWLINE@179..180 "\n"
+  COMMENT@180..222 "# by 3 and writes them to the output tape."
+  NEWLINE@222..223 "\n"
+  NEWLINE@223..224 "\n"
+  COMMENT@224..269 "# Indirect addressing is used via register R2"
+  NEWLINE@269..270 "\n"
+  NEWLINE@270..271 "\n"
+  WHITESPACE@271..275 "\t\t\t\t"
+  STATEMENT@275..283
+    INSTRUCTION@275..282
+      IDENT@275..279 "load"
+      WHITESPACE@279..280 " "
+      IMMEDIATE@280..282
+        EQ@280..281 "="
+        LITERAL@281..282
+          NUMBER@281..282 "3"
+    NEWLINE@282..283 "\n"
+  WHITESPACE@283..287 "\t\t\t\t"
+  STATEMENT@287..295
+    INSTRUCTION@287..294
+      IDENT@287..292 "store"
+      WHITESPACE@292..293 " "
+      DIRECT@293..294
+        LITERAL@293..294
+          NUMBER@293..294 "2"
+    NEWLINE@294..295 "\n"
+  NEWLINE@295..296 "\n"
+  STATEMENT@296..309
+    LABEL_DEF@296..300
+      NAME@296..299
+        IDENT@296..299 "lee"
+      COLON@299..300 ":"
+    WHITESPACE@300..302 "\t\t"
+    INSTRUCTION@302..308
+      IDENT@302..306 "read"
+      WHITESPACE@306..307 " "
+      DIRECT@307..308
+        LITERAL@307..308
+          NUMBER@307..308 "1"
+    NEWLINE@308..309 "\n"
+  WHITESPACE@309..313 "\t\t\t\t"
+  STATEMENT@313..320
+    INSTRUCTION@313..319
+      IDENT@313..317 "load"
+      WHITESPACE@317..318 " "
+      DIRECT@318..319
+        LITERAL@318..319
+          NUMBER@318..319 "1"
+    NEWLINE@319..320 "\n"
+  WHITESPACE@320..324 "\t\t\t\t"
+  STATEMENT@324..334
+    INSTRUCTION@324..333
+      IDENT@324..329 "jzero"
+      WHITESPACE@329..330 " "
+      DIRECT@330..333
+        NAME_REF@330..333
+          IDENT@330..333 "fin"
+    NEWLINE@333..334 "\n"
+  NEWLINE@334..335 "\n"
+  WHITESPACE@335..339 "\t\t\t\t"
+  STATEMENT@339..348
+    INSTRUCTION@339..347
+      IDENT@339..344 "store"
+      WHITESPACE@344..345 " "
+      INDIRECT@345..347
+        STAR@345..346 "*"
+        LITERAL@346..347
+          NUMBER@346..347 "2"
+    NEWLINE@347..348 "\n"
+  WHITESPACE@348..352 "\t\t\t\t"
+  STATEMENT@352..359
+    INSTRUCTION@352..358
+      IDENT@352..356 "load"
+      WHITESPACE@356..357 " "
+      DIRECT@357..358
+        LITERAL@357..358
+          NUMBER@357..358 "2"
+    NEWLINE@358..359 "\n"
+  WHITESPACE@359..363 "\t\t\t\t"
+  STATEMENT@363..370
+    INSTRUCTION@363..369
+      IDENT@363..366 "add"
+      WHITESPACE@366..367 " "
+      IMMEDIATE@367..369
+        EQ@367..368 "="
+        LITERAL@368..369
+          NUMBER@368..369 "1"
+    NEWLINE@369..370 "\n"
+  WHITESPACE@370..374 "\t\t\t\t"
+  STATEMENT@374..382
+    INSTRUCTION@374..381
+      IDENT@374..379 "store"
+      WHITESPACE@379..380 " "
+      DIRECT@380..381
+        LITERAL@380..381
+          NUMBER@380..381 "2"
+    NEWLINE@381..382 "\n"
+  NEWLINE@382..383 "\n"
+  WHITESPACE@383..387 "\t\t\t\t"
+  STATEMENT@387..396
+    INSTRUCTION@387..395
+      IDENT@387..391 "jump"
+      WHITESPACE@391..392 " "
+      DIRECT@392..395
+        NAME_REF@392..395
+          IDENT@392..395 "lee"
+    NEWLINE@395..396 "\n"
+  NEWLINE@396..397 "\n"
+  STATEMENT@397..411
+    LABEL_DEF@397..401
+      NAME@397..400
+        IDENT@397..400 "fin"
+      COLON@400..401 ":"
+    WHITESPACE@401..403 "\t\t"
+    INSTRUCTION@403..410
+      IDENT@403..407 "load"
+      WHITESPACE@407..408 " "
+      IMMEDIATE@408..410
+        EQ@408..409 "="
+        LITERAL@409..410
+          NUMBER@409..410 "0"
+    NEWLINE@410..411 "\n"
+  WHITESPACE@411..415 "\t\t\t\t"
+  STATEMENT@415..424
+    INSTRUCTION@415..423
+      IDENT@415..420 "store"
+      WHITESPACE@420..421 " "
+      INDIRECT@421..423
+        STAR@421..422 "*"
+        LITERAL@422..423
+          NUMBER@422..423 "2"
+    NEWLINE@423..424 "\n"
+  WHITESPACE@424..428 "\t\t\t\t"
+  STATEMENT@428..436
+    INSTRUCTION@428..435
+      IDENT@428..432 "load"
+      WHITESPACE@432..433 " "
+      IMMEDIATE@433..435
+        EQ@433..434 "="
+        LITERAL@434..435
+          NUMBER@434..435 "3"
+    NEWLINE@435..436 "\n"
+  WHITESPACE@436..440 "\t\t\t\t"
+  STATEMENT@440..448
+    INSTRUCTION@440..447
+      IDENT@440..445 "store"
+      WHITESPACE@445..446 " "
+      DIRECT@446..447
+        LITERAL@446..447
+          NUMBER@446..447 "2"
+    NEWLINE@447..448 "\n"
+  NEWLINE@448..449 "\n"
+  STATEMENT@449..464
+    LABEL_DEF@449..455
+      NAME@449..454
+        IDENT@449..454 "carga"
+      COLON@454..455 ":"
+    WHITESPACE@455..456 "\t"
+    INSTRUCTION@456..463
+      IDENT@456..460 "load"
+      WHITESPACE@460..461 " "
+      INDIRECT@461..463
+        STAR@461..462 "*"
+        LITERAL@462..463
+          NUMBER@462..463 "2"
+    NEWLINE@463..464 "\n"
+  WHITESPACE@464..468 "\t\t\t\t"
+  STATEMENT@468..479
+    INSTRUCTION@468..478
+      IDENT@468..473 "jzero"
+      WHITESPACE@473..474 " "
+      DIRECT@474..478
+        NAME_REF@474..478
+          IDENT@474..478 "fin2"
+    NEWLINE@478..479 "\n"
+  NEWLINE@479..480 "\n"
+  WHITESPACE@480..484 "\t\t\t\t"
+  STATEMENT@484..491
+    INSTRUCTION@484..490
+      IDENT@484..487 "mul"
+      WHITESPACE@487..488 " "
+      IMMEDIATE@488..490
+        EQ@488..489 "="
+        LITERAL@489..490
+          NUMBER@489..490 "3"
+    NEWLINE@490..491 "\n"
+  WHITESPACE@491..495 "\t\t\t\t"
+  STATEMENT@495..504
+    INSTRUCTION@495..503
+      IDENT@495..500 "store"
+      WHITESPACE@500..501 " "
+      INDIRECT@501..503
+        STAR@501..502 "*"
+        LITERAL@502..503
+          NUMBER@502..503 "2"
+    NEWLINE@503..504 "\n"
+  WHITESPACE@504..508 "\t\t\t\t"
+  STATEMENT@508..517
+    INSTRUCTION@508..516
+      IDENT@508..513 "write"
+      WHITESPACE@513..514 " "
+      INDIRECT@514..516
+        STAR@514..515 "*"
+        LITERAL@515..516
+          NUMBER@515..516 "2"
+    NEWLINE@516..517 "\n"
+  NEWLINE@517..518 "\n"
+  WHITESPACE@518..522 "\t\t\t\t"
+  STATEMENT@522..529
+    INSTRUCTION@522..528
+      IDENT@522..526 "load"
+      WHITESPACE@526..527 " "
+      DIRECT@527..528
+        LITERAL@527..528
+          NUMBER@527..528 "2"
+    NEWLINE@528..529 "\n"
+  WHITESPACE@529..533 "\t\t\t\t"
+  STATEMENT@533..540
+    INSTRUCTION@533..539
+      IDENT@533..536 "add"
+      WHITESPACE@536..537 " "
+      IMMEDIATE@537..539
+        EQ@537..538 "="
+        LITERAL@538..539
+          NUMBER@538..539 "1"
+    NEWLINE@539..540 "\n"
+  WHITESPACE@540..544 "\t\t\t\t"
+  STATEMENT@544..552
+    INSTRUCTION@544..551
+      IDENT@544..549 "store"
+      WHITESPACE@549..550 " "
+      DIRECT@550..551
+        LITERAL@550..551
+          NUMBER@550..551 "2"
+    NEWLINE@551..552 "\n"
+  NEWLINE@552..553 "\n"
+  WHITESPACE@553..557 "\t\t\t\t"
+  STATEMENT@557..568
+    INSTRUCTION@557..567
+      IDENT@557..561 "jump"
+      WHITESPACE@561..562 " "
+      DIRECT@562..567
+        NAME_REF@562..567
+          IDENT@562..567 "carga"
+    NEWLINE@567..568 "\n"
+  NEWLINE@568..569 "\n"
+  STATEMENT@569..581
+    LABEL_DEF@569..574
+      NAME@569..573
+        IDENT@569..573 "fin2"
+      COLON@573..574 ":"
+    WHITESPACE@574..576 " \t"
+    INSTRUCTION@576..580
+      IDENT@576..580 "halt"
+    NEWLINE@580..581 "\n"

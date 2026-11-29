@@ -1,0 +1,670 @@
+SOURCE_FILE@0..1801
+  COMMENT@0..29 "# Bubble Sort - Initial setup"
+  NEWLINE@29..30 "\n"
+  WHITESPACE@30..38 "        "
+  STATEMENT@38..70
+    INSTRUCTION@38..44
+      IDENT@38..42 "read"
+      WHITESPACE@42..43 " "
+      DIRECT@43..44
+        LITERAL@43..44
+          NUMBER@43..44 "0"
+    WHITESPACE@44..50 "      "
+    COMMENT@50..69 "# Read size into R0"
+    NEWLINE@69..70 "\n"
+  WHITESPACE@70..78 "        "
+  STATEMENT@78..122
+    INSTRUCTION@78..86
+      IDENT@78..83 "store"
+      WHITESPACE@83..84 " "
+      DIRECT@84..86
+        LITERAL@84..86
+          NUMBER@84..86 "10"
+    WHITESPACE@86..90 "    "
+    COMMENT@90..121 "# Store size in R10 (permanent)"
+    NEWLINE@121..122 "\n"
+  WHITESPACE@122..130 "        "
+  STATEMENT@130..138
+    INSTRUCTION@130..137
+      IDENT@130..134 "load"
+      WHITESPACE@134..135 " "
+      IMMEDIATE@135..137
+        EQ@135..136 "="
+        LITERAL@136..137
+          NUMBER@136..137 "0"
+    NEWLINE@137..138 "\n"
+  WHITESPACE@138..146 "        "
+  STATEMENT@146..188
+    INSTRUCTION@146..153
+      IDENT@146..151 "store"
+      WHITESPACE@151..152 " "
+      DIRECT@152..153
+        LITERAL@152..153
+          NUMBER@152..153 "2"
+    WHITESPACE@153..158 "     "
+    COMMENT@158..187 "# Initialize array index to 0"
+    NEWLINE@187..188 "\n"
+  NEWLINE@188..189 "\n"
+  COMMENT@189..210 "# Read array elements"
+  NEWLINE@210..211 "\n"
+  STATEMENT@211..230
+    LABEL_DEF@211..221
+      NAME@211..220
+        IDENT@211..220 "read_loop"
+      COLON@220..221 ":"
+    WHITESPACE@221..222 " "
+    INSTRUCTION@222..229
+      IDENT@222..226 "load"
+      WHITESPACE@226..227 " "
+      DIRECT@227..229
+        LITERAL@227..229
+          NUMBER@227..229 "10"
+    NEWLINE@229..230 "\n"
+  WHITESPACE@230..238 "        "
+  STATEMENT@238..244
+    INSTRUCTION@238..243
+      IDENT@238..241 "sub"
+      WHITESPACE@241..242 " "
+      DIRECT@242..243
+        LITERAL@242..243
+          NUMBER@242..243 "2"
+    NEWLINE@243..244 "\n"
+  WHITESPACE@244..252 "        "
+  STATEMENT@252..267
+    INSTRUCTION@252..266
+      IDENT@252..257 "jzero"
+      WHITESPACE@257..258 " "
+      DIRECT@258..266
+        NAME_REF@258..266
+          IDENT@258..266 "end_read"
+    NEWLINE@266..267 "\n"
+  WHITESPACE@267..275 "        "
+  STATEMENT@275..307
+    INSTRUCTION@275..281
+      IDENT@275..279 "read"
+      WHITESPACE@279..280 " "
+      DIRECT@280..281
+        LITERAL@280..281
+          NUMBER@280..281 "0"
+    WHITESPACE@281..287 "      "
+    COMMENT@287..306 "# Read next element"
+    NEWLINE@306..307 "\n"
+  WHITESPACE@307..315 "        "
+  STATEMENT@315..344
+    INSTRUCTION@315..325
+      IDENT@315..320 "store"
+      WHITESPACE@320..321 " "
+      DIRECT@321..325
+        INDEXED@321..325
+          LITERAL@321..322
+            NUMBER@321..322 "3"
+          INDEX@322..325
+            L_BRACK@322..323 "["
+            LITERAL@323..324
+              NUMBER@323..324 "2"
+            R_BRACK@324..325 "]"
+    WHITESPACE@325..327 "  "
+    COMMENT@327..343 "# Store in array"
+    NEWLINE@343..344 "\n"
+  WHITESPACE@344..352 "        "
+  STATEMENT@352..359
+    INSTRUCTION@352..358
+      IDENT@352..356 "load"
+      WHITESPACE@356..357 " "
+      DIRECT@357..358
+        LITERAL@357..358
+          NUMBER@357..358 "2"
+    NEWLINE@358..359 "\n"
+  WHITESPACE@359..367 "        "
+  STATEMENT@367..374
+    INSTRUCTION@367..373
+      IDENT@367..370 "add"
+      WHITESPACE@370..371 " "
+      IMMEDIATE@371..373
+        EQ@371..372 "="
+        LITERAL@372..373
+          NUMBER@372..373 "1"
+    NEWLINE@373..374 "\n"
+  WHITESPACE@374..382 "        "
+  STATEMENT@382..412
+    INSTRUCTION@382..389
+      IDENT@382..387 "store"
+      WHITESPACE@387..388 " "
+      DIRECT@388..389
+        LITERAL@388..389
+          NUMBER@388..389 "2"
+    WHITESPACE@389..394 "     "
+    COMMENT@394..411 "# Increment index"
+    NEWLINE@411..412 "\n"
+  WHITESPACE@412..420 "        "
+  STATEMENT@420..435
+    INSTRUCTION@420..434
+      IDENT@420..424 "jump"
+      WHITESPACE@424..425 " "
+      DIRECT@425..434
+        NAME_REF@425..434
+          IDENT@425..434 "read_loop"
+    NEWLINE@434..435 "\n"
+  NEWLINE@435..436 "\n"
+  COMMENT@436..456 "# Initialize sorting"
+  NEWLINE@456..457 "\n"
+  STATEMENT@457..475
+    LABEL_DEF@457..466
+      NAME@457..465
+        IDENT@457..465 "end_read"
+      COLON@465..466 ":"
+    WHITESPACE@466..467 " "
+    INSTRUCTION@467..474
+      IDENT@467..471 "load"
+      WHITESPACE@471..472 " "
+      DIRECT@472..474
+        LITERAL@472..474
+          NUMBER@472..474 "10"
+    NEWLINE@474..475 "\n"
+  WHITESPACE@475..483 "        "
+  STATEMENT@483..490
+    INSTRUCTION@483..489
+      IDENT@483..486 "sub"
+      WHITESPACE@486..487 " "
+      IMMEDIATE@487..489
+        EQ@487..488 "="
+        LITERAL@488..489
+          NUMBER@488..489 "1"
+    NEWLINE@489..490 "\n"
+  WHITESPACE@490..498 "        "
+  STATEMENT@498..543
+    INSTRUCTION@498..505
+      IDENT@498..503 "store"
+      WHITESPACE@503..504 " "
+      DIRECT@504..505
+        LITERAL@504..505
+          NUMBER@504..505 "1"
+    WHITESPACE@505..510 "     "
+    COMMENT@510..542 "# n-1 in R1 (outer loop counter)"
+    NEWLINE@542..543 "\n"
+  NEWLINE@543..544 "\n"
+  STATEMENT@544..591
+    LABEL_DEF@544..550
+      NAME@544..549
+        IDENT@544..549 "outer"
+      COLON@549..550 ":"
+    WHITESPACE@550..552 "  "
+    INSTRUCTION@552..558
+      IDENT@552..556 "load"
+      WHITESPACE@556..557 " "
+      DIRECT@557..558
+        LITERAL@557..558
+          NUMBER@557..558 "1"
+    WHITESPACE@558..564 "      "
+    COMMENT@564..590 "# Check if outer loop done"
+    NEWLINE@590..591 "\n"
+  WHITESPACE@591..599 "        "
+  STATEMENT@599..615
+    INSTRUCTION@599..614
+      IDENT@599..604 "jzero"
+      WHITESPACE@604..605 " "
+      DIRECT@605..614
+        NAME_REF@605..614
+          IDENT@605..614 "end_outer"
+    NEWLINE@614..615 "\n"
+  WHITESPACE@615..623 "        "
+  STATEMENT@623..631
+    INSTRUCTION@623..630
+      IDENT@623..627 "load"
+      WHITESPACE@627..628 " "
+      IMMEDIATE@628..630
+        EQ@628..629 "="
+        LITERAL@629..630
+          NUMBER@629..630 "0"
+    NEWLINE@630..631 "\n"
+  WHITESPACE@631..639 "        "
+  STATEMENT@639..680
+    INSTRUCTION@639..646
+      IDENT@639..644 "store"
+      WHITESPACE@644..645 " "
+      DIRECT@645..646
+        LITERAL@645..646
+          NUMBER@645..646 "2"
+    WHITESPACE@646..651 "     "
+    COMMENT@651..679 "# j = 0 (inner loop counter)"
+    NEWLINE@679..680 "\n"
+  NEWLINE@680..681 "\n"
+  STATEMENT@681..696
+    LABEL_DEF@681..687
+      NAME@681..686
+        IDENT@681..686 "inner"
+      COLON@686..687 ":"
+    WHITESPACE@687..689 "  "
+    INSTRUCTION@689..695
+      IDENT@689..693 "load"
+      WHITESPACE@693..694 " "
+      DIRECT@694..695
+        LITERAL@694..695
+          NUMBER@694..695 "1"
+    NEWLINE@695..696 "\n"
+  WHITESPACE@696..704 "        "
+  STATEMENT@704..743
+    INSTRUCTION@704..709
+      IDENT@704..707 "sub"
+      WHITESPACE@707..708 " "
+      DIRECT@708..709
+        LITERAL@708..709
+          NUMBER@708..709 "2"
+    WHITESPACE@709..716 "       "
+    COMMENT@716..742 "# Check if inner loop done"
+    NEWLINE@742..743 "\n"
+  WHITESPACE@743..751 "        "
+  STATEMENT@751..768
+    INSTRUCTION@751..767
+      IDENT@751..756 "jzero"
+      WHITESPACE@756..757 " "
+      DIRECT@757..767
+        NAME_REF@757..767
+          IDENT@757..767 "next_outer"
+    NEWLINE@767..768 "\n"
+  WHITESPACE@768..776 "        "
+  STATEMENT@776..811
+    INSTRUCTION@776..785
+      IDENT@776..780 "load"
+      WHITESPACE@780..781 " "
+      DIRECT@781..785
+        INDEXED@781..785
+          LITERAL@781..782
+            NUMBER@781..782 "3"
+          INDEX@782..785
+            L_BRACK@782..783 "["
+            LITERAL@783..784
+              NUMBER@783..784 "2"
+            R_BRACK@784..785 "]"
+    WHITESPACE@785..788 "   "
+    COMMENT@788..810 "# Load current element"
+    NEWLINE@810..811 "\n"
+  WHITESPACE@811..819 "        "
+  STATEMENT@819..845
+    INSTRUCTION@819..826
+      IDENT@819..824 "store"
+      WHITESPACE@824..825 " "
+      DIRECT@825..826
+        LITERAL@825..826
+          NUMBER@825..826 "4"
+    WHITESPACE@826..831 "     "
+    COMMENT@831..844 "# Store in R4"
+    NEWLINE@844..845 "\n"
+  WHITESPACE@845..853 "        "
+  STATEMENT@853..860
+    INSTRUCTION@853..859
+      IDENT@853..857 "load"
+      WHITESPACE@857..858 " "
+      DIRECT@858..859
+        LITERAL@858..859
+          NUMBER@858..859 "2"
+    NEWLINE@859..860 "\n"
+  WHITESPACE@860..868 "        "
+  STATEMENT@868..875
+    INSTRUCTION@868..874
+      IDENT@868..871 "add"
+      WHITESPACE@871..872 " "
+      IMMEDIATE@872..874
+        EQ@872..873 "="
+        LITERAL@873..874
+          NUMBER@873..874 "1"
+    NEWLINE@874..875 "\n"
+  WHITESPACE@875..883 "        "
+  STATEMENT@883..920
+    INSTRUCTION@883..890
+      IDENT@883..888 "store"
+      WHITESPACE@888..889 " "
+      DIRECT@889..890
+        LITERAL@889..890
+          NUMBER@889..890 "5"
+    WHITESPACE@890..895 "     "
+    COMMENT@895..919 "# Index for next element"
+    NEWLINE@919..920 "\n"
+  WHITESPACE@920..928 "        "
+  STATEMENT@928..960
+    INSTRUCTION@928..937
+      IDENT@928..932 "load"
+      WHITESPACE@932..933 " "
+      DIRECT@933..937
+        INDEXED@933..937
+          LITERAL@933..934
+            NUMBER@933..934 "3"
+          INDEX@934..937
+            L_BRACK@934..935 "["
+            LITERAL@935..936
+              NUMBER@935..936 "5"
+            R_BRACK@936..937 "]"
+    WHITESPACE@937..940 "   "
+    COMMENT@940..959 "# Load next element"
+    NEWLINE@959..960 "\n"
+  WHITESPACE@960..968 "        "
+  STATEMENT@968..1005
+    INSTRUCTION@968..973
+      IDENT@968..971 "sub"
+      WHITESPACE@971..972 " "
+      DIRECT@972..973
+        LITERAL@972..973
+          NUMBER@972..973 "4"
+    WHITESPACE@973..980 "       "
+    COMMENT@980..1004 "# Compare next - current"
+    NEWLINE@1004..1005 "\n"
+  WHITESPACE@1005..1013 "        "
+  STATEMENT@1013..1066
+    INSTRUCTION@1013..1028
+      IDENT@1013..1017 "jgtz"
+      WHITESPACE@1017..1018 " "
+      DIRECT@1018..1028
+        NAME_REF@1018..1028
+          IDENT@1018..1028 "next_inner"
+    WHITESPACE@1028..1030 "  "
+    COMMENT@1030..1065 "# If next > current, no swap needed"
+    NEWLINE@1065..1066 "\n"
+  NEWLINE@1066..1067 "\n"
+  COMMENT@1067..1082 "# Swap elements"
+  NEWLINE@1082..1083 "\n"
+  WHITESPACE@1083..1091 "        "
+  STATEMENT@1091..1123
+    INSTRUCTION@1091..1100
+      IDENT@1091..1095 "load"
+      WHITESPACE@1095..1096 " "
+      DIRECT@1096..1100
+        INDEXED@1096..1100
+          LITERAL@1096..1097
+            NUMBER@1096..1097 "3"
+          INDEX@1097..1100
+            L_BRACK@1097..1098 "["
+            LITERAL@1098..1099
+              NUMBER@1098..1099 "5"
+            R_BRACK@1099..1100 "]"
+    WHITESPACE@1100..1103 "   "
+    COMMENT@1103..1122 "# Load next element"
+    NEWLINE@1122..1123 "\n"
+  WHITESPACE@1123..1131 "        "
+  STATEMENT@1131..1163
+    INSTRUCTION@1131..1138
+      IDENT@1131..1136 "store"
+      WHITESPACE@1136..1137 " "
+      DIRECT@1137..1138
+        LITERAL@1137..1138
+          NUMBER@1137..1138 "6"
+    WHITESPACE@1138..1143 "     "
+    COMMENT@1143..1162 "# Store temporarily"
+    NEWLINE@1162..1163 "\n"
+  WHITESPACE@1163..1171 "        "
+  STATEMENT@1171..1206
+    INSTRUCTION@1171..1177
+      IDENT@1171..1175 "load"
+      WHITESPACE@1175..1176 " "
+      DIRECT@1176..1177
+        LITERAL@1176..1177
+          NUMBER@1176..1177 "4"
+    WHITESPACE@1177..1183 "      "
+    COMMENT@1183..1205 "# Load current element"
+    NEWLINE@1205..1206 "\n"
+  WHITESPACE@1206..1214 "        "
+  STATEMENT@1214..1259
+    INSTRUCTION@1214..1224
+      IDENT@1214..1219 "store"
+      WHITESPACE@1219..1220 " "
+      DIRECT@1220..1224
+        INDEXED@1220..1224
+          LITERAL@1220..1221
+            NUMBER@1220..1221 "3"
+          INDEX@1221..1224
+            L_BRACK@1221..1222 "["
+            LITERAL@1222..1223
+              NUMBER@1222..1223 "5"
+            R_BRACK@1223..1224 "]"
+    WHITESPACE@1224..1226 "  "
+    COMMENT@1226..1258 "# Store current in next position"
+    NEWLINE@1258..1259 "\n"
+  WHITESPACE@1259..1267 "        "
+  STATEMENT@1267..1305
+    INSTRUCTION@1267..1273
+      IDENT@1267..1271 "load"
+      WHITESPACE@1271..1272 " "
+      DIRECT@1272..1273
+        LITERAL@1272..1273
+          NUMBER@1272..1273 "6"
+    WHITESPACE@1273..1279 "      "
+    COMMENT@1279..1304 "# Load saved next element"
+    NEWLINE@1304..1305 "\n"
+  WHITESPACE@1305..1313 "        "
+  STATEMENT@1313..1353
+    INSTRUCTION@1313..1323
+      IDENT@1313..1318 "store"
+      WHITESPACE@1318..1319 " "
+      DIRECT@1319..1323
+        INDEXED@1319..1323
+          LITERAL@1319..1320
+            NUMBER@1319..1320 "3"
+          INDEX@1320..1323
+            L_BRACK@1320..1321 "["
+            LITERAL@1321..1322
+              NUMBER@1321..1322 "2"
+            R_BRACK@1322..1323 "]"
+    WHITESPACE@1323..1325 "  "
+    COMMENT@1325..1352 "# Store in current position"
+    NEWLINE@1352..1353 "\n"
+  NEWLINE@1353..1354 "\n"
+  STATEMENT@1354..1366
+    LABEL_DEF@1354..1365
+      NAME@1354..1364
+        IDENT@1354..1364 "next_inner"
+      COLON@1364..1365 ":"
+    NEWLINE@1365..1366 "\n"
+  WHITESPACE@1366..1374 "        "
+  STATEMENT@1374..1381
+    INSTRUCTION@1374..1380
+      IDENT@1374..1378 "load"
+      WHITESPACE@1378..1379 " "
+      DIRECT@1379..1380
+        LITERAL@1379..1380
+          NUMBER@1379..1380 "2"
+    NEWLINE@1380..1381 "\n"
+  WHITESPACE@1381..1389 "        "
+  STATEMENT@1389..1396
+    INSTRUCTION@1389..1395
+      IDENT@1389..1392 "add"
+      WHITESPACE@1392..1393 " "
+      IMMEDIATE@1393..1395
+        EQ@1393..1394 "="
+        LITERAL@1394..1395
+          NUMBER@1394..1395 "1"
+    NEWLINE@1395..1396 "\n"
+  WHITESPACE@1396..1404 "        "
+  STATEMENT@1404..1422
+    INSTRUCTION@1404..1411
+      IDENT@1404..1409 "store"
+      WHITESPACE@1409..1410 " "
+      DIRECT@1410..1411
+        LITERAL@1410..1411
+          NUMBER@1410..1411 "2"
+    WHITESPACE@1411..1416 "     "
+    COMMENT@1416..1421 "# j++"
+    NEWLINE@1421..1422 "\n"
+  WHITESPACE@1422..1430 "        "
+  STATEMENT@1430..1441
+    INSTRUCTION@1430..1440
+      IDENT@1430..1434 "jump"
+      WHITESPACE@1434..1435 " "
+      DIRECT@1435..1440
+        NAME_REF@1435..1440
+          IDENT@1435..1440 "inner"
+    NEWLINE@1440..1441 "\n"
+  NEWLINE@1441..1442 "\n"
+  STATEMENT@1442..1454
+    LABEL_DEF@1442..1453
+      NAME@1442..1452
+        IDENT@1442..1452 "next_outer"
+      COLON@1452..1453 ":"
+    NEWLINE@1453..1454 "\n"
+  WHITESPACE@1454..1462 "        "
+  STATEMENT@1462..1469
+    INSTRUCTION@1462..1468
+      IDENT@1462..1466 "load"
+      WHITESPACE@1466..1467 " "
+      DIRECT@1467..1468
+        LITERAL@1467..1468
+          NUMBER@1467..1468 "1"
+    NEWLINE@1468..1469 "\n"
+  WHITESPACE@1469..1477 "        "
+  STATEMENT@1477..1484
+    INSTRUCTION@1477..1483
+      IDENT@1477..1480 "sub"
+      WHITESPACE@1480..1481 " "
+      IMMEDIATE@1481..1483
+        EQ@1481..1482 "="
+        LITERAL@1482..1483
+          NUMBER@1482..1483 "1"
+    NEWLINE@1483..1484 "\n"
+  WHITESPACE@1484..1492 "        "
+  STATEMENT@1492..1535
+    INSTRUCTION@1492..1499
+      IDENT@1492..1497 "store"
+      WHITESPACE@1497..1498 " "
+      DIRECT@1498..1499
+        LITERAL@1498..1499
+          NUMBER@1498..1499 "1"
+    WHITESPACE@1499..1504 "     "
+    COMMENT@1504..1534 "# Decrement outer loop counter"
+    NEWLINE@1534..1535 "\n"
+  WHITESPACE@1535..1543 "        "
+  STATEMENT@1543..1554
+    INSTRUCTION@1543..1553
+      IDENT@1543..1547 "jump"
+      WHITESPACE@1547..1548 " "
+      DIRECT@1548..1553
+        NAME_REF@1548..1553
+          IDENT@1548..1553 "outer"
+    NEWLINE@1553..1554 "\n"
+  NEWLINE@1554..1555 "\n"
+  COMMENT@1555..1575 "# Print sorted array"
+  NEWLINE@1575..1576 "\n"
+  STATEMENT@1576..1595
+    LABEL_DEF@1576..1586
+      NAME@1576..1585
+        IDENT@1576..1585 "end_outer"
+      COLON@1585..1586 ":"
+    WHITESPACE@1586..1587 " "
+    INSTRUCTION@1587..1594
+      IDENT@1587..1591 "load"
+      WHITESPACE@1591..1592 " "
+      IMMEDIATE@1592..1594
+        EQ@1592..1593 "="
+        LITERAL@1593..1594
+          NUMBER@1593..1594 "0"
+    NEWLINE@1594..1595 "\n"
+  WHITESPACE@1595..1603 "        "
+  STATEMENT@1603..1631
+    INSTRUCTION@1603..1610
+      IDENT@1603..1608 "store"
+      WHITESPACE@1608..1609 " "
+      DIRECT@1609..1610
+        LITERAL@1609..1610
+          NUMBER@1609..1610 "2"
+    WHITESPACE@1610..1615 "     "
+    COMMENT@1615..1630 "# Reset counter"
+    NEWLINE@1630..1631 "\n"
+  STATEMENT@1631..1647
+    LABEL_DEF@1631..1637
+      NAME@1631..1636
+        IDENT@1631..1636 "print"
+      COLON@1636..1637 ":"
+    WHITESPACE@1637..1639 "  "
+    INSTRUCTION@1639..1646
+      IDENT@1639..1643 "load"
+      WHITESPACE@1643..1644 " "
+      DIRECT@1644..1646
+        LITERAL@1644..1646
+          NUMBER@1644..1646 "10"
+    NEWLINE@1646..1647 "\n"
+  WHITESPACE@1647..1655 "        "
+  STATEMENT@1655..1661
+    INSTRUCTION@1655..1660
+      IDENT@1655..1658 "sub"
+      WHITESPACE@1658..1659 " "
+      DIRECT@1659..1660
+        LITERAL@1659..1660
+          NUMBER@1659..1660 "2"
+    NEWLINE@1660..1661 "\n"
+  WHITESPACE@1661..1669 "        "
+  STATEMENT@1669..1685
+    INSTRUCTION@1669..1684
+      IDENT@1669..1674 "jzero"
+      WHITESPACE@1674..1675 " "
+      DIRECT@1675..1684
+        NAME_REF@1675..1684
+          IDENT@1675..1684 "terminate"
+    NEWLINE@1684..1685 "\n"
+  WHITESPACE@1685..1693 "        "
+  STATEMENT@1693..1703
+    INSTRUCTION@1693..1702
+      IDENT@1693..1697 "load"
+      WHITESPACE@1697..1698 " "
+      DIRECT@1698..1702
+        INDEXED@1698..1702
+          LITERAL@1698..1699
+            NUMBER@1698..1699 "3"
+          INDEX@1699..1702
+            L_BRACK@1699..1700 "["
+            LITERAL@1700..1701
+              NUMBER@1700..1701 "2"
+            R_BRACK@1701..1702 "]"
+    NEWLINE@1702..1703 "\n"
+  WHITESPACE@1703..1711 "        "
+  STATEMENT@1711..1719
+    INSTRUCTION@1711..1718
+      IDENT@1711..1716 "write"
+      WHITESPACE@1716..1717 " "
+      DIRECT@1717..1718
+        LITERAL@1717..1718
+          NUMBER@1717..1718 "0"
+    NEWLINE@1718..1719 "\n"
+  WHITESPACE@1719..1727 "        "
+  STATEMENT@1727..1734
+    INSTRUCTION@1727..1733
+      IDENT@1727..1731 "load"
+      WHITESPACE@1731..1732 " "
+      DIRECT@1732..1733
+        LITERAL@1732..1733
+          NUMBER@1732..1733 "2"
+    NEWLINE@1733..1734 "\n"
+  WHITESPACE@1734..1742 "        "
+  STATEMENT@1742..1749
+    INSTRUCTION@1742..1748
+      IDENT@1742..1745 "add"
+      WHITESPACE@1745..1746 " "
+      IMMEDIATE@1746..1748
+        EQ@1746..1747 "="
+        LITERAL@1747..1748
+          NUMBER@1747..1748 "1"
+    NEWLINE@1748..1749 "\n"
+  WHITESPACE@1749..1757 "        "
+  STATEMENT@1757..1765
+    INSTRUCTION@1757..1764
+      IDENT@1757..1762 "store"
+      WHITESPACE@1762..1763 " "
+      DIRECT@1763..1764
+        LITERAL@1763..1764
+          NUMBER@1763..1764 "2"
+    NEWLINE@1764..1765 "\n"
+  WHITESPACE@1765..1773 "        "
+  STATEMENT@1773..1784
+    INSTRUCTION@1773..1783
+      IDENT@1773..1777 "jump"
+      WHITESPACE@1777..1778 " "
+      DIRECT@1778..1783
+        NAME_REF@1778..1783
+          IDENT@1778..1783 "print"
+    NEWLINE@1783..1784 "\n"
+  NEWLINE@1784..1785 "\n"
+  STATEMENT@1785..1801
+    LABEL_DEF@1785..1795
+      NAME@1785..1794
+        IDENT@1785..1794 "terminate"
+      COLON@1794..1795 ":"
+    WHITESPACE@1795..1796 " "
+    INSTRUCTION@1796..1800
+      IDENT@1796..1800 "halt"
+    NEWLINE@1800..1801 "\n"

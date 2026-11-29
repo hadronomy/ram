@@ -1,103 +1,143 @@
-//! AST traits and utilities
+//! Typed views over the syntax tree.
 //!
-//! This module provides the core traits and utilities for working with the AST.
-//! The actual node implementations are in the nodes module.
+//! There is a struct for every sequence rule of `ram.ungram`, an enum for
+//! every choice, and a token type for the tokens whose text is worth reading.
+//! Each is a `Copy` reference into the tree, eight bytes wide, so it borrows
+//! the tree and cannot outlive it. To keep a position across parses, store an
+//! [`AstPtr`](crate::AstPtr).
+//!
+//! ```
+//! use ram_syntax::ast::{AstNode, Operand, Value};
+//!
+//! let parse = ram_syntax::parse("loop: LOAD =5\nJUMP loop\n");
+//! let mut immediates = Vec::new();
+//! for statement in parse.tree().statements() {
+//!     if let Some(Operand::Immediate(it)) = statement.instruction().and_then(|it| it.operand())
+//!         && let Some(Value::Literal(literal)) = it.value()
+//!     {
+//!         immediates.push(literal.value());
+//!     }
+//! }
+//! assert_eq!(immediates, [Some(5)]);
+//! ```
 
-use either::Either;
+mod generated;
+mod node_ext;
 
-use crate::ResolvedNode;
+pub use self::generated::*;
+use crate::{NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken};
 
-/// Trait for all AST node types
-pub trait AstNode {
-    /// Checks if the given node can be cast to this type
-    fn can_cast(node: &ResolvedNode) -> bool;
+mod sealed {
+    pub trait Sealed {}
+}
 
-    /// Attempts to cast the node to this type
-    fn cast(node: ResolvedNode) -> Option<Self>
-    where
-        Self: Sized;
+/// A typed view of a node.
+///
+/// Every implementation is generated from `ram.ungram`, which keeps the views
+/// and the parser in step.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a typed syntax node",
+    note = "typed nodes are generated into `ram_syntax::ast` from `ram.ungram`"
+)]
+pub trait AstNode<'a>: Copy + sealed::Sealed {
+    fn can_cast(kind: SyntaxKind) -> bool;
 
-    /// Returns the underlying syntax node
-    fn syntax(&self) -> &ResolvedNode;
+    fn cast(node: &'a SyntaxNode) -> Option<Self>;
 
-    #[must_use]
-    fn clone_for_update(&self) -> Self
-    where
-        Self: Sized,
-    {
-        Self::cast(self.syntax().clone()).unwrap()
+    fn syntax(self) -> &'a SyntaxNode;
+
+    /// Every `N` inside this node, in source order. Includes this node if it
+    /// is an `N`.
+    fn descendants<N: AstNode<'a>>(self) -> impl Iterator<Item = N> {
+        self.syntax().descendants().filter_map(N::cast)
     }
 
-    #[must_use]
-    fn clone_subtree(&self) -> Self
-    where
-        Self: Sized,
-    {
-        Self::cast(self.syntax().clone()).unwrap()
+    /// The nearest `N` that holds this node, or this node if it is an `N`.
+    fn ancestor<N: AstNode<'a>>(self) -> Option<N> {
+        self.syntax().ancestors().find_map(N::cast)
     }
 }
 
-/// Iterator over children of a specific AST node type.
-/// Filters out nodes that aren't the correct type.
-#[derive(Debug, Clone)]
-pub struct AstChildren<'a, N: AstNode> {
-    parent: &'a ResolvedNode,
-    position: usize,
-    _marker: std::marker::PhantomData<N>,
-}
+/// A typed view of a token.
+pub trait AstToken<'a>: Copy + sealed::Sealed {
+    fn can_cast(kind: SyntaxKind) -> bool;
 
-impl<'a, N: AstNode> AstChildren<'a, N> {
-    pub fn new(parent: &'a ResolvedNode) -> Self {
-        Self { parent, position: 0, _marker: std::marker::PhantomData }
+    fn cast(token: &'a SyntaxToken) -> Option<Self>;
+
+    fn syntax(self) -> &'a SyntaxToken;
+
+    /// The token's text, borrowed from the tree.
+    fn text(self) -> &'a str {
+        self.syntax().text()
     }
 }
 
-#[allow(clippy::elidable_lifetime_names)]
-impl<'a, N: AstNode> Iterator for AstChildren<'a, N> {
-    type Item = N;
+/// The same typed node at any lifetime. [`AstPtr`](crate::AstPtr) uses it to
+/// give back a view of the tree it is resolved against.
+pub trait Rebind: sealed::Sealed {
+    type At<'a>: AstNode<'a>;
+}
 
-    fn next(&mut self) -> Option<Self::Item> {
-        // Get the remaining children starting from our current position
-        let children = self.parent.children().skip(self.position);
+/// A node that defines a name: `loop:` or `mod math`.
+pub trait HasName<'a>: AstNode<'a> {
+    fn name(self) -> Option<Name<'a>> {
+        support::child(self.syntax())
+    }
+}
 
-        for child in children {
-            self.position += 1;
-            if let Some(node) = N::cast(child.clone()) {
-                return Some(node);
+/// An item that `#*` comments can document.
+pub trait HasDocComments<'a>: AstNode<'a> {
+    /// The `#*` comments on the lines directly above this item, top to
+    /// bottom. A blank line or any other comment ends them.
+    fn doc_comments(self) -> impl Iterator<Item = Comment<'a>> {
+        let mut comments = Vec::new();
+        let mut newlines = 0;
+        let mut element = self.syntax().prev_sibling_or_token();
+        while let Some(NodeOrToken::Token(token)) = element {
+            match token.kind() {
+                SyntaxKind::WHITESPACE => {}
+                SyntaxKind::NEWLINE if newlines == 0 => newlines += 1,
+                SyntaxKind::COMMENT => match Comment::cast(token) {
+                    Some(comment) if comment.is_doc() => {
+                        comments.push(comment);
+                        newlines = 0;
+                    }
+                    _ => break,
+                },
+                _ => break,
             }
+            element = token.prev_sibling_or_token();
         }
-
-        None
+        comments.into_iter().rev()
     }
 }
 
-impl<L, R> AstNode for Either<L, R>
-where
-    L: AstNode,
-    R: AstNode,
-{
-    fn can_cast(node: &ResolvedNode) -> bool {
-        L::can_cast(node) || R::can_cast(node)
+impl<'a> HasDocComments<'a> for Statement<'a> {}
+impl<'a> HasDocComments<'a> for ModDecl<'a> {}
+impl<'a> HasDocComments<'a> for UseDecl<'a> {}
+impl<'a> HasDocComments<'a> for Item<'a> {}
+
+/// What the generated accessors are made of. Each scans the direct children of
+/// one node once, so walking a tree through accessors is linear.
+mod support {
+    use super::{AstNode, AstToken};
+    use crate::{NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken};
+
+    pub(super) fn children<'a, N: AstNode<'a>>(
+        parent: &'a SyntaxNode,
+    ) -> impl Iterator<Item = N> + use<'a, N> {
+        parent.children().filter_map(N::cast)
     }
 
-    fn cast(node: ResolvedNode) -> Option<Self>
-    where
-        Self: Sized,
-    {
-        if L::can_cast(&node) {
-            L::cast(node.clone()).map(Either::Left)
-        } else {
-            R::cast(node).map(Either::Right)
-        }
+    pub(super) fn child<'a, N: AstNode<'a>>(parent: &'a SyntaxNode) -> Option<N> {
+        children(parent).next()
     }
 
-    fn syntax(&self) -> &ResolvedNode {
-        match self {
-            Either::Left(l) => l.syntax(),
-            Either::Right(r) => r.syntax(),
-        }
+    pub(super) fn token<'a, T: AstToken<'a>>(parent: &'a SyntaxNode) -> Option<T> {
+        parent.children_with_tokens().filter_map(NodeOrToken::into_token).find_map(T::cast)
+    }
+
+    pub(super) fn token_of_kind(parent: &SyntaxNode, kind: SyntaxKind) -> Option<&SyntaxToken> {
+        parent.children_with_tokens().filter_map(NodeOrToken::into_token).find(|it| it.kind() == kind)
     }
 }
-
-// Re-export all node types from the nodes module
-pub use crate::nodes::*;

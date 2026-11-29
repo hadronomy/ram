@@ -1,0 +1,66 @@
+SOURCE_FILE@0..65
+  STATEMENT@0..8
+    INSTRUCTION@0..7
+      IDENT@0..4 "load"
+      WHITESPACE@4..5 " "
+      IMMEDIATE@5..7
+        EQ@5..6 "="
+        LITERAL@6..7
+          NUMBER@6..7 "5"
+    NEWLINE@7..8 "\n"
+  STATEMENT@8..21
+    LABEL_DEF@8..13
+      NAME@8..12
+        IDENT@8..12 "fuck"
+      COLON@12..13 ":"
+    WHITESPACE@13..14 " "
+    INSTRUCTION@14..20
+      IDENT@14..17 "sub"
+      WHITESPACE@17..18 " "
+      IMMEDIATE@18..20
+        EQ@18..19 "="
+        LITERAL@19..20
+          NUMBER@19..20 "1"
+    NEWLINE@20..21 "\n"
+  STATEMENT@21..31
+    INSTRUCTION@21..30
+      IDENT@21..25 "jgtz"
+      WHITESPACE@25..26 " "
+      DIRECT@26..30
+        NAME_REF@26..30
+          IDENT@26..30 "fuck"
+    NEWLINE@30..31 "\n"
+  STATEMENT@31..38
+    INSTRUCTION@31..37
+      IDENT@31..35 "load"
+      WHITESPACE@35..36 " "
+      DIRECT@36..37
+        LITERAL@36..37
+          NUMBER@36..37 "0"
+    NEWLINE@37..38 "\n"
+  STATEMENT@38..45
+    INSTRUCTION@38..44
+      IDENT@38..41 "mul"
+      WHITESPACE@41..42 " "
+      IMMEDIATE@42..44
+        EQ@42..43 "="
+        LITERAL@43..44
+          NUMBER@43..44 "2"
+    NEWLINE@44..45 "\n"
+  STATEMENT@45..60
+    LABEL_DEF@45..51
+      NAME@45..50
+        IDENT@45..50 "hello"
+      COLON@50..51 ":"
+    WHITESPACE@51..52 " "
+    INSTRUCTION@52..59
+      IDENT@52..57 "write"
+      WHITESPACE@57..58 " "
+      DIRECT@58..59
+        LITERAL@58..59
+          NUMBER@58..59 "0"
+    NEWLINE@59..60 "\n"
+  STATEMENT@60..65
+    INSTRUCTION@60..64
+      IDENT@60..64 "halt"
+    NEWLINE@64..65 "\n"

@@ -1,42 +1,45 @@
 use std::sync::Arc;
 
+use base_db::input::FileId;
+use hir::body::Body;
+use hir::ids::DefId;
 use hir_analysis::{AnalysisContext, AnalysisPipeline};
-use ram_parser::{AstNode, Program, convert_errors, parse};
+use hir_def::item_tree::ItemTree;
+use ram_diagnostics::{Diagnostic, convert_errors};
+use ram_syntax::Parse;
 
 /// Create a parser for RAM assembly language.
 ///
 /// This function returns a parser that can be used to parse RAM assembly code.
 /// It returns a tuple containing:
-/// - The parsed program
+/// - The parse result
+/// - The lowered body
 /// - The analysis pipeline
 /// - The analysis context
 /// - Any errors encountered during parsing or analysis
-pub fn parser()
--> impl FnOnce(&str) -> (Program, hir::body::Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>)
+pub fn parser() -> impl FnOnce(&str) -> (Parse, Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>)
 {
     |source| parse_program(source)
 }
 
-/// Parse RAM assembly code into a syntax tree.
-///
-/// This function uses the recursive descent parser to parse the input string
-/// and returns a syntax tree, analysis pipeline, analysis context, and any errors
-/// encountered during parsing.
+/// Parses, lowers and analyzes RAM assembly code.
 pub fn parse_program(
     source: &str,
-) -> (Program, hir::body::Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>) {
-    let parse = parse(source);
-    let mut errors = parse.errors().to_vec();
-    let program = parse.program();
-    // Create a file ID for this program
-    let file_id = base_db::input::FileId(0);
+) -> (Parse, Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>) {
+    let parse = ram_syntax::parse(source);
+    let mut errors: Vec<Diagnostic> = parse.errors().iter().map(Diagnostic::from).collect();
 
-    // Create an ItemTree for the program
-    let item_tree = hir_def::item_tree::ItemTree::lower(&program, file_id);
-
-    // Lower the program to HIR
-    let body = hir::lower::lower_program(&program, hir::ids::DefId::default(), file_id, &item_tree)
-        .unwrap();
+    let file_id = FileId(0);
+    let item_tree = ItemTree::lower(parse.tree(), file_id);
+    let body = match hir::lower::lower_program(parse.tree(), DefId::default(), file_id, &item_tree)
+    {
+        Ok(body) => body,
+        Err(error) => {
+            let span = error.range().map_or(0..0, Into::into);
+            errors.push(Diagnostic::error(error.to_string(), String::new(), span));
+            Body::default()
+        }
+    };
 
     let mut pipeline = AnalysisPipeline::new();
 
@@ -55,15 +58,14 @@ pub fn parse_program(
         }
         Err(err) => {
             // If analysis fails, add a diagnostic about it
-            let range = program.syntax().text_range();
-            let span = range.start().into()..range.end().into();
-            errors.push(ram_parser::Diagnostic::error(
+            let span = parse.syntax().text_range().into();
+            errors.push(Diagnostic::error(
                 format!("Analysis failed: {}", err),
                 "Check your program for semantic errors".to_string(),
                 span,
             ));
             // Create an empty context since analysis failed
-            AnalysisContext::from(hir::body::Body::default())
+            AnalysisContext::from(Body::default())
         }
     };
 
@@ -77,5 +79,5 @@ pub fn parse_program(
         vec![miette::Error::new(parser_error)]
     };
 
-    (program, body, pipeline, analysis_context, miette_errors)
+    (parse, body, pipeline, analysis_context, miette_errors)
 }

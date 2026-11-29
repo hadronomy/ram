@@ -7,12 +7,11 @@ use ram_core::{Fault, FaultKind, InstructionSet, OperandError, OperandKind, Pc, 
 use crate::{CompileErrorKind, Halted, Machine, Program, Tape};
 
 fn compile_with(source: &str, set: &InstructionSet) -> Result<Program, CompileErrorKind> {
-    let parse = ram_parser::parse(source);
+    let parse = ram_syntax::parse(source);
     assert!(parse.errors().is_empty(), "{source:?} does not parse: {:?}", parse.errors());
-    let root = parse.program();
     let file = FileId(0);
-    let item_tree = ItemTree::lower(&root, file);
-    let body = hir::lower::lower_program(&root, DefId::default(), file, &item_tree).unwrap();
+    let item_tree = ItemTree::lower(parse.tree(), file);
+    let body = hir::lower::lower_program(parse.tree(), DefId::default(), file, &item_tree).unwrap();
     Program::compile(&body, set).map_err(|error| error.kind)
 }
 

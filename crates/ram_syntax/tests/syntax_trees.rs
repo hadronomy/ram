@@ -1,0 +1,84 @@
+//! Every example program and parser case parses to the tree recorded for it
+//! in `test_data/`, and parsing any text at all gives back a tree that holds
+//! exactly that text.
+//!
+//! Run with `UPDATE_EXPECT=1` to rewrite the recorded trees after a change
+//! that is meant to alter them.
+
+use std::path::Path;
+
+use proptest::prelude::*;
+
+/// Checks every `.ram` file in `inputs` against the `.rast` file of the same
+/// name in `recorded`.
+fn check_recorded_trees(inputs: &Path, recorded: &Path) {
+    let mut programs: Vec<_> = std::fs::read_dir(inputs)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ram"))
+        .collect();
+    programs.sort();
+
+    for program in programs {
+        let text = std::fs::read_to_string(&program).unwrap();
+        let tree = recorded.join(program.with_extension("rast").file_name().unwrap());
+        expect_test::expect_file![tree].assert_eq(&ram_syntax::parse(&text).debug_tree());
+    }
+}
+
+#[test]
+fn example_programs_parse_to_their_recorded_trees() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("test_data");
+    check_recorded_trees(&data.join("../../../inputs"), &data.join("inputs"));
+}
+
+#[test]
+fn parser_cases_parse_to_their_recorded_trees() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("test_data/cases");
+    check_recorded_trees(&cases, &cases);
+}
+
+/// The pieces the grammar reacts to. Text built from them reaches the
+/// parser's recovery paths far more often than uniformly random text does.
+const PIECES: &[&str] = &[
+    "LOAD",
+    "x",
+    "loop",
+    "mod",
+    "use",
+    "0",
+    "42",
+    "99999999999999999999",
+    " ",
+    "\t",
+    "\n",
+    "\r\n",
+    ":",
+    "::",
+    "=",
+    "*",
+    "[",
+    "]",
+    "#",
+    "#*",
+    "\"",
+    "{",
+    ",",
+    "é",
+];
+
+fn ram_like_text() -> impl Strategy<Value = String> {
+    prop::collection::vec(prop::sample::select(PIECES), 0..64).prop_map(|pieces| pieces.concat())
+}
+
+proptest! {
+    #[test]
+    fn parsing_any_text_keeps_every_byte(text in "(\\PC|\n|\t|\r){0,300}") {
+        prop_assert_eq!(ram_syntax::parse(&text).syntax().to_string(), text);
+    }
+
+    #[test]
+    fn parsing_ram_like_text_keeps_every_byte(text in ram_like_text()) {
+        prop_assert_eq!(ram_syntax::parse(&text).syntax().to_string(), text);
+    }
+}

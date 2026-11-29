@@ -8,8 +8,7 @@ use hir_analysis::{
     AnalysisPipeline, ControlFlowAnalysis, DataFlowAnalysis, InstructionValidationAnalysis,
 };
 use ram_diagnostics::DiagnosticCollection;
-use ram_parser::parse;
-use ram_syntax::{AstNode, Program, ResolvedNode};
+use ram_syntax::{Parse, ast};
 use tower_lsp_server::ls_types::Uri;
 
 /// A file ID for the LSP database
@@ -27,8 +26,8 @@ pub struct LspDatabase {
     file_to_uri: DashMap<FileId, Uri>,
     /// Map from FileId to diagnostics
     diagnostics: DashMap<FileId, DiagnosticCollection>,
-    /// Map from FileId to syntax tree
-    syntax_trees: DashMap<FileId, ResolvedNode>,
+    /// Map from FileId to its parse
+    parses: DashMap<FileId, Parse>,
 }
 
 #[allow(dead_code)]
@@ -87,73 +86,45 @@ impl LspDatabase {
             self.uri_to_file.remove(uri);
             self.file_to_uri.remove(&file_id);
             self.diagnostics.remove(&file_id);
-            self.syntax_trees.remove(&file_id);
+            self.parses.remove(&file_id);
         }
     }
 
     /// Update the syntax tree and diagnostics for a file
     fn update_file_analysis(&mut self, file_id: FileId, text: &str) {
-        let parse = parse(text);
-        let syntax_tree = parse.syntax().clone();
-        self.syntax_trees.insert(file_id, syntax_tree.clone());
-
+        let parse = ram_syntax::parse(text);
         let mut diagnostic_collection = DiagnosticCollection::new();
-        for diagnostic in parse.errors() {
-            diagnostic_collection.add(diagnostic.clone());
+        for error in parse.errors() {
+            diagnostic_collection.add(error.into());
         }
 
-        // Try to perform semantic analysis if the syntax is valid
+        // Semantic analysis only runs on text without syntax errors.
         if !diagnostic_collection.has_errors() {
-            // Convert syntax tree to AST Program
-            if let Some(program) = Program::cast(syntax_tree) {
-                // Create a dummy HIR body for analysis
-                // In a real implementation, we would use the proper lowering logic
-                let body = self.create_hir_body_from_program(&program);
-
-                // Run HIR analysis
-                let mut pipeline = AnalysisPipeline::new();
-
-                // Register analysis passes
-                pipeline.register::<InstructionValidationAnalysis>().ok();
-                pipeline.register::<ControlFlowAnalysis>().ok();
-                pipeline.register::<DataFlowAnalysis>().ok();
-                pipeline.register::<ConstantPropagationAnalysis>().ok();
-                pipeline.register::<ControlFlowOptimizer>().ok();
-
-                // Run the analysis
-                if let Ok(context) = pipeline.analyze(Arc::new(body)) {
-                    // Add semantic diagnostics to our collection
-                    diagnostic_collection.extend(context.diagnostics().clone());
-                }
+            let body = Self::lower(parse.tree());
+            let mut pipeline = AnalysisPipeline::new();
+            pipeline.register::<InstructionValidationAnalysis>().ok();
+            pipeline.register::<ControlFlowAnalysis>().ok();
+            pipeline.register::<DataFlowAnalysis>().ok();
+            pipeline.register::<ConstantPropagationAnalysis>().ok();
+            pipeline.register::<ControlFlowOptimizer>().ok();
+            if let Ok(context) = pipeline.analyze(Arc::new(body)) {
+                diagnostic_collection.extend(context.diagnostics().clone());
             }
         }
 
-        // Store the diagnostics
+        self.parses.insert(file_id, parse);
         self.diagnostics.insert(file_id, diagnostic_collection);
     }
 
-    /// Create a HIR body from an AST Program
-    /// Uses the proper lowering logic from the hir crate
-    fn create_hir_body_from_program(&self, program: &Program) -> Body {
-        // Create a dummy file ID for this program
+    /// Lowers a file to a HIR body, or to an empty one if lowering fails.
+    fn lower(file: ast::SourceFile<'_>) -> Body {
         let file_id = base_db::input::FileId(0);
-
-        // Create a dummy DefId for the program
         let def_id = hir::ids::DefId { file_id, local_id: hir::ids::LocalDefId(0) };
-
-        // Create an ItemTree for the program
-        let item_tree = hir_def::item_tree::ItemTree::lower(program, file_id);
-
-        // Lower the AST Program to a HIR Body
-        match hir::lower::lower_program(program, def_id, file_id, &item_tree) {
-            Ok(body) => body,
-            Err(err) => {
-                // Log the error
-                tracing::error!("Failed to lower program to HIR: {:?}", err);
-                // Return an empty body as fallback
-                Body::default()
-            }
-        }
+        let item_tree = hir_def::item_tree::ItemTree::lower(file, file_id);
+        hir::lower::lower_program(file, def_id, file_id, &item_tree).unwrap_or_else(|error| {
+            tracing::error!("Failed to lower program to HIR: {error:?}");
+            Body::default()
+        })
     }
 
     /// Get the diagnostics for a file
@@ -161,8 +132,8 @@ impl LspDatabase {
         self.diagnostics.get(&file_id).map(|d| d.clone())
     }
 
-    /// Get the syntax tree for a file
-    pub fn syntax_tree_for_file(&self, file_id: FileId) -> Option<ResolvedNode> {
-        self.syntax_trees.get(&file_id).map(|t| t.clone())
+    /// The parse of a file. Cloning a `Parse` is cheap.
+    pub fn parse_for_file(&self, file_id: FileId) -> Option<Parse> {
+        self.parses.get(&file_id).map(|parse| parse.clone())
     }
 }

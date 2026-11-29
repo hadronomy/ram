@@ -6,7 +6,7 @@
 //! by edits inside function bodies.
 
 use base_db::input::FileId;
-use ram_syntax::{ResolvedNode, ast};
+use ram_syntax::{SyntaxNode, ast};
 
 /// A unique identifier for an item within an ItemTree
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -104,7 +104,7 @@ pub struct ItemSource {
     pub file_id: FileId,
 
     /// The syntax node that defines this item
-    pub syntax_node: ResolvedNode,
+    pub syntax_node: SyntaxNode,
 }
 
 impl ItemTree {
@@ -113,8 +113,8 @@ impl ItemTree {
         Self::default()
     }
 
-    /// Lowers an AST node into an ItemTree
-    pub fn lower(ast: &ast::Program, file_id: FileId) -> Self {
-        crate::lower::lower_program(ast, file_id)
+    /// Lowers a source file into an ItemTree
+    pub fn lower(file: ast::SourceFile<'_>, file_id: FileId) -> Self {
+        crate::lower::lower_program(file, file_id)
     }
 }

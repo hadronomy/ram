@@ -27,5 +27,4 @@ hir_def         = { workspace = true }
 ram_core        = { workspace = true }
 ram_diagnostics = { workspace = true }
 ram_error       = { workspace = true }
-ram_parser      = { workspace = true }
 ram_syntax      = { workspace = true }

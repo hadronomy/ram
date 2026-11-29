@@ -9,9 +9,9 @@ fn test_array_access_lowering() {
     let source = "LOAD 2[3]\n";
 
     // Parse the source into an AST
-    let parse = ram_parser::parse(source);
+    let parse = ram_syntax::parse(source);
     assert!(parse.errors().is_empty(), "Parse errors: {:?}", parse.errors());
-    let program = parse.program();
+    let program = parse.tree();
 
     // Create a dummy ItemTree
     let item_tree = ItemTree::default();
@@ -21,7 +21,7 @@ fn test_array_access_lowering() {
     let file_id = FileId(0);
 
     // Lower the program to HIR
-    let body = lower_program(&program, owner, file_id, &item_tree).unwrap();
+    let body = lower_program(program, owner, file_id, &item_tree).unwrap();
 
     // Verify that the array access was lowered correctly
     assert_eq!(
@@ -52,9 +52,9 @@ fn test_indirect_array_access_lowering() {
     let source = "LOAD *2[3]\n";
 
     // Parse the source into an AST
-    let parse = ram_parser::parse(source);
+    let parse = ram_syntax::parse(source);
     assert!(parse.errors().is_empty(), "Parse errors: {:?}", parse.errors());
-    let program = parse.program();
+    let program = parse.tree();
 
     // Create a dummy ItemTree
     let item_tree = ItemTree::default();
@@ -64,7 +64,7 @@ fn test_indirect_array_access_lowering() {
     let file_id = FileId(0);
 
     // Lower the program to HIR
-    let body = lower_program(&program, owner, file_id, &item_tree).unwrap();
+    let body = lower_program(program, owner, file_id, &item_tree).unwrap();
 
     // Verify that the array access was lowered correctly
     assert_eq!(
@@ -97,9 +97,9 @@ fn test_immediate_array_access_lowering() {
     let source = "LOAD #2[3]\n";
 
     // Parse the source into an AST
-    let parse = ram_parser::parse(source);
+    let parse = ram_syntax::parse(source);
     assert!(parse.errors().is_empty(), "Parse errors: {:?}", parse.errors());
-    let program = parse.program();
+    let program = parse.tree();
 
     // Create a dummy ItemTree
     let item_tree = ItemTree::default();
@@ -109,7 +109,7 @@ fn test_immediate_array_access_lowering() {
     let file_id = FileId(0);
 
     // Lower the program to HIR
-    let body = lower_program(&program, owner, file_id, &item_tree).unwrap();
+    let body = lower_program(program, owner, file_id, &item_tree).unwrap();
 
     // Verify that the array access was lowered correctly
     assert_eq!(

@@ -3,3 +3,6 @@
 # `cargo update` picks it up. Versions already in Cargo.lock are kept as is.
 [registry]
 global-min-publish-age = "3 days"
+
+[alias]
+xtask = "run --package xtask --"

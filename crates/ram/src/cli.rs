@@ -66,7 +66,7 @@ pub enum Command {
         /// The file to validate.
         program: String,
 
-        /// Output the ast as JSON.
+        /// Print the syntax tree, one node or token per line.
         #[arg(long, short, action)]
         ast: bool,
 

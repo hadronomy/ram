@@ -1,0 +1,26 @@
+SOURCE_FILE@0..50
+  MOD_DECL@0..13
+    MOD_KW@0..3 "mod"
+    WHITESPACE@3..4 " "
+    NAME@4..12
+      IDENT@4..12 "mymodule"
+    NEWLINE@12..13 "\n"
+  USE_DECL@13..29
+    USE_KW@13..16 "use"
+    WHITESPACE@16..17 " "
+    USE_PATH@17..28
+      NAME_REF@17..25
+        IDENT@17..25 "mymodule"
+      COLON2@25..27 "::"
+      STAR@27..28 "*"
+    NEWLINE@28..29 "\n"
+  USE_DECL@29..50
+    USE_KW@29..32 "use"
+    WHITESPACE@32..33 " "
+    USE_PATH@33..49
+      NAME_REF@33..41
+        IDENT@33..41 "mymodule"
+      COLON2@41..43 "::"
+      NAME_REF@43..49
+        IDENT@43..49 "symbol"
+    NEWLINE@49..50 "\n"

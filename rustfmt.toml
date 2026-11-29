@@ -5,3 +5,6 @@ style_edition            = "2024"
 unstable_features        = true
 use_field_init_shorthand = true
 use_small_heuristics     = "Max"
+
+# Written by `cargo xtask codegen`, which checks that they stay as written.
+ignore = ["crates/ram_parser/src/syntax_kind/generated.rs", "crates/ram_syntax/src/ast/generated.rs"]

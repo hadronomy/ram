@@ -1,20 +1,29 @@
-//! The parser's output: a flat list of events that the tree builder replays.
-//!
-//! Keeping the parser apart from the tree lets each change without the other.
-//! Events name token kinds only; the builder takes each token's text from the
-//! lexer, so parsing copies no text.
+//! The parser's output.
 
-use ram_syntax::SyntaxKind;
+use std::num::NonZeroU32;
 
+use crate::SyntaxKind;
+
+/// One step of building the tree.
+///
+/// The events of a parse are balanced: each `Start` has a matching `Finish`,
+/// and the first `Start` opens the root that holds everything else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Event {
-    /// Opens a node. Every `Start` has a matching `Finish`.
-    Start { kind: SyntaxKind },
-    /// Adds the next token of the input to the open node.
+pub enum Event {
+    /// Opens a node.
+    ///
+    /// The parser sometimes decides that a finished node belongs inside a new
+    /// one, as when `2` turns out to be the base of `2[3]`. The new node's
+    /// `Start` then comes later in the list, and `forward_parent` is the
+    /// distance to it. The builder opens that node first.
+    Start { kind: SyntaxKind, forward_parent: Option<NonZeroU32> },
+    /// Adds the next token the parser saw. Trivia before it goes in first.
     Token,
     /// Closes the open node.
     Finish,
-    /// A node that was started and then abandoned. Its children belong to its
-    /// parent.
+    /// Reports an error at the next token the parser sees.
+    Error { message: &'static str },
+    /// A node that was started and then abandoned, or a forward parent the
+    /// builder already opened. Its children belong to the node around it.
     Tombstone,
 }

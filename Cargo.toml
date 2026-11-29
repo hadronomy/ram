@@ -17,7 +17,7 @@ anstream           = "1.0.0"
 anyhow             = "1.0.105"
 base64             = { version = "0.23.1", default-features = false, features = ["std"] }
 clap               = { version = "4.6.10", features = ["derive", "env", "string", "wrap_help"] }
-cstree             = { version = "0.14.0", features = ["derive", "serde"] }
+cstree             = "0.14.0"
 dashmap            = "6.2.1"
 drop_bomb          = "0.1.5"
 flate2             = "1.1.11"
@@ -55,10 +55,6 @@ toml         = "1.2.3"
 # Tower crates
 tower-lsp-server = "0.23.0"
 
-# Macros
-proc-macro2 = "1.0.107"
-quote       = "1.0.47"
-syn         = { version = "3.0.10", features = ["full"] }
 
 # Dev
 expect-test = "1.5.1"
@@ -70,7 +66,6 @@ hir             = { path = "crates/hir" }
 hir_analysis    = { path = "crates/hir_analysis" }
 hir_def         = { path = "crates/hir_def" }
 ram_core        = { path = "crates/ram_core" }
-ram_derive      = { path = "crates/ram_derive" }
 ram_diagnostics = { path = "crates/ram_diagnostics" }
 ram_error       = { path = "crates/ram_error" }
 ram_lsp         = { path = "crates/ram_lsp" }

@@ -1,0 +1,109 @@
+SOURCE_FILE@0..273
+  COMMENT@0..59 "# Program that reads the elements from the input tape until"
+  NEWLINE@59..60 "\n"
+  COMMENT@60..120 "# it finds a 0 and copies the read values to the output tape"
+  NEWLINE@120..121 "\n"
+  COMMENT@121..150 "# (the value 0 is not copied)"
+  NEWLINE@150..151 "\n"
+  NEWLINE@151..152 "\n"
+  MOD_DECL@152..169
+    MOD_KW@152..155 "mod"
+    WHITESPACE@155..156 " "
+    ERROR@156..168
+      NUMBER@156..157 "1"
+      IDENT@157..168 "bubble_sort"
+    NEWLINE@168..169 "\n"
+  NEWLINE@169..170 "\n"
+  STATEMENT@170..184
+    LABEL_DEF@170..174
+      NAME@170..173
+        IDENT@170..173 "lee"
+      COLON@173..174 ":"
+    WHITESPACE@174..175 "\t"
+    INSTRUCTION@175..183
+      IDENT@175..179 "read"
+      WHITESPACE@179..180 " "
+      DIRECT@180..183
+        INDEXED@180..183
+          INDEX@180..183
+            L_BRACK@180..181 "["
+            LITERAL@181..182
+              NUMBER@181..182 "1"
+            R_BRACK@182..183 "]"
+    NEWLINE@183..184 "\n"
+  WHITESPACE@184..187 "\t\t\t"
+  STATEMENT@187..196
+    INSTRUCTION@187..195
+      IDENT@187..191 "load"
+      WHITESPACE@191..192 " "
+      DIRECT@192..195
+        INDEXED@192..195
+          LITERAL@192..193
+            NUMBER@192..193 "1"
+          INDEX@193..195
+            L_BRACK@193..194 "["
+            LITERAL@194..195
+              NUMBER@194..195 "2"
+    NEWLINE@195..196 "\n"
+  WHITESPACE@196..199 "\t\t\t"
+  STATEMENT@199..209
+    INSTRUCTION@199..208
+      IDENT@199..204 "jzero"
+      WHITESPACE@204..205 " "
+      DIRECT@205..208
+        NAME_REF@205..208
+          IDENT@205..208 "fin"
+    NEWLINE@208..209 "\n"
+  WHITESPACE@209..212 "\t\t\t"
+  STATEMENT@212..221
+    INSTRUCTION@212..220
+      IDENT@212..217 "write"
+      WHITESPACE@217..218 " "
+      DIRECT@218..220
+        INDEXED@218..220
+          INDEX@218..220
+            L_BRACK@218..219 "["
+            LITERAL@219..220
+              NUMBER@219..220 "1"
+    NEWLINE@220..221 "\n"
+  WHITESPACE@221..224 "\t\t\t"
+  STATEMENT@224..233
+    INSTRUCTION@224..232
+      IDENT@224..228 "jump"
+      WHITESPACE@228..229 " "
+      DIRECT@229..232
+        NAME_REF@229..232
+          IDENT@229..232 "lee"
+    NEWLINE@232..233 "\n"
+  STATEMENT@233..243
+    LABEL_DEF@233..237
+      NAME@233..236
+        IDENT@233..236 "fin"
+      COLON@236..237 ":"
+    WHITESPACE@237..238 "\t"
+    INSTRUCTION@238..242
+      IDENT@238..242 "halt"
+    NEWLINE@242..243 "\n"
+  NEWLINE@243..244 "\n"
+  NEWLINE@244..245 "\n"
+  STATEMENT@245..258
+    LABEL_DEF@245..257
+      NAME@245..256
+        IDENT@245..256 "rogue_label"
+      COLON@256..257 ":"
+    NEWLINE@257..258 "\n"
+  NEWLINE@258..259 "\n"
+  WHITESPACE@259..261 "  "
+  STATEMENT@261..273
+    INSTRUCTION@261..272
+      IDENT@261..267 "heyhey"
+      WHITESPACE@267..268 " "
+      DIRECT@268..272
+        NAME_REF@268..272
+          IDENT@268..272 "pepe"
+    NEWLINE@272..273 "\n"
+error 156..157: expected a module name
+error 180..181: expected an address before `[`
+error 195..196: expected `]`
+error 218..219: expected an address before `[`
+error 220..221: expected `]`

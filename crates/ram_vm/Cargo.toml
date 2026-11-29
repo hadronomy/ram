@@ -21,7 +21,6 @@ base_db.workspace         = true
 codspeed-criterion-compat = "6.1.0"
 hir_def.workspace         = true
 ram_core                  = { workspace = true, features = ["examples"] }
-ram_parser.workspace      = true
 ram_syntax.workspace      = true
 
 [[bench]]

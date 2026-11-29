@@ -1,0 +1,66 @@
+SOURCE_FILE@0..220
+  COMMENT@0..59 "# Program that reads the elements from the input tape until"
+  NEWLINE@59..60 "\n"
+  COMMENT@60..120 "# it finds a 0 and copies the read values to the output tape"
+  NEWLINE@120..121 "\n"
+  COMMENT@121..150 "# (the value 0 is not copied)"
+  NEWLINE@150..151 "\n"
+  NEWLINE@151..152 "\n"
+  STATEMENT@152..164
+    LABEL_DEF@152..156
+      NAME@152..155
+        IDENT@152..155 "lee"
+      COLON@155..156 ":"
+    WHITESPACE@156..157 "\t"
+    INSTRUCTION@157..163
+      IDENT@157..161 "read"
+      WHITESPACE@161..162 " "
+      DIRECT@162..163
+        LITERAL@162..163
+          NUMBER@162..163 "1"
+    NEWLINE@163..164 "\n"
+  WHITESPACE@164..167 "\t\t\t"
+  STATEMENT@167..174
+    INSTRUCTION@167..173
+      IDENT@167..171 "load"
+      WHITESPACE@171..172 " "
+      DIRECT@172..173
+        LITERAL@172..173
+          NUMBER@172..173 "1"
+    NEWLINE@173..174 "\n"
+  WHITESPACE@174..177 "\t\t\t"
+  STATEMENT@177..187
+    INSTRUCTION@177..186
+      IDENT@177..182 "jzero"
+      WHITESPACE@182..183 " "
+      DIRECT@183..186
+        NAME_REF@183..186
+          IDENT@183..186 "fin"
+    NEWLINE@186..187 "\n"
+  WHITESPACE@187..190 "\t\t\t"
+  STATEMENT@190..198
+    INSTRUCTION@190..197
+      IDENT@190..195 "write"
+      WHITESPACE@195..196 " "
+      DIRECT@196..197
+        LITERAL@196..197
+          NUMBER@196..197 "1"
+    NEWLINE@197..198 "\n"
+  WHITESPACE@198..201 "\t\t\t"
+  STATEMENT@201..210
+    INSTRUCTION@201..209
+      IDENT@201..205 "jump"
+      WHITESPACE@205..206 " "
+      DIRECT@206..209
+        NAME_REF@206..209
+          IDENT@206..209 "lee"
+    NEWLINE@209..210 "\n"
+  STATEMENT@210..220
+    LABEL_DEF@210..214
+      NAME@210..213
+        IDENT@210..213 "fin"
+      COLON@213..214 ":"
+    WHITESPACE@214..215 "\t"
+    INSTRUCTION@215..219
+      IDENT@215..219 "halt"
+    NEWLINE@219..220 "\n"

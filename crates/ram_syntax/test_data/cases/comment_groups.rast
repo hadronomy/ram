@@ -1,0 +1,39 @@
+SOURCE_FILE@0..169
+  COMMENT@0..20 "#* First doc comment"
+  NEWLINE@20..21 "\n"
+  COMMENT@21..42 "#* Second doc comment"
+  NEWLINE@42..43 "\n"
+  STATEMENT@43..50
+    INSTRUCTION@43..49
+      IDENT@43..47 "LOAD"
+      WHITESPACE@47..48 " "
+      DIRECT@48..49
+        LITERAL@48..49
+          NUMBER@48..49 "1"
+    NEWLINE@49..50 "\n"
+  COMMENT@50..73 "# First regular comment"
+  NEWLINE@73..74 "\n"
+  COMMENT@74..98 "# Second regular comment"
+  NEWLINE@98..99 "\n"
+  STATEMENT@99..106
+    INSTRUCTION@99..105
+      IDENT@99..103 "LOAD"
+      WHITESPACE@103..104 " "
+      DIRECT@104..105
+        LITERAL@104..105
+          NUMBER@104..105 "1"
+    NEWLINE@105..106 "\n"
+  COMMENT@106..120 "#* Doc comment"
+  NEWLINE@120..121 "\n"
+  COMMENT@121..138 "# Regular comment"
+  NEWLINE@138..139 "\n"
+  COMMENT@139..161 "#* Another doc comment"
+  NEWLINE@161..162 "\n"
+  STATEMENT@162..169
+    INSTRUCTION@162..168
+      IDENT@162..166 "LOAD"
+      WHITESPACE@166..167 " "
+      DIRECT@167..168
+        LITERAL@167..168
+          NUMBER@167..168 "1"
+    NEWLINE@168..169 "\n"

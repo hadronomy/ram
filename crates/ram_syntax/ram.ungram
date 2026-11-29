@@ -1,0 +1,88 @@
+// The shape of every tree the parser builds.
+//
+// `cargo xtask codegen` turns this file into `SyntaxKind` and `T!` in
+// `ram_parser`, and into the typed nodes of `ram_syntax::ast`. A test fails
+// when the generated files are out of date.
+//
+// Whitespace and comments are not in the grammar. They are trivia: the tree
+// keeps them, attached to the node around them, and the parser never sees them.
+//
+//   Rule?       zero or one
+//   Rule*       zero or more
+//   'token'     a token, written as its text or as its kind in lower case
+//   label:Rule  names the accessor for that part
+
+SourceFile =
+  Item*
+
+// Each item is one line, and it owns the newline that ends it.
+Item =
+  Statement
+| ModDecl
+| UseDecl
+
+// A line with a label, an instruction, or both. A label alone on its line
+// names the next instruction.
+Statement =
+  LabelDef? Instruction?
+
+LabelDef =
+  Name ':'
+
+Instruction =
+  mnemonic:'ident' Operand?
+
+Operand =
+  Immediate
+| Direct
+| Indirect
+
+// `=5`: the value itself.
+Immediate =
+  '=' Value
+
+// `5`: the register with that number, or the instruction a label names.
+Direct =
+  Value
+
+// `*5`: the heap cell whose address is in that register.
+Indirect =
+  '*' Value
+
+Value =
+  Literal
+| NameRef
+| Indexed
+
+// `2[3]`: the heap cell at 2 plus the value in register 3.
+Indexed =
+  base:Atom Index
+
+Index =
+  '[' Atom ']'
+
+// The values that hold no other value.
+Atom =
+  Literal
+| NameRef
+
+Literal =
+  'number'
+
+// Where a name is defined.
+Name =
+  'ident'
+
+// Where a name is used.
+NameRef =
+  'ident'
+
+ModDecl =
+  'mod' Name
+
+UseDecl =
+  'use' UsePath
+
+// `math::*` or `math::sqrt`.
+UsePath =
+  NameRef ('::' NameRef)* ('::' '*')?

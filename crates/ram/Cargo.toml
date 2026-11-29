@@ -46,19 +46,19 @@ tracing-subscriber = { workspace = true }
 walkdir            = { workspace = true }
 
 
-base64       = { workspace = true }
-base_db      = { workspace = true }
-flate2       = { workspace = true }
-hir          = { workspace = true }
-hir_analysis = { workspace = true }
-hir_def      = { workspace = true }
-open         = { workspace = true }
-ram_core     = { workspace = true }
-ram_error    = { workspace = true }
-ram_lsp      = { workspace = true }
-ram_parser   = { workspace = true }
-ram_syntax   = { workspace = true }
-ram_vm       = { workspace = true }
+base64          = { workspace = true }
+base_db         = { workspace = true }
+flate2          = { workspace = true }
+hir             = { workspace = true }
+hir_analysis    = { workspace = true }
+hir_def         = { workspace = true }
+open            = { workspace = true }
+ram_core        = { workspace = true }
+ram_diagnostics = { workspace = true }
+ram_error       = { workspace = true }
+ram_lsp         = { workspace = true }
+ram_syntax      = { workspace = true }
+ram_vm          = { workspace = true }
 
 [build-dependencies]
 shadow-rs = { workspace = true }

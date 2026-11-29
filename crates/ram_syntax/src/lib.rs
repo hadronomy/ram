@@ -1,12 +1,23 @@
-//! Syntax definitions for the RAM assembly language.
+//! The syntax tree of the RAM language.
 //!
-//! This crate provides the syntax tree definitions and AST wrappers for the RAM assembly language.
-//! It is used by the parser to build a syntax tree from source code.
+//! [`parse`] turns text into a [`Parse`]: a lossless tree plus the errors
+//! found while building it. [`ast`] has a typed view for every rule of
+//! `ram.ungram`, and [`AstPtr`] keeps a position that outlives the tree.
+//!
+//! This is the only crate that names `cstree`. The types below are all the
+//! rest of the workspace needs.
 
 pub mod ast;
-pub mod nodes;
-mod syntax_kind;
+mod parse;
+mod ptr;
 
-pub use ast::*;
-pub use cstree;
-pub use syntax_kind::*;
+pub use cstree::text::{TextRange, TextSize};
+pub use cstree::util::NodeOrToken;
+pub use ram_parser::{SyntaxKind, T};
+
+pub use crate::parse::{Parse, SyntaxError, parse};
+pub use crate::ptr::AstPtr;
+
+pub type SyntaxNode = cstree::syntax::ResolvedNode<SyntaxKind>;
+pub type SyntaxToken = cstree::syntax::ResolvedToken<SyntaxKind>;
+pub type SyntaxElementRef<'a> = cstree::syntax::ResolvedElementRef<'a, SyntaxKind>;

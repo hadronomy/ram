@@ -252,10 +252,10 @@ pub(crate) fn body_query(db: &dyn crate::db::HirDatabase, def_id: DefId) -> Arc<
     let file_text = db.file_text(file_id).text(db).to_string();
 
     // Parse the file text into an AST Program
-    let program = ram_parser::parse(&file_text).program();
+    let parse = ram_syntax::parse(&file_text);
 
     // Lower the AST to HIR
-    let body = crate::lower::lower_program(&program, def_id, file_id, &item_tree)
+    let body = crate::lower::lower_program(parse.tree(), def_id, file_id, &item_tree)
         .expect("Failed to lower program to HIR");
 
     Arc::new(body)

@@ -1,13 +1,22 @@
-//! This code is heavily based on [rust-analyzer](https://github.com/rust-analyzer/rust-analyzer)
-//! implementation
+//! The parser of the RAM language: from tokens to a flat list of events.
+//!
+//! The parser knows nothing about trees. `ram_syntax` lexes the text with
+//! [`Lexed`], runs [`parse`] over the tokens, and replays the events into a
+//! tree. Tokens and events carry no text, so parsing copies none.
 
-pub mod diagnostic;
 mod event;
 mod grammar;
-mod lexer;
-pub mod parser;
-mod tree_builder;
+mod lexed;
+mod parser;
+mod syntax_kind;
 
-pub use diagnostic::{Diagnostic, DiagnosticBuilder, DiagnosticKind};
-pub use parser::{Parse, convert_errors, parse};
-pub use ram_syntax::*;
+pub use crate::event::Event;
+pub use crate::lexed::Lexed;
+pub use crate::syntax_kind::SyntaxKind;
+
+/// Parses the tokens of a whole source file.
+pub fn parse(lexed: &Lexed<'_>) -> Vec<Event> {
+    let mut p = parser::Parser::new(lexed);
+    grammar::source_file(&mut p);
+    p.finish()
+}

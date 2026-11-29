@@ -11,15 +11,12 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
-cstree       = { workspace = true }
-either       = "1.19.0"
-ram_derive   = { workspace = true }
-serde        = { workspace = true, optional = true }
-serde_derive = { workspace = true, optional = true }
+cstree     = { workspace = true }
+ram_parser = { workspace = true }
 
-[features]
-default = []
-serde   = ["dep:serde", "dep:serde_derive", "cstree/serde", "either/serde"]
+[dev-dependencies]
+expect-test = { workspace = true }
+proptest    = { workspace = true }
 
 [lints]
 workspace = true

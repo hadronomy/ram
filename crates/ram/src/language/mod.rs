@@ -33,22 +33,15 @@
 //!
 //! ## Implementation
 //!
-//! This module uses the Chumsky parser combinator library to parse RAM assembly code
-//! into an abstract syntax tree (AST). The AST can then be used for execution,
-//! analysis, or further processing.
-//!
-//! The main data structures include:
-//! - `Program`: The root AST node containing a sequence of lines
-//! - `Line`: Represents either an instruction, label definition, or comment
-//! - `Instruction`: Contains an opcode and optional operand
-//! - `Operand`: Represents different addressing modes (direct, indirect, immediate)
+//! Parsing lives in `ram_syntax`, which turns text into a lossless syntax tree with
+//! typed views. [`parse_program`] runs it, lowers the tree to HIR and analyzes the
+//! result.
 //!
 //! The module also provides syntax [`highlighting`] definitions for integration with
 //! the Syntect library.
 
 pub use highlighting::*;
 pub use parser::*;
-pub use ram_parser::*;
 
 pub mod highlighting;
 pub mod parser;

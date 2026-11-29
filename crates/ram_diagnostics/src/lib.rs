@@ -148,6 +148,13 @@ impl Diagnostic {
     }
 }
 
+/// A syntax error, reported at its range.
+impl From<&ram_syntax::SyntaxError> for Diagnostic {
+    fn from(error: &ram_syntax::SyntaxError) -> Self {
+        Self::error(error.message.to_string(), String::new(), error.range.into())
+    }
+}
+
 /// A builder for creating diagnostics with a fluent API.
 #[derive(Debug, Default)]
 pub struct DiagnosticBuilder {

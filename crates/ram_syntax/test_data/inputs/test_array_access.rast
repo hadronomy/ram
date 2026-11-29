@@ -1,0 +1,333 @@
+SOURCE_FILE@0..1141
+  COMMENT@0..31 "# Test program for array access"
+  NEWLINE@31..32 "\n"
+  COMMENT@32..102 "# This program uses array access to implement a simple array operation"
+  NEWLINE@102..103 "\n"
+  NEWLINE@103..104 "\n"
+  COMMENT@104..157 "# Initialize array at addresses 10-14 with values 1-5"
+  NEWLINE@157..158 "\n"
+  STATEMENT@158..166
+    INSTRUCTION@158..165
+      IDENT@158..162 "LOAD"
+      WHITESPACE@162..163 " "
+      IMMEDIATE@163..165
+        EQ@163..164 "="
+        LITERAL@164..165
+          NUMBER@164..165 "1"
+    NEWLINE@165..166 "\n"
+  STATEMENT@166..175
+    INSTRUCTION@166..174
+      IDENT@166..171 "STORE"
+      WHITESPACE@171..172 " "
+      DIRECT@172..174
+        LITERAL@172..174
+          NUMBER@172..174 "10"
+    NEWLINE@174..175 "\n"
+  STATEMENT@175..183
+    INSTRUCTION@175..182
+      IDENT@175..179 "LOAD"
+      WHITESPACE@179..180 " "
+      IMMEDIATE@180..182
+        EQ@180..181 "="
+        LITERAL@181..182
+          NUMBER@181..182 "2"
+    NEWLINE@182..183 "\n"
+  STATEMENT@183..192
+    INSTRUCTION@183..191
+      IDENT@183..188 "STORE"
+      WHITESPACE@188..189 " "
+      DIRECT@189..191
+        LITERAL@189..191
+          NUMBER@189..191 "11"
+    NEWLINE@191..192 "\n"
+  STATEMENT@192..200
+    INSTRUCTION@192..199
+      IDENT@192..196 "LOAD"
+      WHITESPACE@196..197 " "
+      IMMEDIATE@197..199
+        EQ@197..198 "="
+        LITERAL@198..199
+          NUMBER@198..199 "3"
+    NEWLINE@199..200 "\n"
+  STATEMENT@200..209
+    INSTRUCTION@200..208
+      IDENT@200..205 "STORE"
+      WHITESPACE@205..206 " "
+      DIRECT@206..208
+        LITERAL@206..208
+          NUMBER@206..208 "12"
+    NEWLINE@208..209 "\n"
+  STATEMENT@209..217
+    INSTRUCTION@209..216
+      IDENT@209..213 "LOAD"
+      WHITESPACE@213..214 " "
+      IMMEDIATE@214..216
+        EQ@214..215 "="
+        LITERAL@215..216
+          NUMBER@215..216 "4"
+    NEWLINE@216..217 "\n"
+  STATEMENT@217..226
+    INSTRUCTION@217..225
+      IDENT@217..222 "STORE"
+      WHITESPACE@222..223 " "
+      DIRECT@223..225
+        LITERAL@223..225
+          NUMBER@223..225 "13"
+    NEWLINE@225..226 "\n"
+  STATEMENT@226..234
+    INSTRUCTION@226..233
+      IDENT@226..230 "LOAD"
+      WHITESPACE@230..231 " "
+      IMMEDIATE@231..233
+        EQ@231..232 "="
+        LITERAL@232..233
+          NUMBER@232..233 "5"
+    NEWLINE@233..234 "\n"
+  STATEMENT@234..243
+    INSTRUCTION@234..242
+      IDENT@234..239 "STORE"
+      WHITESPACE@239..240 " "
+      DIRECT@240..242
+        LITERAL@240..242
+          NUMBER@240..242 "14"
+    NEWLINE@242..243 "\n"
+  NEWLINE@243..244 "\n"
+  COMMENT@244..279 "# Use array access to sum the array"
+  NEWLINE@279..280 "\n"
+  STATEMENT@280..315
+    INSTRUCTION@280..287
+      IDENT@280..284 "LOAD"
+      WHITESPACE@284..285 " "
+      IMMEDIATE@285..287
+        EQ@285..286 "="
+        LITERAL@286..287
+          NUMBER@286..287 "0"
+    WHITESPACE@287..293 "      "
+    COMMENT@293..314 "# Initialize sum to 0"
+    NEWLINE@314..315 "\n"
+  STATEMENT@315..354
+    INSTRUCTION@315..323
+      IDENT@315..320 "STORE"
+      WHITESPACE@320..321 " "
+      DIRECT@321..323
+        LITERAL@321..323
+          NUMBER@321..323 "20"
+    WHITESPACE@323..328 "     "
+    COMMENT@328..353 "# Store sum at address 20"
+    NEWLINE@353..354 "\n"
+  STATEMENT@354..391
+    INSTRUCTION@354..361
+      IDENT@354..358 "LOAD"
+      WHITESPACE@358..359 " "
+      IMMEDIATE@359..361
+        EQ@359..360 "="
+        LITERAL@360..361
+          NUMBER@360..361 "0"
+    WHITESPACE@361..367 "      "
+    COMMENT@367..390 "# Initialize index to 0"
+    NEWLINE@390..391 "\n"
+  STATEMENT@391..432
+    INSTRUCTION@391..399
+      IDENT@391..396 "STORE"
+      WHITESPACE@396..397 " "
+      DIRECT@397..399
+        LITERAL@397..399
+          NUMBER@397..399 "21"
+    WHITESPACE@399..404 "     "
+    COMMENT@404..431 "# Store index at address 21"
+    NEWLINE@431..432 "\n"
+  NEWLINE@432..433 "\n"
+  STATEMENT@433..439
+    LABEL_DEF@433..438
+      NAME@433..437
+        IDENT@433..437 "loop"
+      COLON@437..438 ":"
+    NEWLINE@438..439 "\n"
+  WHITESPACE@439..443 "    "
+  STATEMENT@443..474
+    INSTRUCTION@443..450
+      IDENT@443..447 "LOAD"
+      WHITESPACE@447..448 " "
+      DIRECT@448..450
+        LITERAL@448..450
+          NUMBER@448..450 "21"
+    WHITESPACE@450..461 "           "
+    COMMENT@461..473 "# Load index"
+    NEWLINE@473..474 "\n"
+  WHITESPACE@474..478 "    "
+  STATEMENT@478..518
+    INSTRUCTION@478..484
+      IDENT@478..481 "SUB"
+      WHITESPACE@481..482 " "
+      IMMEDIATE@482..484
+        EQ@482..483 "="
+        LITERAL@483..484
+          NUMBER@483..484 "5"
+    WHITESPACE@484..496 "            "
+    COMMENT@496..517 "# Check if index >= 5"
+    NEWLINE@517..518 "\n"
+  WHITESPACE@518..522 "    "
+  STATEMENT@522..558
+    INSTRUCTION@522..530
+      IDENT@522..526 "JGTZ"
+      WHITESPACE@526..527 " "
+      DIRECT@527..530
+        NAME_REF@527..530
+          IDENT@527..530 "end"
+    WHITESPACE@530..540 "          "
+    COMMENT@540..557 "# If so, end loop"
+    NEWLINE@557..558 "\n"
+  NEWLINE@558..559 "\n"
+  WHITESPACE@559..563 "    "
+  STATEMENT@563..594
+    INSTRUCTION@563..570
+      IDENT@563..567 "LOAD"
+      WHITESPACE@567..568 " "
+      DIRECT@568..570
+        LITERAL@568..570
+          NUMBER@568..570 "21"
+    WHITESPACE@570..581 "           "
+    COMMENT@581..593 "# Load index"
+    NEWLINE@593..594 "\n"
+  WHITESPACE@594..598 "    "
+  STATEMENT@598..661
+    INSTRUCTION@598..605
+      IDENT@598..601 "ADD"
+      WHITESPACE@601..602 " "
+      IMMEDIATE@602..605
+        EQ@602..603 "="
+        LITERAL@603..605
+          NUMBER@603..605 "10"
+    WHITESPACE@605..616 "           "
+    COMMENT@616..660 "# Add base address (10) to get array address"
+    NEWLINE@660..661 "\n"
+  WHITESPACE@661..665 "    "
+  STATEMENT@665..705
+    INSTRUCTION@665..673
+      IDENT@665..670 "STORE"
+      WHITESPACE@670..671 " "
+      DIRECT@671..673
+        LITERAL@671..673
+          NUMBER@671..673 "22"
+    WHITESPACE@673..683 "          "
+    COMMENT@683..704 "# Store array address"
+    NEWLINE@704..705 "\n"
+  NEWLINE@705..706 "\n"
+  WHITESPACE@706..710 "    "
+  STATEMENT@710..747
+    INSTRUCTION@710..717
+      IDENT@710..714 "LOAD"
+      WHITESPACE@714..715 " "
+      DIRECT@715..717
+        LITERAL@715..717
+          NUMBER@715..717 "20"
+    WHITESPACE@717..728 "           "
+    COMMENT@728..746 "# Load current sum"
+    NEWLINE@746..747 "\n"
+  WHITESPACE@747..751 "    "
+  STATEMENT@751..807
+    INSTRUCTION@751..760
+      IDENT@751..754 "ADD"
+      WHITESPACE@754..755 " "
+      DIRECT@755..760
+        INDEXED@755..760
+          LITERAL@755..757
+            NUMBER@755..757 "22"
+          INDEX@757..760
+            L_BRACK@757..758 "["
+            LITERAL@758..759
+              NUMBER@758..759 "0"
+            R_BRACK@759..760 "]"
+    WHITESPACE@760..769 "         "
+    COMMENT@769..806 "# Add array[index] using array access"
+    NEWLINE@806..807 "\n"
+  WHITESPACE@807..811 "    "
+  STATEMENT@811..849
+    INSTRUCTION@811..819
+      IDENT@811..816 "STORE"
+      WHITESPACE@816..817 " "
+      DIRECT@817..819
+        LITERAL@817..819
+          NUMBER@817..819 "20"
+    WHITESPACE@819..829 "          "
+    COMMENT@829..848 "# Store updated sum"
+    NEWLINE@848..849 "\n"
+  NEWLINE@849..850 "\n"
+  WHITESPACE@850..854 "    "
+  STATEMENT@854..885
+    INSTRUCTION@854..861
+      IDENT@854..858 "LOAD"
+      WHITESPACE@858..859 " "
+      DIRECT@859..861
+        LITERAL@859..861
+          NUMBER@859..861 "21"
+    WHITESPACE@861..872 "           "
+    COMMENT@872..884 "# Load index"
+    NEWLINE@884..885 "\n"
+  WHITESPACE@885..889 "    "
+  STATEMENT@889..925
+    INSTRUCTION@889..895
+      IDENT@889..892 "ADD"
+      WHITESPACE@892..893 " "
+      IMMEDIATE@893..895
+        EQ@893..894 "="
+        LITERAL@894..895
+          NUMBER@894..895 "1"
+    WHITESPACE@895..907 "            "
+    COMMENT@907..924 "# Increment index"
+    NEWLINE@924..925 "\n"
+  WHITESPACE@925..929 "    "
+  STATEMENT@929..969
+    INSTRUCTION@929..937
+      IDENT@929..934 "STORE"
+      WHITESPACE@934..935 " "
+      DIRECT@935..937
+        LITERAL@935..937
+          NUMBER@935..937 "21"
+    WHITESPACE@937..947 "          "
+    COMMENT@947..968 "# Store updated index"
+    NEWLINE@968..969 "\n"
+  NEWLINE@969..970 "\n"
+  WHITESPACE@970..974 "    "
+  STATEMENT@974..1006
+    INSTRUCTION@974..983
+      IDENT@974..978 "JUMP"
+      WHITESPACE@978..979 " "
+      DIRECT@979..983
+        NAME_REF@979..983
+          IDENT@979..983 "loop"
+    WHITESPACE@983..992 "         "
+    COMMENT@992..1005 "# Repeat loop"
+    NEWLINE@1005..1006 "\n"
+  NEWLINE@1006..1007 "\n"
+  STATEMENT@1007..1012
+    LABEL_DEF@1007..1011
+      NAME@1007..1010
+        IDENT@1007..1010 "end"
+      COLON@1010..1011 ":"
+    NEWLINE@1011..1012 "\n"
+  WHITESPACE@1012..1016 "    "
+  STATEMENT@1016..1051
+    INSTRUCTION@1016..1023
+      IDENT@1016..1020 "LOAD"
+      WHITESPACE@1020..1021 " "
+      DIRECT@1021..1023
+        LITERAL@1021..1023
+          NUMBER@1021..1023 "20"
+    WHITESPACE@1023..1034 "           "
+    COMMENT@1034..1050 "# Load final sum"
+    NEWLINE@1050..1051 "\n"
+  WHITESPACE@1051..1055 "    "
+  STATEMENT@1055..1105
+    INSTRUCTION@1055..1060
+      IDENT@1055..1060 "WRITE"
+    WHITESPACE@1060..1073 "             "
+    COMMENT@1073..1104 "# Output the sum (should be 15)"
+    NEWLINE@1104..1105 "\n"
+  WHITESPACE@1105..1109 "    "
+  STATEMENT@1109..1141
+    INSTRUCTION@1109..1113
+      IDENT@1109..1113 "HALT"
+    WHITESPACE@1113..1127 "              "
+    COMMENT@1127..1140 "# End program"
+    NEWLINE@1140..1141 "\n"

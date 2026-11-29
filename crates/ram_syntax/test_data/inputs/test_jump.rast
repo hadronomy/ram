@@ -1,0 +1,87 @@
+SOURCE_FILE@0..284
+  COMMENT@0..32 "# Test file for JUMP instruction"
+  NEWLINE@32..33 "\n"
+  COMMENT@33..109 "# The instructions between JUMP end and end: should be marked as unreachable"
+  NEWLINE@109..110 "\n"
+  NEWLINE@110..111 "\n"
+  WHITESPACE@111..113 "  "
+  STATEMENT@113..121
+    INSTRUCTION@113..120
+      IDENT@113..117 "LOAD"
+      WHITESPACE@117..118 " "
+      IMMEDIATE@118..120
+        EQ@118..119 "="
+        LITERAL@119..120
+          NUMBER@119..120 "3"
+    NEWLINE@120..121 "\n"
+  WHITESPACE@121..123 "  "
+  STATEMENT@123..131
+    INSTRUCTION@123..130
+      IDENT@123..128 "STORE"
+      WHITESPACE@128..129 " "
+      DIRECT@129..130
+        LITERAL@129..130
+          NUMBER@129..130 "1"
+    NEWLINE@130..131 "\n"
+  WHITESPACE@131..133 "  "
+  STATEMENT@133..140
+    INSTRUCTION@133..139
+      IDENT@133..136 "ADD"
+      WHITESPACE@136..137 " "
+      IMMEDIATE@137..139
+        EQ@137..138 "="
+        LITERAL@138..139
+          NUMBER@138..139 "2"
+    NEWLINE@139..140 "\n"
+  WHITESPACE@140..142 "  "
+  STATEMENT@142..151
+    INSTRUCTION@142..150
+      IDENT@142..146 "JUMP"
+      WHITESPACE@146..147 " "
+      DIRECT@147..150
+        NAME_REF@147..150
+          IDENT@147..150 "end"
+    NEWLINE@150..151 "\n"
+  WHITESPACE@151..153 "  "
+  STATEMENT@153..192
+    INSTRUCTION@153..161
+      IDENT@153..158 "STORE"
+      WHITESPACE@158..159 " "
+      IMMEDIATE@159..161
+        EQ@159..160 "="
+        LITERAL@160..161
+          NUMBER@160..161 "2"
+    WHITESPACE@161..163 "  "
+    COMMENT@163..191 "# This should be unreachable"
+    NEWLINE@191..192 "\n"
+  WHITESPACE@192..194 "  "
+  STATEMENT@194..233
+    INSTRUCTION@194..201
+      IDENT@194..199 "WRITE"
+      WHITESPACE@199..200 " "
+      DIRECT@200..201
+        LITERAL@200..201
+          NUMBER@200..201 "1"
+    WHITESPACE@201..204 "   "
+    COMMENT@204..232 "# This should be unreachable"
+    NEWLINE@232..233 "\n"
+  WHITESPACE@233..235 "  "
+  STATEMENT@235..274
+    INSTRUCTION@235..242
+      IDENT@235..240 "WRITE"
+      WHITESPACE@240..241 " "
+      DIRECT@241..242
+        LITERAL@241..242
+          NUMBER@241..242 "2"
+    WHITESPACE@242..245 "   "
+    COMMENT@245..273 "# This should be unreachable"
+    NEWLINE@273..274 "\n"
+  STATEMENT@274..284
+    LABEL_DEF@274..278
+      NAME@274..277
+        IDENT@274..277 "end"
+      COLON@277..278 ":"
+    WHITESPACE@278..279 " "
+    INSTRUCTION@279..283
+      IDENT@279..283 "HALT"
+    NEWLINE@283..284 "\n"

@@ -125,7 +125,7 @@ async fn handle_command_iner(
             let src = std::fs::read_to_string(program.clone())
                 .into_diagnostic()
                 .wrap_err(format!("Failed to read file: {}", program))?;
-            let (program, body, pipeline, context, errors) = language::parser()(&src);
+            let (parse, body, pipeline, context, errors) = language::parser()(&src);
 
             // Report any errors
             for error in errors {
@@ -133,13 +133,11 @@ async fn handle_command_iner(
             }
 
             if ast {
-                // Just print the debug representation of the program
-                println!("{program:#?}");
+                print!("{}", parse.debug_tree());
             }
 
             if reprint {
-                // Print the program back out
-                println!("{program}");
+                println!("{}", parse.syntax());
             }
 
             if show_hir {

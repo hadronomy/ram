@@ -1,0 +1,15 @@
+SOURCE_FILE@0..14
+  STATEMENT@0..7
+    INSTRUCTION@0..6
+      IDENT@0..4 "LOAD"
+      WHITESPACE@4..5 " "
+      DIRECT@5..6
+        LITERAL@5..6
+          NUMBER@5..6 "1"
+    NEWLINE@6..7 "\n"
+  STATEMENT@7..14
+    LABEL_DEF@7..13
+      NAME@7..12
+        IDENT@7..12 "label"
+      COLON@12..13 ":"
+    NEWLINE@13..14 "\n"

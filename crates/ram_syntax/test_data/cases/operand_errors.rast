@@ -1,0 +1,48 @@
+SOURCE_FILE@0..34
+  STATEMENT@0..8
+    INSTRUCTION@0..4
+      IDENT@0..4 "LOAD"
+    WHITESPACE@4..5 " "
+    ERROR@5..7
+      ERROR@5..6 "@"
+      NUMBER@6..7 "1"
+    NEWLINE@7..8 "\n"
+  STATEMENT@8..17
+    INSTRUCTION@8..16
+      IDENT@8..12 "LOAD"
+      WHITESPACE@12..13 " "
+      DIRECT@13..16
+        INDEXED@13..16
+          NAME_REF@13..14
+            IDENT@13..14 "x"
+          INDEX@14..16
+            L_BRACK@14..15 "["
+            LITERAL@15..16
+              NUMBER@15..16 "5"
+    NEWLINE@16..17 "\n"
+  STATEMENT@17..25
+    INSTRUCTION@17..23
+      IDENT@17..21 "LOAD"
+      WHITESPACE@21..22 " "
+      DIRECT@22..23
+        LITERAL@22..23
+          NUMBER@22..23 "5"
+    ERROR@23..24
+      R_BRACK@23..24 "]"
+    NEWLINE@24..25 "\n"
+  STATEMENT@25..34
+    INSTRUCTION@25..33
+      IDENT@25..29 "LOAD"
+      WHITESPACE@29..30 " "
+      DIRECT@30..33
+        INDEXED@30..33
+          INDEX@30..33
+            L_BRACK@30..31 "["
+            LITERAL@31..32
+              NUMBER@31..32 "5"
+            R_BRACK@32..33 "]"
+    NEWLINE@33..34 "\n"
+error 5..6: expected the end of the line
+error 16..17: expected `]`
+error 23..24: expected the end of the line
+error 30..31: expected an address before `[`

@@ -1,0 +1,17 @@
+SOURCE_FILE@0..42
+  COMMENT@0..16 "# Just a comment"
+  NEWLINE@16..17 "\n"
+  STATEMENT@17..37
+    INSTRUCTION@17..23
+      IDENT@17..21 "LOAD"
+      WHITESPACE@21..22 " "
+      DIRECT@22..23
+        LITERAL@22..23
+          NUMBER@22..23 "1"
+    WHITESPACE@23..24 " "
+    COMMENT@24..36 "# Load value"
+    NEWLINE@36..37 "\n"
+  STATEMENT@37..42
+    INSTRUCTION@37..41
+      IDENT@37..41 "HALT"
+    NEWLINE@41..42 "\n"

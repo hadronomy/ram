@@ -16,7 +16,7 @@ mod highlighting;
 
 use crate::db::LspDatabase;
 use crate::highlighting::{
-    semantic_tokens_for_tree, semantic_tokens_legend, to_lsp_semantic_tokens,
+    semantic_tokens, semantic_tokens_legend, to_lsp_semantic_tokens,
 };
 
 /// The version of the LSP server
@@ -268,7 +268,7 @@ impl LanguageServer for Backend {
         let uri = params.text_document.uri;
 
         // Get the file ID and syntax tree - clone what we need to avoid holding locks across await points
-        let syntax_tree = {
+        let parse = {
             let db = self.db.read().unwrap();
             let file_id = match db.file_id_for_uri(&uri) {
                 Some(id) => id,
@@ -278,8 +278,8 @@ impl LanguageServer for Backend {
                 }
             };
 
-            match db.syntax_tree_for_file(file_id) {
-                Some(tree) => tree.clone(),
+            match db.parse_for_file(file_id) {
+                Some(parse) => parse,
                 None => {
                     error!(uri = uri.as_str(), "Syntax tree not found for file");
                     return Ok(None);
@@ -288,7 +288,7 @@ impl LanguageServer for Backend {
         };
 
         // Get semantic tokens
-        let tokens = semantic_tokens_for_tree(&syntax_tree);
+        let tokens = semantic_tokens(parse.tree());
         let lsp_tokens = to_lsp_semantic_tokens(tokens);
 
         Ok(Some(SemanticTokensResult::Tokens(lsp_tokens)))

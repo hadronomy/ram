@@ -1,0 +1,121 @@
+SOURCE_FILE@0..278
+  COMMENT@0..55 "# Program that reads elements from the input tape until"
+  NEWLINE@55..56 "\n"
+  COMMENT@56..110 "# it finds a 0 and writes the sum of all read elements"
+  NEWLINE@110..111 "\n"
+  COMMENT@111..131 "# to the output tape"
+  NEWLINE@131..132 "\n"
+  NEWLINE@132..133 "\n"
+  WHITESPACE@133..137 "\t\t\t\t"
+  STATEMENT@137..144
+    INSTRUCTION@137..143
+      IDENT@137..141 "READ"
+      WHITESPACE@141..142 " "
+      DIRECT@142..143
+        LITERAL@142..143
+          NUMBER@142..143 "1"
+    NEWLINE@143..144 "\n"
+  WHITESPACE@144..148 "\t\t\t\t"
+  STATEMENT@148..156
+    INSTRUCTION@148..155
+      IDENT@148..152 "LOAD"
+      WHITESPACE@152..153 " "
+      IMMEDIATE@153..155
+        EQ@153..154 "="
+        LITERAL@154..155
+          NUMBER@154..155 "0"
+    NEWLINE@155..156 "\n"
+  WHITESPACE@156..160 "\t\t\t\t"
+  STATEMENT@160..168
+    INSTRUCTION@160..167
+      IDENT@160..165 "STORE"
+      WHITESPACE@165..166 " "
+      DIRECT@166..167
+        LITERAL@166..167
+          NUMBER@166..167 "2"
+    NEWLINE@167..168 "\n"
+  STATEMENT@168..182
+    LABEL_DEF@168..174
+      NAME@168..173
+        IDENT@168..173 "bucle"
+      COLON@173..174 ":"
+    WHITESPACE@174..175 "\t"
+    INSTRUCTION@175..181
+      IDENT@175..179 "LOAD"
+      WHITESPACE@179..180 " "
+      DIRECT@180..181
+        LITERAL@180..181
+          NUMBER@180..181 "1"
+    NEWLINE@181..182 "\n"
+  WHITESPACE@182..186 "\t\t\t\t"
+  STATEMENT@186..196
+    INSTRUCTION@186..195
+      IDENT@186..191 "JZERO"
+      WHITESPACE@191..192 " "
+      DIRECT@192..195
+        NAME_REF@192..195
+          IDENT@192..195 "fin"
+    NEWLINE@195..196 "\n"
+  WHITESPACE@196..200 "\t\t\t\t"
+  STATEMENT@200..207
+    INSTRUCTION@200..206
+      IDENT@200..204 "LOAD"
+      WHITESPACE@204..205 " "
+      DIRECT@205..206
+        LITERAL@205..206
+          NUMBER@205..206 "2"
+    NEWLINE@206..207 "\n"
+  WHITESPACE@207..211 "\t\t\t\t"
+  STATEMENT@211..217
+    INSTRUCTION@211..216
+      IDENT@211..214 "ADD"
+      WHITESPACE@214..215 " "
+      DIRECT@215..216
+        LITERAL@215..216
+          NUMBER@215..216 "1"
+    NEWLINE@216..217 "\n"
+  WHITESPACE@217..221 "\t\t\t\t"
+  STATEMENT@221..229
+    INSTRUCTION@221..228
+      IDENT@221..226 "STORE"
+      WHITESPACE@226..227 " "
+      DIRECT@227..228
+        LITERAL@227..228
+          NUMBER@227..228 "2"
+    NEWLINE@228..229 "\n"
+  WHITESPACE@229..233 "\t\t\t\t"
+  STATEMENT@233..240
+    INSTRUCTION@233..239
+      IDENT@233..237 "READ"
+      WHITESPACE@237..238 " "
+      DIRECT@238..239
+        LITERAL@238..239
+          NUMBER@238..239 "1"
+    NEWLINE@239..240 "\n"
+  WHITESPACE@240..244 "\t\t\t\t"
+  STATEMENT@244..255
+    INSTRUCTION@244..254
+      IDENT@244..248 "JUMP"
+      WHITESPACE@248..249 " "
+      DIRECT@249..254
+        NAME_REF@249..254
+          IDENT@249..254 "bucle"
+    NEWLINE@254..255 "\n"
+  STATEMENT@255..269
+    LABEL_DEF@255..259
+      NAME@255..258
+        IDENT@255..258 "fin"
+      COLON@258..259 ":"
+    WHITESPACE@259..261 "\t\t"
+    INSTRUCTION@261..268
+      IDENT@261..266 "WRITE"
+      WHITESPACE@266..267 " "
+      DIRECT@267..268
+        LITERAL@267..268
+          NUMBER@267..268 "2"
+    NEWLINE@268..269 "\n"
+  WHITESPACE@269..273 "\t\t\t\t"
+  STATEMENT@273..278
+    INSTRUCTION@273..277
+      IDENT@273..277 "HALT"
+    NEWLINE@277..278 "\n"

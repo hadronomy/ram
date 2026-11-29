@@ -11,18 +11,12 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
-cstree       = { workspace = true }
-drop_bomb    = { workspace = true }
-serde        = { workspace = true, optional = true }
-
-ram_diagnostics = { workspace = true }
-ram_error       = { workspace = true }
-ram_syntax      = { workspace = true }
+# Only for `impl cstree::Syntax for SyntaxKind`; the trees live in `ram_syntax`.
+cstree    = { workspace = true }
+drop_bomb = { workspace = true }
 
 [dev-dependencies]
 codspeed-criterion-compat = "6.1.0"
-expect-test               = { workspace = true }
-proptest                  = { workspace = true }
 
 [[bench]]
 harness = false

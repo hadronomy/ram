@@ -1,0 +1,94 @@
+SOURCE_FILE@0..265
+  COMMENT@0..55 "# Program that reads elements from the input tape until"
+  NEWLINE@55..56 "\n"
+  COMMENT@56..110 "# it finds a 0 and writes double the value read to the"
+  NEWLINE@110..111 "\n"
+  COMMENT@111..152 "# output tape (the value 0 is not copied)"
+  NEWLINE@152..153 "\n"
+  NEWLINE@153..154 "\n"
+  STATEMENT@154..168
+    LABEL_DEF@154..160
+      NAME@154..159
+        IDENT@154..159 "bucle"
+      COLON@159..160 ":"
+    WHITESPACE@160..161 "\t"
+    INSTRUCTION@161..167
+      IDENT@161..165 "READ"
+      WHITESPACE@165..166 " "
+      DIRECT@166..167
+        LITERAL@166..167
+          NUMBER@166..167 "1"
+    NEWLINE@167..168 "\n"
+  WHITESPACE@168..172 "\t\t\t\t"
+  STATEMENT@172..179
+    INSTRUCTION@172..178
+      IDENT@172..176 "LOAD"
+      WHITESPACE@176..177 " "
+      DIRECT@177..178
+        LITERAL@177..178
+          NUMBER@177..178 "1"
+    NEWLINE@178..179 "\n"
+  WHITESPACE@179..183 "\t\t\t\t"
+  STATEMENT@183..193
+    INSTRUCTION@183..192
+      IDENT@183..188 "JZERO"
+      WHITESPACE@188..189 " "
+      DIRECT@189..192
+        NAME_REF@189..192
+          IDENT@189..192 "fin"
+    NEWLINE@192..193 "\n"
+  WHITESPACE@193..197 "\t\t\t\t"
+  STATEMENT@197..204
+    INSTRUCTION@197..203
+      IDENT@197..201 "LOAD"
+      WHITESPACE@201..202 " "
+      DIRECT@202..203
+        LITERAL@202..203
+          NUMBER@202..203 "1"
+    NEWLINE@203..204 "\n"
+  WHITESPACE@204..208 "\t\t\t\t"
+  STATEMENT@208..215
+    INSTRUCTION@208..214
+      IDENT@208..211 "MUL"
+      WHITESPACE@211..212 " "
+      IMMEDIATE@212..214
+        EQ@212..213 "="
+        LITERAL@213..214
+          NUMBER@213..214 "2"
+    NEWLINE@214..215 "\n"
+  WHITESPACE@215..219 "\t\t\t\t"
+  STATEMENT@219..227
+    INSTRUCTION@219..226
+      IDENT@219..224 "STORE"
+      WHITESPACE@224..225 " "
+      DIRECT@225..226
+        LITERAL@225..226
+          NUMBER@225..226 "1"
+    NEWLINE@226..227 "\n"
+  WHITESPACE@227..231 "\t\t\t\t"
+  STATEMENT@231..239
+    INSTRUCTION@231..238
+      IDENT@231..236 "WRITE"
+      WHITESPACE@236..237 " "
+      DIRECT@237..238
+        LITERAL@237..238
+          NUMBER@237..238 "1"
+    NEWLINE@238..239 "\n"
+  WHITESPACE@239..243 "\t\t\t\t"
+  STATEMENT@243..254
+    INSTRUCTION@243..253
+      IDENT@243..247 "JUMP"
+      WHITESPACE@247..248 " "
+      DIRECT@248..253
+        NAME_REF@248..253
+          IDENT@248..253 "bucle"
+    NEWLINE@253..254 "\n"
+  STATEMENT@254..265
+    LABEL_DEF@254..258
+      NAME@254..257
+        IDENT@254..257 "fin"
+      COLON@257..258 ":"
+    WHITESPACE@258..260 "\t\t"
+    INSTRUCTION@260..264
+      IDENT@260..264 "HALT"
+    NEWLINE@264..265 "\n"
