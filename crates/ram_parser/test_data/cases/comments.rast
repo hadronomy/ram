@@ -1,0 +1,26 @@
+ROOT@0..42
+  STMT@0..17
+    COMMENT_GROUP@0..17
+      COMMENT@0..16
+        HASH@0..1 "#"
+        COMMENT_TEXT@1..16 " Just a comment"
+      NEWLINE@16..17 "\n"
+  STMT@17..23
+    INSTRUCTION@17..23
+      IDENTIFIER@17..21 "LOAD"
+      WHITESPACE@21..22 " "
+      OPERAND@22..23
+        DIRECT_OPERAND@22..23
+          OPERAND_VALUE@22..23
+            NUMBER@22..23 "1"
+  WHITESPACE@23..24 " "
+  STMT@24..37
+    COMMENT_GROUP@24..37
+      COMMENT@24..36
+        HASH@24..25 "#"
+        COMMENT_TEXT@25..36 " Load value"
+      NEWLINE@36..37 "\n"
+  STMT@37..41
+    INSTRUCTION@37..41
+      IDENTIFIER@37..41 "HALT"
+  NEWLINE@41..42 "\n"

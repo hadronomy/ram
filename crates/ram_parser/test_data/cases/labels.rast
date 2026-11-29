@@ -1,0 +1,44 @@
+ROOT@0..43
+  STMT@0..12
+    LABEL_DEF@0..5
+      IDENTIFIER@0..4 "loop"
+      COLON@4..5 ":"
+    WHITESPACE@5..6 " "
+    INSTRUCTION@6..12
+      IDENTIFIER@6..10 "LOAD"
+      WHITESPACE@10..11 " "
+      OPERAND@11..12
+        DIRECT_OPERAND@11..12
+          OPERAND_VALUE@11..12
+            NUMBER@11..12 "1"
+  NEWLINE@12..13 "\n"
+  STMT@13..26
+    LABEL_DEF@13..19
+      IDENTIFIER@13..18 "label"
+      COLON@18..19 ":"
+    NEWLINE@19..20 "\n"
+    INSTRUCTION@20..26
+      IDENTIFIER@20..24 "LOAD"
+      WHITESPACE@24..25 " "
+      OPERAND@25..26
+        DIRECT_OPERAND@25..26
+          OPERAND_VALUE@25..26
+            NUMBER@25..26 "1"
+  NEWLINE@26..27 "\n"
+  STMT@27..34
+    LABEL_DEF@27..33
+      IDENTIFIER@27..32 "later"
+      COLON@32..33 ":"
+    NEWLINE@33..34 "\n"
+  NEWLINE@34..35 "\n"
+  NEWLINE@35..36 "\n"
+  STMT@36..42
+    INSTRUCTION@36..42
+      IDENTIFIER@36..40 "LOAD"
+      WHITESPACE@40..41 " "
+      OPERAND@41..42
+        DIRECT_OPERAND@41..42
+          OPERAND_VALUE@41..42
+            NUMBER@41..42 "1"
+  NEWLINE@42..43 "\n"
+error 27..32: Label must be followed by an instruction

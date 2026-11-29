@@ -1,0 +1,70 @@
+ROOT@0..65
+  STMT@0..7
+    INSTRUCTION@0..7
+      IDENTIFIER@0..4 "load"
+      WHITESPACE@4..5 " "
+      OPERAND@5..7
+        IMMEDIATE_OPERAND@5..7
+          EQUALS@5..6 "="
+          OPERAND_VALUE@6..7
+            NUMBER@6..7 "5"
+  NEWLINE@7..8 "\n"
+  STMT@8..20
+    LABEL_DEF@8..13
+      IDENTIFIER@8..12 "fuck"
+      COLON@12..13 ":"
+    WHITESPACE@13..14 " "
+    INSTRUCTION@14..20
+      IDENTIFIER@14..17 "sub"
+      WHITESPACE@17..18 " "
+      OPERAND@18..20
+        IMMEDIATE_OPERAND@18..20
+          EQUALS@18..19 "="
+          OPERAND_VALUE@19..20
+            NUMBER@19..20 "1"
+  NEWLINE@20..21 "\n"
+  STMT@21..30
+    INSTRUCTION@21..30
+      IDENTIFIER@21..25 "jgtz"
+      WHITESPACE@25..26 " "
+      OPERAND@26..30
+        DIRECT_OPERAND@26..30
+          OPERAND_VALUE@26..30
+            IDENTIFIER@26..30 "fuck"
+  NEWLINE@30..31 "\n"
+  STMT@31..37
+    INSTRUCTION@31..37
+      IDENTIFIER@31..35 "load"
+      WHITESPACE@35..36 " "
+      OPERAND@36..37
+        DIRECT_OPERAND@36..37
+          OPERAND_VALUE@36..37
+            NUMBER@36..37 "0"
+  NEWLINE@37..38 "\n"
+  STMT@38..44
+    INSTRUCTION@38..44
+      IDENTIFIER@38..41 "mul"
+      WHITESPACE@41..42 " "
+      OPERAND@42..44
+        IMMEDIATE_OPERAND@42..44
+          EQUALS@42..43 "="
+          OPERAND_VALUE@43..44
+            NUMBER@43..44 "2"
+  NEWLINE@44..45 "\n"
+  STMT@45..59
+    LABEL_DEF@45..51
+      IDENTIFIER@45..50 "hello"
+      COLON@50..51 ":"
+    WHITESPACE@51..52 " "
+    INSTRUCTION@52..59
+      IDENTIFIER@52..57 "write"
+      WHITESPACE@57..58 " "
+      OPERAND@58..59
+        DIRECT_OPERAND@58..59
+          OPERAND_VALUE@58..59
+            NUMBER@58..59 "0"
+  NEWLINE@59..60 "\n"
+  STMT@60..64
+    INSTRUCTION@60..64
+      IDENTIFIER@60..64 "halt"
+  NEWLINE@64..65 "\n"

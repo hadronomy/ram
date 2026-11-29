@@ -1,0 +1,4 @@
+LOAD 1
+LOAD *1
+LOAD =1
+LOAD x[5]

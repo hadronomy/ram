@@ -1,0 +1,3 @@
+mod mymodule
+use mymodule::*
+use mymodule::symbol

@@ -1,0 +1,77 @@
+ROOT@0..220
+  STMT@0..151
+    COMMENT_GROUP@0..151
+      COMMENT@0..59
+        HASH@0..1 "#"
+        COMMENT_TEXT@1..59 " Program that reads the elements from the input tape until"
+      NEWLINE@59..60 "\n"
+      COMMENT@60..120
+        HASH@60..61 "#"
+        COMMENT_TEXT@61..120 " it finds a 0 and copies the read values to the output tape"
+      NEWLINE@120..121 "\n"
+      COMMENT@121..150
+        HASH@121..122 "#"
+        COMMENT_TEXT@122..150 " (the value 0 is not copied)"
+      NEWLINE@150..151 "\n"
+  NEWLINE@151..152 "\n"
+  STMT@152..163
+    LABEL_DEF@152..156
+      IDENTIFIER@152..155 "lee"
+      COLON@155..156 ":"
+    WHITESPACE@156..157 "\t"
+    INSTRUCTION@157..163
+      IDENTIFIER@157..161 "read"
+      WHITESPACE@161..162 " "
+      OPERAND@162..163
+        DIRECT_OPERAND@162..163
+          OPERAND_VALUE@162..163
+            NUMBER@162..163 "1"
+  NEWLINE@163..164 "\n"
+  WHITESPACE@164..167 "\t\t\t"
+  STMT@167..173
+    INSTRUCTION@167..173
+      IDENTIFIER@167..171 "load"
+      WHITESPACE@171..172 " "
+      OPERAND@172..173
+        DIRECT_OPERAND@172..173
+          OPERAND_VALUE@172..173
+            NUMBER@172..173 "1"
+  NEWLINE@173..174 "\n"
+  WHITESPACE@174..177 "\t\t\t"
+  STMT@177..186
+    INSTRUCTION@177..186
+      IDENTIFIER@177..182 "jzero"
+      WHITESPACE@182..183 " "
+      OPERAND@183..186
+        DIRECT_OPERAND@183..186
+          OPERAND_VALUE@183..186
+            IDENTIFIER@183..186 "fin"
+  NEWLINE@186..187 "\n"
+  WHITESPACE@187..190 "\t\t\t"
+  STMT@190..197
+    INSTRUCTION@190..197
+      IDENTIFIER@190..195 "write"
+      WHITESPACE@195..196 " "
+      OPERAND@196..197
+        DIRECT_OPERAND@196..197
+          OPERAND_VALUE@196..197
+            NUMBER@196..197 "1"
+  NEWLINE@197..198 "\n"
+  WHITESPACE@198..201 "\t\t\t"
+  STMT@201..209
+    INSTRUCTION@201..209
+      IDENTIFIER@201..205 "jump"
+      WHITESPACE@205..206 " "
+      OPERAND@206..209
+        DIRECT_OPERAND@206..209
+          OPERAND_VALUE@206..209
+            IDENTIFIER@206..209 "lee"
+  NEWLINE@209..210 "\n"
+  STMT@210..219
+    LABEL_DEF@210..214
+      IDENTIFIER@210..213 "fin"
+      COLON@213..214 ":"
+    WHITESPACE@214..215 "\t"
+    INSTRUCTION@215..219
+      IDENTIFIER@215..219 "halt"
+  NEWLINE@219..220 "\n"

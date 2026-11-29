@@ -1,0 +1,10 @@
+#* First doc comment
+#* Second doc comment
+LOAD 1
+# First regular comment
+# Second regular comment
+LOAD 1
+#* Doc comment
+# Regular comment
+#* Another doc comment
+LOAD 1

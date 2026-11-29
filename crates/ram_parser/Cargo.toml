@@ -35,6 +35,7 @@ ram_syntax      = { workspace = true }
 
 [dev-dependencies]
 codspeed-criterion-compat = "6.1.0"
+expect-test               = { workspace = true }
 proptest                  = { workspace = true }
 
 [[bench]]

@@ -61,7 +61,8 @@ quote       = "1.0.47"
 syn         = { version = "3.0.10", features = ["full"] }
 
 # Dev
-proptest = "1.12.0"
+expect-test = "1.5.1"
+proptest    = "1.12.0"
 
 # Workspace crates
 base_db         = { path = "crates/base_db" }
