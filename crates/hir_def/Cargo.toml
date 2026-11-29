@@ -21,3 +21,6 @@ typed-arena.workspace = true
 # Workspace dependencies
 base_db.workspace    = true
 ram_syntax.workspace = true
+
+[lints]
+workspace = true

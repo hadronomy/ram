@@ -36,3 +36,6 @@ default = []
 [package.metadata.component]
 package = "ram:plugin"
 world   = "ram-plugin"
+
+[lints]
+workspace = true

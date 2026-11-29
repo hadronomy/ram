@@ -67,7 +67,7 @@ pub enum ModulePath {
     },
     /// A nested path like `module::submodule::symbol` (potentially longer)
     Nested {
-        /// The segments of the path (e.g., ["module", "submodule", "symbol"])
+        /// The segments of the path (e.g., `["module", "submodule", "symbol"]`)
         segments: Vec<String>,
         /// Indicates if the last segment is a wildcard '*'
         is_wildcard: bool,

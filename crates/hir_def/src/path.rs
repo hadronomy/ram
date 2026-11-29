@@ -31,7 +31,7 @@ impl ModPath {
 
     /// Returns the first segment of the path, if any
     pub fn first_segment(&self) -> Option<&str> {
-        self.segments.first().map(|s| s.as_str())
+        self.segments.first().map(String::as_str)
     }
 
     /// Returns a new path with the first segment removed

@@ -21,3 +21,6 @@ tracing.workspace    = true
 typed-arena          = "2.0.2"
 
 # Workspace dependencies
+
+[lints]
+workspace = true

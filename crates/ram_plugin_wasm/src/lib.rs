@@ -6,6 +6,10 @@
 
 mod error;
 
+#[expect(
+    clippy::same_length_and_capacity,
+    reason = "the lint fires inside wit-bindgen's generated code"
+)]
 pub mod bindings {
     wit_bindgen::generate!({
         world: "ram-plugin",

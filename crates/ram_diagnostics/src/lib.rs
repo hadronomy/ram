@@ -422,6 +422,11 @@ impl DiagnosticCollection {
         self.diagnostics.iter().any(|d| d.kind == DiagnosticKind::Error)
     }
 
+    /// Iterate over the diagnostics in the order they were added
+    pub fn iter(&self) -> std::slice::Iter<'_, Diagnostic> {
+        self.diagnostics.iter()
+    }
+
     /// Get all diagnostics
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics

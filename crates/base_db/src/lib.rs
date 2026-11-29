@@ -48,7 +48,7 @@ pub const DEFAULT_PARSE_LRU_CAP: u16 = 128;
 /// Files storage for the database
 #[derive(Debug, Default)]
 pub struct Files {
-    files: Arc<DashMap<FileId, FileText, BuildHasherDefault<FxHasher>>>,
+    texts: Arc<DashMap<FileId, FileText, BuildHasherDefault<FxHasher>>>,
     source_roots: Arc<DashMap<SourceRootId, SourceRootInput, BuildHasherDefault<FxHasher>>>,
     file_source_roots: Arc<DashMap<FileId, FileSourceRootInput, BuildHasherDefault<FxHasher>>>,
 }
@@ -61,12 +61,12 @@ impl Files {
 
     /// Get the text of a file
     pub fn file_text(&self, file_id: FileId) -> FileText {
-        *self.files.get(&file_id).expect("Unable to fetch file; this is a bug")
+        *self.texts.get(&file_id).expect("Unable to fetch file; this is a bug")
     }
 
     /// Set the text of a file
     pub fn set_file_text(&self, db: &mut dyn SourceDatabase, file_id: FileId, text: &str) {
-        match self.files.entry(file_id) {
+        match self.texts.entry(file_id) {
             Entry::Occupied(mut occupied) => {
                 occupied.get_mut().set_text(db).to(Arc::from(text));
             }
@@ -74,7 +74,7 @@ impl Files {
                 let text = FileText::new(db, Arc::from(text), file_id);
                 vacant.insert(text);
             }
-        };
+        }
     }
 
     /// Set the text of a file with a specific durability
@@ -85,7 +85,7 @@ impl Files {
         text: &str,
         durability: Durability,
     ) {
-        match self.files.entry(file_id) {
+        match self.texts.entry(file_id) {
             Entry::Occupied(mut occupied) => {
                 occupied.get_mut().set_text(db).with_durability(durability).to(Arc::from(text));
             }
@@ -94,7 +94,7 @@ impl Files {
                     FileText::builder(Arc::from(text), file_id).durability(durability).new(db);
                 vacant.insert(text);
             }
-        };
+        }
     }
 
     /// Get the source root of a file
@@ -123,7 +123,7 @@ impl Files {
                     SourceRootInput::builder(source_root).durability(durability).new(db);
                 vacant.insert(source_root);
             }
-        };
+        }
     }
 
     /// Get the source root of a file
@@ -156,7 +156,7 @@ impl Files {
                     FileSourceRootInput::builder(source_root_id).durability(durability).new(db);
                 vacant.insert(file_source_root);
             }
-        };
+        }
     }
 }
 
