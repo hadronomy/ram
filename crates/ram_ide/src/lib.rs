@@ -129,3 +129,6 @@ pub fn pipeline() -> AnalysisPipeline {
 pub fn analysis(db: &dyn Db, file: File) -> Result<AnalysisContext, AnalysisError> {
     pipeline().analyze(Arc::clone(file.body(db)), Arc::clone(file.source_map(db)))
 }
+
+#[cfg(test)]
+mod tests;
