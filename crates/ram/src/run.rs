@@ -1,9 +1,14 @@
 //! Module for running RAM programs
 
 use std::io::Write;
+use std::ops::Range;
 use std::path::Path;
 
-use miette::{IntoDiagnostic, Result, miette};
+use hir::body::Body;
+use hir::ids::LocalDefId;
+use miette::{
+    Diagnostic, IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette,
+};
 use ram_core::InstructionSet;
 use ram_vm::{Machine, Program, Tape};
 
@@ -51,15 +56,48 @@ pub fn run_program(
             .collect::<Result<Vec<i64>>>()?
     };
 
-    let program = Program::compile(&body, &InstructionSet::standard())
-        .map_err(|error| miette!("Failed to compile to VM program: {error}"))?;
+    let source = || NamedSource::new(program_path.display().to_string(), program_text.clone());
+    let program = match Program::compile(&body, &InstructionSet::standard()) {
+        Ok(program) => program,
+        Err(error) => {
+            eprintln!("{:?}", at_instruction(&error, &body, error.instruction, source()));
+            return Err(miette!("the program does not compile"));
+        }
+    };
 
     let mut tape = Tape::new(values);
-    Machine::new(&program)
-        .run(&mut tape)
-        .map_err(|fault| miette!("Failed to run program: {fault}"))?;
-
+    let outcome = Machine::new(&program).run(&mut tape);
     println!("Output: {:?}", tape.output);
 
+    if let Err(fault) = outcome {
+        // The op at `pc` is the body's instruction at the same index.
+        let instruction = body.instructions.get(fault.pc.index()).map(|instruction| instruction.id);
+        eprintln!("{:?}", at_instruction(&fault, &body, instruction.unwrap_or_default(), source()));
+        return Err(miette!("the program stopped with a fault"));
+    }
     Ok(())
+}
+
+/// Reports `error` with the source line of the instruction it is about.
+fn at_instruction(
+    error: &dyn Diagnostic,
+    body: &Body,
+    instruction: LocalDefId,
+    source: NamedSource<String>,
+) -> Report {
+    let mut diagnostic = MietteDiagnostic::new(error.to_string());
+    if let Some(code) = error.code() {
+        diagnostic = diagnostic.with_code(code.to_string());
+    }
+    if let Some(help) = error.help() {
+        diagnostic = diagnostic.with_help(help.to_string());
+    }
+    if let Some(span) = instruction_span(body, instruction) {
+        diagnostic = diagnostic.with_label(LabeledSpan::at(span, "this instruction"));
+    }
+    Report::new(diagnostic).with_source_code(source)
+}
+
+fn instruction_span(body: &Body, id: LocalDefId) -> Option<Range<usize>> {
+    body.instructions.iter().find(|instruction| instruction.id == id).map(|i| i.span.clone())
 }
