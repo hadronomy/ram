@@ -96,12 +96,13 @@ mod tests {
     // A simple VM state implementation for testing
     struct TestVmState {
         accumulator: i64,
+        registers: Vec<i64>,
         memory: Vec<i64>,
     }
 
     impl TestVmState {
         fn new() -> Self {
-            Self { accumulator: 0, memory: vec![0; 100] }
+            Self { accumulator: 0, registers: vec![0; 100], memory: vec![0; 100] }
         }
     }
 
@@ -112,6 +113,38 @@ mod tests {
 
         fn set_accumulator(&mut self, value: i64) {
             self.accumulator = value;
+        }
+
+        // Register 0 is the accumulator, as in `ram_vm`'s `VirtualMachine`.
+        fn get_register(&self, index: i64) -> Result<i64, crate::error::VmError> {
+            if index == 0 {
+                return Ok(self.accumulator);
+            }
+            usize::try_from(index)
+                .ok()
+                .and_then(|index| self.registers.get(index).copied())
+                .ok_or_else(|| {
+                    crate::error::VmError::InvalidMemoryAccess(format!(
+                        "Register {index} out of bounds"
+                    ))
+                })
+        }
+
+        fn set_register(&mut self, index: i64, value: i64) -> Result<(), crate::error::VmError> {
+            if index == 0 {
+                self.accumulator = value;
+                return Ok(());
+            }
+            let register = usize::try_from(index)
+                .ok()
+                .and_then(|index| self.registers.get_mut(index))
+                .ok_or_else(|| {
+                    crate::error::VmError::InvalidMemoryAccess(format!(
+                        "Register {index} out of bounds"
+                    ))
+                })?;
+            *register = value;
+            Ok(())
         }
 
         fn get_memory(&self, address: i64) -> Result<i64, crate::error::VmError> {
