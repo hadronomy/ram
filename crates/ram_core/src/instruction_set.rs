@@ -1,7 +1,7 @@
 //! The instructions a program may use.
 
 use crate::mnemonic::Mnemonic;
-use crate::operand::{Operand, OperandKind};
+use crate::operand::OperandKind;
 use crate::plugin::{Action, CustomInstruction, Plugin};
 
 /// The instructions a program may use: the standard set, plus the instructions
@@ -87,16 +87,17 @@ impl Opcode<'_> {
         }
     }
 
-    /// Checks that `operand` is one this instruction accepts.
-    pub fn check(self, operand: Option<&Operand<'_>>) -> Result<(), OperandError> {
+    /// Checks that an operand of this kind, or no operand, is one this
+    /// instruction accepts.
+    pub fn check(self, operand: Option<OperandKind>) -> Result<(), OperandError> {
         let opcode = self.name();
         let accepted = self.operands();
         match operand {
             None if accepted.is_empty() => Ok(()),
             None => Err(OperandError::Missing { opcode }),
             Some(_) if accepted.is_empty() => Err(OperandError::Unexpected { opcode }),
-            Some(operand) if accepted.contains(&operand.kind()) => Ok(()),
-            Some(operand) => Err(OperandError::WrongKind { opcode, kind: operand.kind() }),
+            Some(kind) if accepted.contains(&kind) => Ok(()),
+            Some(kind) => Err(OperandError::WrongKind { opcode, kind }),
         }
     }
 }
@@ -130,7 +131,6 @@ pub enum PluginError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::operand::Register;
 
     const DOUBLE: CustomInstruction = CustomInstruction {
         name: "DOUBLE",
@@ -180,14 +180,14 @@ mod tests {
     fn checks_operands_against_the_table() {
         let store = Opcode::Standard(Mnemonic::Store);
         let halt = Opcode::Standard(Mnemonic::Halt);
-        let r1 = Operand::Direct(Register::new(1));
-        assert_eq!(store.check(Some(&r1)), Ok(()));
+        let direct = Some(OperandKind::Direct);
+        assert_eq!(store.check(direct), Ok(()));
         assert_eq!(
-            store.check(Some(&Operand::Immediate(1))),
+            store.check(Some(OperandKind::Immediate)),
             Err(OperandError::WrongKind { opcode: "STORE", kind: OperandKind::Immediate })
         );
         assert_eq!(store.check(None), Err(OperandError::Missing { opcode: "STORE" }));
         assert_eq!(halt.check(None), Ok(()));
-        assert_eq!(halt.check(Some(&r1)), Err(OperandError::Unexpected { opcode: "HALT" }));
+        assert_eq!(halt.check(direct), Err(OperandError::Unexpected { opcode: "HALT" }));
     }
 }

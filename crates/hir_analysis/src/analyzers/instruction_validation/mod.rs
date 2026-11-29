@@ -51,7 +51,7 @@ impl AnalysisPass for InstructionValidationAnalysis {
                     }
                 },
             };
-            if let Err(error) = opcode.check(operand.as_ref().map(|(_, operand)| operand)) {
+            if let Err(error) = opcode.check(operand.as_ref().map(|(_, operand)| operand.kind())) {
                 ctx.error_at_instruction(error.to_string(), accepted(opcode), instruction.id);
             } else if let Some((id, Operand::Label(name))) = operand
                 && !defines_label(&body, name)

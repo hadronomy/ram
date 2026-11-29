@@ -99,7 +99,7 @@ impl Program {
                 Some(id) => Some(body.operand(id).map_err(|e| error(e.into()))?),
                 None => None,
             };
-            opcode.check(operand.as_ref()).map_err(|e| error(e.into()))?;
+            opcode.check(operand.as_ref().map(Operand::kind)).map_err(|e| error(e.into()))?;
             let op = lower(opcode, operand, &labels).map_err(error)?;
             program.registers = program.registers.max(highest_register(&op) + 1);
             program.ops.push(op);
@@ -125,7 +125,6 @@ impl Program {
     }
 }
 
-
 fn pc(index: usize, instruction: LocalDefId) -> Result<Pc, CompileError> {
     Pc::try_from(index).map_err(|_| CompileError { instruction, kind: CompileErrorKind::TooLong })
 }
@@ -134,7 +133,7 @@ fn pc(index: usize, instruction: LocalDefId) -> Result<Pc, CompileError> {
 /// so the operand has a kind the opcode accepts.
 fn lower(
     opcode: Opcode<'_>,
-    operand: Option<Operand<'_>>,
+    operand: Option<Operand<&str>>,
     labels: &HashMap<&str, Pc>,
 ) -> Result<Op, CompileErrorKind> {
     let name = opcode.name();
@@ -168,7 +167,7 @@ fn lower(
     })
 }
 
-fn value(opcode: &'static str, operand: Option<Operand<'_>>) -> Result<Value, OperandError> {
+fn value(opcode: &'static str, operand: Option<Operand<&str>>) -> Result<Value, OperandError> {
     match operand {
         Some(Operand::Immediate(number)) => Ok(Value::Immediate(number)),
         Some(Operand::Direct(register)) => Ok(Value::Register(register)),
@@ -178,7 +177,7 @@ fn value(opcode: &'static str, operand: Option<Operand<'_>>) -> Result<Value, Op
     }
 }
 
-fn target(opcode: &'static str, operand: Option<Operand<'_>>) -> Result<Target, OperandError> {
+fn target(opcode: &'static str, operand: Option<Operand<&str>>) -> Result<Target, OperandError> {
     match operand {
         Some(Operand::Direct(register)) => Ok(Target::Register(register)),
         Some(Operand::Indirect(register)) => Ok(Target::Indirect(register)),
@@ -187,7 +186,7 @@ fn target(opcode: &'static str, operand: Option<Operand<'_>>) -> Result<Target, 
     }
 }
 
-fn wrong_operand(opcode: &'static str, operand: Option<Operand<'_>>) -> OperandError {
+fn wrong_operand(opcode: &'static str, operand: Option<Operand<&str>>) -> OperandError {
     match operand {
         Some(operand) => OperandError::WrongKind { opcode, kind: operand.kind() },
         None => OperandError::Missing { opcode },

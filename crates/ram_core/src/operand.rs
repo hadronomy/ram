@@ -38,9 +38,13 @@ impl fmt::Display for Register {
     }
 }
 
-/// An operand as the program wrote it, before labels are resolved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Operand<'a> {
+/// An operand as the program wrote it.
+///
+/// Only labels change from stage to stage, so `L` is what a label is at the
+/// stage that holds the operand: a label id in the HIR, a program counter in
+/// the VM. The other forms are the same everywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Operand<L> {
     /// `=5`: the number itself.
     Immediate(i64),
     /// `3`: register 3.
@@ -50,10 +54,10 @@ pub enum Operand<'a> {
     /// `2[3]`: the heap cell at 2 plus the value in register 3.
     Indexed { base: i64, index: Register },
     /// `loop`: the instruction after the label `loop:`.
-    Label(&'a str),
+    Label(L),
 }
 
-impl Operand<'_> {
+impl<L> Operand<L> {
     pub const fn kind(&self) -> OperandKind {
         match self {
             Self::Immediate(_) => OperandKind::Immediate,
@@ -63,17 +67,28 @@ impl Operand<'_> {
             Self::Label(_) => OperandKind::Label,
         }
     }
+
+    /// The same operand, with its label turned into the next stage's label.
+    pub fn map_label<M>(self, f: impl FnOnce(L) -> M) -> Operand<M> {
+        match self {
+            Self::Immediate(number) => Operand::Immediate(number),
+            Self::Direct(register) => Operand::Direct(register),
+            Self::Indirect(register) => Operand::Indirect(register),
+            Self::Indexed { base, index } => Operand::Indexed { base, index },
+            Self::Label(label) => Operand::Label(f(label)),
+        }
+    }
 }
 
 /// Prints the operand the way a program writes it.
-impl fmt::Display for Operand<'_> {
+impl<L: fmt::Display> fmt::Display for Operand<L> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Immediate(number) => write!(f, "={number}"),
             Self::Direct(register) => write!(f, "{}", register.0),
             Self::Indirect(register) => write!(f, "*{}", register.0),
             Self::Indexed { base, index } => write!(f, "{base}[{}]", index.0),
-            Self::Label(name) => f.write_str(name),
+            Self::Label(label) => label.fmt(f),
         }
     }
 }
@@ -116,6 +131,13 @@ mod tests {
         ]
         .map(|operand| operand.to_string());
         assert_eq!(printed, ["=-5", "3", "*3", "2[3]", "loop"]);
+    }
+
+    #[test]
+    fn mapping_a_label_keeps_every_other_form() {
+        let r3 = Register::new(3);
+        assert_eq!(Operand::Label("end").map_label(str::len), Operand::Label(3));
+        assert_eq!(Operand::<&str>::Indirect(r3).map_label(str::len), Operand::Indirect(r3));
     }
 
     #[test]

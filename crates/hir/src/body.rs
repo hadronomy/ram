@@ -174,17 +174,17 @@ impl Body {
     ///
     /// The instruction checks in `hir_analysis` and the compiler in `ram_vm`
     /// both start here, so they agree on what every operand means.
-    pub fn operand(&self, id: ExprId) -> Result<Operand<'_>, InvalidOperand> {
+    pub fn operand(&self, id: ExprId) -> Result<Operand<&str>, InvalidOperand> {
         let expr = self.expr(id).ok_or(InvalidOperand::Unsupported)?;
         match &expr.kind {
             ExprKind::Literal(Literal::Int(number)) => Ok(Operand::Immediate(*number)),
-            ExprKind::Literal(Literal::Label(name)) => Ok(Operand::Label(name)),
+            ExprKind::Literal(Literal::Label(name)) => Ok(Operand::Label(name.as_str())),
             ExprKind::Literal(Literal::String(text)) => {
                 Err(InvalidOperand::NotANumber(text.clone()))
             }
             ExprKind::LabelRef(label_ref) => self
                 .label(label_ref.label_id.local_id)
-                .map(|label| Operand::Label(&label.name))
+                .map(|label| Operand::Label(label.name.as_str()))
                 .ok_or(InvalidOperand::Unsupported),
             ExprKind::MemoryRef(memory_ref) => self.memory_operand(memory_ref),
             ExprKind::InstructionCall(_) | ExprKind::ArrayAccess(_) => {
@@ -193,7 +193,7 @@ impl Body {
         }
     }
 
-    fn memory_operand(&self, memory_ref: &MemoryRef) -> Result<Operand<'_>, InvalidOperand> {
+    fn memory_operand(&self, memory_ref: &MemoryRef) -> Result<Operand<&str>, InvalidOperand> {
         let address = self.expr(memory_ref.address).ok_or(InvalidOperand::Unsupported)?;
         match (&memory_ref.mode, &address.kind) {
             (AddressingMode::Direct, ExprKind::Literal(Literal::Int(number))) => {
