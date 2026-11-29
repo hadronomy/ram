@@ -2002,29 +2002,15 @@ dependencies = [
 name = "ram_parser"
 version = "0.1.0-alpha.14"
 dependencies = [
- "anstream",
- "anyhow",
- "clap",
  "codspeed-criterion-compat",
  "cstree",
  "drop_bomb",
  "expect-test",
- "miette",
- "num-traits",
- "owo-colors",
  "proptest",
- "ram_derive",
  "ram_diagnostics",
  "ram_error",
  "ram_syntax",
  "serde",
- "serde_derive",
- "serde_json",
- "syntect",
- "tempfile",
- "textwrap",
- "thiserror 2.0.21",
- "walkdir",
 ]
 
 [[package]]
