@@ -1,9 +1,7 @@
 //! Compiling a HIR body into instructions the machine can run directly.
 
-use std::collections::HashMap;
-
-use hir::body::{Body, InvalidOperand};
-use hir::ids::LocalDefId;
+use hir::{Body, Broken, InstructionId};
+use la_arena::ArenaMap;
 use ram_core::{
     Action, CustomInstruction, FaultKind, InstructionSet, Mnemonic, Opcode, Operand, OperandError,
     Pc, Register,
@@ -68,39 +66,30 @@ pub struct Program {
 
 impl Program {
     /// Compiles every instruction in `body`, which must only use instructions
-    /// from `set`. The op at `Pc::new(i)` is `body.instructions[i]`.
+    /// from `set`. The op at `Pc::new(i)` is the body's `i`-th instruction.
     pub fn compile(body: &Body, set: &InstructionSet) -> Result<Self, CompileError> {
-        let pcs: HashMap<LocalDefId, Pc> = body
-            .instructions
-            .iter()
-            .enumerate()
-            .map(|(index, instruction)| Ok((instruction.id, pc(index, instruction.id)?)))
-            .collect::<Result<_, CompileError>>()?;
-        let last = body.instructions.last().map(|instruction| instruction.id);
-        let end = pc(body.instructions.len(), last.unwrap_or_default())?;
         // A label after the last instruction points one past the end, where
         // the program stops.
-        let labels: HashMap<&str, Pc> = body
-            .labels
-            .iter()
-            .map(|label| {
-                let target = label.instruction_id.and_then(|id| pcs.get(&id).copied());
-                (label.name.as_str(), target.unwrap_or(end))
-            })
-            .collect();
+        let end = pc(body.instructions().len());
+        let mut labels = ArenaMap::default();
+        for (id, label) in body.labels() {
+            labels.insert(id, label.target.map_or(end, |target| pc(index(target))));
+        }
 
-        let mut program = Self { ops: Vec::with_capacity(body.instructions.len()), registers: 1 };
-        for instruction in &body.instructions {
-            let error = |kind| CompileError { instruction: instruction.id, kind };
-            let opcode = set.opcode(&instruction.opcode).ok_or_else(|| {
-                error(CompileErrorKind::UnknownInstruction(instruction.opcode.clone()))
-            })?;
+        let mut program = Self { ops: Vec::with_capacity(body.instructions().len()), registers: 1 };
+        for (id, instruction) in body.instructions() {
+            let error = |kind| CompileError { instruction: id, kind };
+            let mnemonic = instruction.mnemonic.as_str();
+            let opcode = set
+                .opcode(mnemonic)
+                .ok_or_else(|| error(CompileErrorKind::UnknownInstruction(mnemonic.into())))?;
             let operand = match instruction.operand {
-                Some(id) => Some(body.operand(id).map_err(|e| error(e.into()))?),
                 None => None,
+                Some(Ok(operand)) => Some(operand.map_label(|label| labels[label])),
+                Some(Err(Broken)) => return Err(error(CompileErrorKind::BrokenOperand)),
             };
             opcode.check(operand.as_ref().map(Operand::kind)).map_err(|e| error(e.into()))?;
-            let op = lower(opcode, operand, &labels).map_err(error)?;
+            let op = lower(opcode, operand).map_err(error)?;
             program.registers = program.registers.max(highest_register(&op) + 1);
             program.ops.push(op);
         }
@@ -125,25 +114,25 @@ impl Program {
     }
 }
 
-fn pc(index: usize, instruction: LocalDefId) -> Result<Pc, CompileError> {
-    Pc::try_from(index).map_err(|_| CompileError { instruction, kind: CompileErrorKind::TooLong })
+/// The position of an instruction in its body. Arena order is program order.
+fn index(id: InstructionId) -> usize {
+    u32::from(id.into_raw()) as usize
+}
+
+/// An arena holds fewer than 2^32 values, so every position and the end fit.
+fn pc(index: usize) -> Pc {
+    Pc::try_from(index).expect("a body holds fewer than 2^32 instructions")
 }
 
 /// Turns a checked instruction into an op. `opcode.check(operand)` has passed,
 /// so the operand has a kind the opcode accepts.
-fn lower(
-    opcode: Opcode<'_>,
-    operand: Option<Operand<&str>>,
-    labels: &HashMap<&str, Pc>,
-) -> Result<Op, CompileErrorKind> {
+fn lower(opcode: Opcode<'_>, operand: Option<Operand<Pc>>) -> Result<Op, CompileErrorKind> {
     let name = opcode.name();
     let value = || value(name, operand);
     let target = || target(name, operand);
     let jump = || match operand {
-        Some(Operand::Label(label)) => {
-            labels.get(label).copied().ok_or_else(|| CompileErrorKind::UndefinedLabel(label.into()))
-        }
-        other => Err(wrong_operand(name, other).into()),
+        Some(Operand::Label(pc)) => Ok(pc),
+        other => Err(wrong_operand(name, other)),
     };
     Ok(match opcode {
         Opcode::Standard(mnemonic) => match mnemonic {
@@ -167,7 +156,7 @@ fn lower(
     })
 }
 
-fn value(opcode: &'static str, operand: Option<Operand<&str>>) -> Result<Value, OperandError> {
+fn value(opcode: &'static str, operand: Option<Operand<Pc>>) -> Result<Value, OperandError> {
     match operand {
         Some(Operand::Immediate(number)) => Ok(Value::Immediate(number)),
         Some(Operand::Direct(register)) => Ok(Value::Register(register)),
@@ -177,7 +166,7 @@ fn value(opcode: &'static str, operand: Option<Operand<&str>>) -> Result<Value, 
     }
 }
 
-fn target(opcode: &'static str, operand: Option<Operand<&str>>) -> Result<Target, OperandError> {
+fn target(opcode: &'static str, operand: Option<Operand<Pc>>) -> Result<Target, OperandError> {
     match operand {
         Some(Operand::Direct(register)) => Ok(Target::Register(register)),
         Some(Operand::Indirect(register)) => Ok(Target::Indirect(register)),
@@ -186,7 +175,7 @@ fn target(opcode: &'static str, operand: Option<Operand<&str>>) -> Result<Target
     }
 }
 
-fn wrong_operand(opcode: &'static str, operand: Option<Operand<&str>>) -> OperandError {
+fn wrong_operand(opcode: &'static str, operand: Option<Operand<Pc>>) -> OperandError {
     match operand {
         Some(operand) => OperandError::WrongKind { opcode, kind: operand.kind() },
         None => OperandError::Missing { opcode },
@@ -223,7 +212,7 @@ fn highest_register(op: &Op) -> usize {
 #[error("{kind}")]
 #[diagnostic(forward(kind))]
 pub struct CompileError {
-    pub instruction: LocalDefId,
+    pub instruction: InstructionId,
     pub kind: CompileErrorKind,
 }
 
@@ -233,19 +222,11 @@ pub enum CompileErrorKind {
     #[diagnostic(code(ram::compile::unknown_instruction))]
     UnknownInstruction(String),
 
-    #[error("undefined label `{0}`")]
-    #[diagnostic(code(ram::compile::undefined_label))]
-    UndefinedLabel(Box<str>),
+    #[error("this operand has errors")]
+    #[diagnostic(code(ram::compile::broken_operand), help("fix the errors reported for it first"))]
+    BrokenOperand,
 
     #[error(transparent)]
     #[diagnostic(transparent)]
     Operand(#[from] OperandError),
-
-    #[error(transparent)]
-    #[diagnostic(transparent)]
-    InvalidOperand(#[from] InvalidOperand),
-
-    #[error("the program has more than 2^32 instructions")]
-    #[diagnostic(code(ram::compile::too_long))]
-    TooLong,
 }

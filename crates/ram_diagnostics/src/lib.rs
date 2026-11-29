@@ -155,6 +155,16 @@ impl From<&ram_syntax::SyntaxError> for Diagnostic {
     }
 }
 
+/// A part of the program that did not lower, reported at its range with its
+/// help text.
+impl From<&hir::BodyDiagnostic> for Diagnostic {
+    fn from(diagnostic: &hir::BodyDiagnostic) -> Self {
+        use miette::Diagnostic as _;
+        let help = diagnostic.help().map_or_default(|help| help.to_string());
+        Self::error(diagnostic.to_string(), help, diagnostic.range().into())
+    }
+}
+
 /// A builder for creating diagnostics with a fluent API.
 #[derive(Debug, Default)]
 pub struct DiagnosticBuilder {

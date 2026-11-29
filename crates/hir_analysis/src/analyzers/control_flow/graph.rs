@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hir::ids::LocalDefId;
+use hir::InstructionId;
 use petgraph::algo::{dominators, has_path_connecting, toposort};
 use petgraph::dot::{Config, Dot};
 use petgraph::graph::{DiGraph, EdgeIndex, NodeIndex};
@@ -27,12 +27,12 @@ pub enum EdgeKind {
 #[derive(Debug, Clone)]
 pub struct Node {
     /// The ID of the instruction this node represents
-    pub instruction_id: Option<LocalDefId>,
+    pub instruction_id: Option<InstructionId>,
 }
 
 impl Node {
     /// Create a new node
-    pub fn new(instruction_id: Option<LocalDefId>) -> Self {
+    pub fn new(instruction_id: Option<InstructionId>) -> Self {
         Self { instruction_id }
     }
 }
@@ -78,7 +78,7 @@ pub struct ControlFlowGraph {
     /// The entry node of the graph
     entry_node: Option<NodeIndex>,
     /// Map from instruction IDs to node indices
-    instr_to_node: HashMap<LocalDefId, NodeIndex>,
+    instr_to_node: HashMap<InstructionId, NodeIndex>,
 }
 
 impl ControlFlowGraph {
@@ -127,7 +127,7 @@ impl ControlFlowGraph {
     }
 
     /// Get a node by its instruction ID
-    pub fn get_node_by_instruction(&self, instr_id: LocalDefId) -> Option<NodeIndex> {
+    pub fn get_node_by_instruction(&self, instr_id: InstructionId) -> Option<NodeIndex> {
         self.instr_to_node.get(&instr_id).copied()
     }
 
@@ -323,7 +323,7 @@ impl ControlFlowGraph {
             let node = &self.graph[node_idx];
 
             let label = if let Some(instr_id) = node.instruction_id {
-                format!("Instr {}", instr_id.0)
+                format!("Instr {}", u32::from(instr_id.into_raw()))
             } else {
                 "Unknown".to_string()
             };
@@ -360,111 +360,9 @@ impl ControlFlowGraph {
             let node_id = format!("N{}", node_idx.index());
             let node = &self.graph[node_idx];
 
-            let label = if let Some(instr_id) = node.instruction_id {
-                // Find the instruction in the body
-
-                body.instructions
-                    .iter()
-                    .find(|i| i.id == instr_id)
-                    .map(|i| {
-                        let operand_str = match i.operand {
-                            Some(expr_id) => {
-                                // Try to find the expression
-                                if let Some(expr) = body.exprs.get(expr_id.0 as usize) {
-                                    match &expr.kind {
-                                        hir::body::ExprKind::Literal(lit) => match lit {
-                                            hir::body::Literal::Int(val) => format!("{}", val),
-                                            hir::body::Literal::String(s) => format!("\"{}\"", s),
-                                            hir::body::Literal::Label(label) => {
-                                                format!(":{}", label)
-                                            }
-                                        },
-                                        hir::body::ExprKind::LabelRef(label_ref) => {
-                                            // Find the label name from the label_id
-                                            // We need to match on the local_id part of the DefId
-                                            body.labels
-                                                .iter()
-                                                .find(|l| l.id.0 == label_ref.label_id.local_id.0)
-                                                .map(|l| format!(":{}", l.name))
-                                                .unwrap_or_else(|| {
-                                                    format!(
-                                                        "label_{}",
-                                                        label_ref.label_id.local_id.0
-                                                    )
-                                                })
-                                        }
-                                        hir::body::ExprKind::MemoryRef(mem_ref) => {
-                                            let mode_prefix = match mem_ref.mode {
-                                                hir::body::AddressingMode::Direct => "",
-                                                hir::body::AddressingMode::Indirect => "*",
-                                                hir::body::AddressingMode::Immediate => "=",
-                                            };
-
-                                            if let Some(addr_expr) =
-                                                body.exprs.get(mem_ref.address.0 as usize)
-                                            {
-                                                if let hir::body::ExprKind::Literal(
-                                                    hir::body::Literal::Int(val),
-                                                ) = &addr_expr.kind
-                                                {
-                                                    format!("{}{}", mode_prefix, val)
-                                                } else {
-                                                    format!("{}?", mode_prefix)
-                                                }
-                                            } else {
-                                                format!("{}?", mode_prefix)
-                                            }
-                                        }
-                                        hir::body::ExprKind::InstructionCall(_) => {
-                                            "call".to_string()
-                                        }
-                                        hir::body::ExprKind::ArrayAccess(array_access) => {
-                                            // Try to get the base and index expressions
-                                            let base_str = if let Some(base_expr) =
-                                                body.exprs.get(array_access.array.0 as usize)
-                                            {
-                                                match &base_expr.kind {
-                                                    hir::body::ExprKind::Literal(
-                                                        hir::body::Literal::Int(val),
-                                                    ) => val.to_string(),
-                                                    _ => "?".to_string(),
-                                                }
-                                            } else {
-                                                "?".to_string()
-                                            };
-
-                                            let index_str = if let Some(index_expr) =
-                                                body.exprs.get(array_access.index.0 as usize)
-                                            {
-                                                match &index_expr.kind {
-                                                    hir::body::ExprKind::Literal(
-                                                        hir::body::Literal::Int(val),
-                                                    ) => val.to_string(),
-                                                    _ => "?".to_string(),
-                                                }
-                                            } else {
-                                                "?".to_string()
-                                            };
-
-                                            format!("{}[{}]", base_str, index_str)
-                                        }
-                                    }
-                                } else {
-                                    "?".to_string()
-                                }
-                            }
-                            None => "".to_string(),
-                        };
-
-                        if operand_str.is_empty() {
-                            i.opcode.to_string()
-                        } else {
-                            format!("{} {}", i.opcode, operand_str)
-                        }
-                    })
-                    .unwrap_or_else(|| format!("Instr {}", instr_id.0))
-            } else {
-                "Unknown".to_string()
+            let label = match node.instruction_id {
+                Some(id) => body.display_instruction(id).to_string(),
+                None => "Unknown".to_string(),
             };
 
             // Escape quotes for Mermaid

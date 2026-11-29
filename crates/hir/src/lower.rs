@@ -1,405 +1,150 @@
-//! AST to HIR lowering
-//!
-//! This module handles the conversion from AST to HIR.
-//! It extracts semantic information from the AST and builds
-//! the HIR representation.
+//! From a syntax tree to a body and its source map.
 
 use std::collections::HashMap;
-use std::ops::Range;
+use std::collections::hash_map::Entry;
 
-use base_db::input::FileId;
-use hir_def::item_tree::ItemTree;
-use ram_syntax::TextRange;
-use ram_syntax::ast::{self, AstNode, AstToken, HasName};
-use tracing::{error, warn};
+use ram_core::{Operand, Register};
+use ram_syntax::AstPtr;
+use ram_syntax::ast::{self, AstToken, HasName};
 
-use crate::body::{
-    AddressingMode, ArrayAccess, Body, Expr, ExprKind, Instruction, InstructionCall, Label,
-    LabelRef, Literal, MemoryRef,
-};
-use crate::expr::ExprId;
-use crate::ids::{DefId, LocalDefId};
+use crate::body::{Body, Broken, Instruction, Label, LabelId, Name};
+use crate::source_map::{BodyDiagnostic, BodySourceMap};
 
-/// Errors that can occur during HIR lowering.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum HirError {
-    #[error("this instruction has no opcode")]
-    MissingOpcode(TextRange),
-    #[error("this operand has no value")]
-    MissingOperandValue(TextRange),
-    #[error("this number does not fit in 64 bits")]
-    InvalidNumber(TextRange),
-    #[error("an index must be a number")]
-    InvalidIndex(TextRange),
-    #[error("label `{0}` is not in the item tree")]
-    LabelNotFoundInItemTree(String, TextRange),
-    #[error("label `{0}` ({1:?}) is not in the body")]
-    LabelNotFoundInBody(String, LocalDefId),
+/// Lowers a file. Lowering never fails: a part that has no meaning lowers to
+/// [`Broken`], and the source map says why.
+pub fn lower(file: ast::SourceFile<'_>) -> (Body, BodySourceMap) {
+    let mut lowerer = Lowerer::default();
+    lowerer.collect_labels(file);
+    lowerer.lower_statements(file);
+    (lowerer.body, lowerer.source_map)
 }
 
-impl HirError {
-    /// Where the error is in the source, when it has a place.
-    pub fn range(&self) -> Option<TextRange> {
-        match self {
-            Self::MissingOpcode(range)
-            | Self::MissingOperandValue(range)
-            | Self::InvalidNumber(range)
-            | Self::InvalidIndex(range)
-            | Self::LabelNotFoundInItemTree(_, range) => Some(*range),
-            Self::LabelNotFoundInBody(..) => None,
-        }
-    }
-}
-
-/// A collector for lowering AST to HIR.
-/// It builds the HIR Body by processing an ItemTree and an AST Program.
-pub struct HirCollector {
-    /// The body being built.
+#[derive(Default)]
+struct Lowerer<'a> {
     body: Body,
-
-    /// Map of label names to their definition IDs (global). Populated from ItemTree.
-    label_defs: HashMap<String, DefId>,
-
-    /// Map of label names to their local IDs within the current body. Populated from ItemTree.
-    label_name_to_local_id: HashMap<String, LocalDefId>,
-
-    /// Next available expression ID.
-    next_expr_id: u32,
-
-    /// Next available local definition ID (used for instructions).
-    next_local_id: u32,
+    source_map: BodySourceMap,
+    labels: HashMap<&'a str, LabelId>,
 }
 
-impl HirCollector {
-    /// Create a new HIR collector, initializing labels from the ItemTree.
-    pub fn new(owner: DefId, file_id: FileId, item_tree: &ItemTree) -> Self {
-        let mut label_defs = HashMap::new();
-        let mut label_name_to_local_id = HashMap::new();
-        let mut labels = Vec::new();
-
-        // Pre-populate labels from ItemTree
-        for label_def in &item_tree.labels {
-            // Assume ItemTreeId corresponds to the LocalDefId for labels within this file.
-            let local_id = LocalDefId(label_def.id.0);
-            let def_id = DefId { file_id, local_id };
-
-            label_defs.insert(label_def.name.clone(), def_id);
-            label_name_to_local_id.insert(label_def.name.clone(), local_id);
-
-            // Use a default span for now
-            let span = 0..0;
-
-            labels.push(Label {
-                id: local_id,
-                name: label_def.name.clone(),
-                instruction_id: None, // To be filled during AST lowering
-                span,
-            });
-        }
-
-        Self {
-            body: Body { owner, exprs: Vec::new(), instructions: Vec::new(), labels },
-            label_defs,
-            label_name_to_local_id,
-            next_expr_id: 0,
-            // Start local IDs for instructions after the highest ID used by ItemTree items?
-            // Or just start from 0? Let's start from 0 for simplicity, assuming no overlap needed.
-            next_local_id: 0,
-        }
-    }
-
-    /// Generate a new unique expression ID.
-    fn next_expr_id(&mut self) -> ExprId {
-        let id = ExprId(self.next_expr_id);
-        self.next_expr_id += 1;
-        id
-    }
-
-    /// Generate a new unique local definition ID for instructions.
-    fn next_instruction_local_id(&mut self) -> LocalDefId {
-        let id = LocalDefId(self.next_local_id);
-        self.next_local_id += 1;
-        id
-    }
-
-    /// Lowers the statements of a file and links each label to the
-    /// instruction it names: the one on its line, or the next one below it.
-    pub fn lower_program_body(&mut self, file: ast::SourceFile<'_>) -> Result<(), HirError> {
-        let mut pending_labels: Vec<String> = Vec::new();
-        let mut last_instruction_id: Option<LocalDefId> = None;
-
+impl<'a> Lowerer<'a> {
+    /// Labels may be used above the line that defines them, so all of them
+    /// are known before any operand lowers.
+    fn collect_labels(&mut self, file: ast::SourceFile<'a>) {
         for statement in file.statements() {
-            if let Some(label_def) = statement.label_def() {
-                let name = label_def.name().map_or("", |name| name.text()).to_owned();
-                if !self.label_name_to_local_id.contains_key(&name) {
-                    error!("Label '{}' found in AST but not in ItemTree", name);
-                    return Err(HirError::LabelNotFoundInItemTree(
-                        name,
-                        label_def.syntax().text_range(),
-                    ));
+            let Some(label) = statement.label_def() else { continue };
+            let Some(name) = label.name() else { continue };
+            let ptr = AstPtr::new(label);
+            match self.labels.entry(name.text()) {
+                Entry::Occupied(_) => {
+                    let name = Name::new(name.text());
+                    self.diagnose(BodyDiagnostic::DuplicateLabel { name, at: ptr });
                 }
-                pending_labels.push(name);
-            }
-
-            if let Some(instruction) = statement.instruction() {
-                let instr_local_id = self.next_instruction_local_id();
-                let mut hir_instruction = self.lower_instruction(instruction, instr_local_id)?;
-                hir_instruction.label_name = pending_labels.first().cloned();
-                for label_name in pending_labels.drain(..) {
-                    self.link_label_to_instruction(&label_name, instr_local_id)?;
-                }
-                self.body.instructions.push(hir_instruction);
-                last_instruction_id = Some(instr_local_id);
-            }
-        }
-
-        // Labels after the last instruction name that instruction.
-        for label_name in pending_labels {
-            if let Some(last_id) = last_instruction_id {
-                self.link_label_to_instruction(&label_name, last_id)?;
-            } else {
-                warn!(
-                    "Label '{}' found at the end of the file with no instructions to link to",
-                    label_name
-                );
-            }
-        }
-
-        Ok(())
-    }
-
-    /// Links a label (identified by name) to the given instruction ID.
-    fn link_label_to_instruction(
-        &mut self,
-        label_name: &str,
-        instr_local_id: LocalDefId,
-    ) -> Result<(), HirError> {
-        let Some(label_local_id) = self.label_name_to_local_id.get(label_name).copied() else {
-            // This case should be prevented by the check in lower_program_body,
-            // but handle defensively.
-            error!(
-                "Internal error: Label name '{}' present but not found in local ID map.",
-                label_name
-            );
-            // Or return a more specific internal error?
-            return Err(HirError::LabelNotFoundInBody(
-                label_name.to_string(),
-                LocalDefId(u32::MAX),
-            )); // Placeholder ID
-        };
-
-        let Some(label_in_body) = self.body.labels.iter_mut().find(|l| l.id == label_local_id)
-        else {
-            // This indicates an internal inconsistency.
-            error!(
-                "Label '{}' (ID {:?}) not found in body.labels during linking",
-                label_name, label_local_id
-            );
-            return Err(HirError::LabelNotFoundInBody(label_name.to_string(), label_local_id));
-        };
-
-        // Link the label to this instruction's ID.
-        label_in_body.instruction_id = Some(instr_local_id);
-        Ok(())
-    }
-
-    /// Lower an AST Instruction to a HIR Instruction.
-    fn lower_instruction(
-        &mut self,
-        instruction: ast::Instruction<'_>,
-        instr_local_id: LocalDefId,
-    ) -> Result<Instruction, HirError> {
-        let opcode = instruction
-            .mnemonic()
-            .ok_or_else(|| HirError::MissingOpcode(instruction.syntax().text_range()))?
-            .text()
-            .to_uppercase();
-
-        let mut operand_exprs = Vec::new();
-        if let Some(operand) = instruction.operand() {
-            match self.lower_operand(operand) {
-                Ok(expr) => operand_exprs.push(expr),
-                // The parser reports these, so the instruction lowers as if
-                // it had no operand and the rest of the program still lowers.
-                Err(HirError::MissingOperandValue(_) | HirError::InvalidNumber(_)) => {}
-                Err(error) => return Err(error),
-            }
-        }
-
-        // The HIR Instruction currently only stores the first operand's ExprId.
-        let first_operand_expr_id = operand_exprs.first().copied();
-
-        let call_expr_id = self.next_expr_id();
-        let span = span(instruction);
-        self.body.exprs.push(Expr {
-            id: call_expr_id,
-            kind: ExprKind::InstructionCall(InstructionCall {
-                opcode: opcode.clone(),
-                operands: operand_exprs,
-            }),
-            span: span.clone(),
-        });
-
-        Ok(Instruction {
-            id: instr_local_id,
-            opcode,
-            operand: first_operand_expr_id,
-            label_name: None, // Set by the caller.
-            span,
-        })
-    }
-
-    /// Lower an AST Operand to a HIR Expression, returning its ExprId.
-    fn lower_operand(&mut self, operand: ast::Operand<'_>) -> Result<ExprId, HirError> {
-        let (exprs, next_expr_id) = (self.body.exprs.len(), self.next_expr_id);
-        let lowered = self.lower_operand_value(operand);
-        if lowered.is_err() {
-            self.body.exprs.truncate(exprs);
-            self.next_expr_id = next_expr_id;
-        }
-        lowered
-    }
-
-    fn lower_operand_value(&mut self, operand: ast::Operand<'_>) -> Result<ExprId, HirError> {
-        // Reserve the id first, so that it matches this expression's index in
-        // `self.body.exprs` even though lowering the value pushes more.
-        let expr_id = self.next_expr_id();
-        let span = span(operand);
-        self.body.exprs.push(Expr {
-            id: expr_id,
-            kind: ExprKind::Literal(Literal::Int(0)),
-            span: span.clone(),
-        });
-
-        let mode = match operand {
-            ast::Operand::Immediate(_) => AddressingMode::Immediate,
-            ast::Operand::Direct(_) => AddressingMode::Direct,
-            ast::Operand::Indirect(_) => AddressingMode::Indirect,
-        };
-        let value = operand
-            .value()
-            .ok_or_else(|| HirError::MissingOperandValue(operand.syntax().text_range()))?;
-        let kind = match value {
-            ast::Value::Literal(literal) => {
-                let number = number(literal)?;
-                match mode {
-                    AddressingMode::Immediate => ExprKind::Literal(Literal::Int(number)),
-                    AddressingMode::Direct | AddressingMode::Indirect => {
-                        let address = self.create_literal_expr(Literal::Int(number));
-                        ExprKind::MemoryRef(MemoryRef { mode, address })
-                    }
+                Entry::Vacant(entry) => {
+                    let label = Label { name: Name::new(name.text()), target: None };
+                    let id = self.body.labels.alloc(label);
+                    self.source_map.labels.insert(id, ptr);
+                    entry.insert(id);
                 }
             }
-            ast::Value::NameRef(name) => self.lower_identifier_operand(name.text(), mode),
-            ast::Value::Indexed(indexed) => self.lower_indexed(indexed, mode)?,
-        };
-
-        self.body.exprs[expr_id.0 as usize] = Expr { id: expr_id, kind, span };
-        Ok(expr_id)
+        }
     }
 
-    /// Lowers a label used as an operand value.
-    fn lower_identifier_operand(&mut self, ident: &str, mode: AddressingMode) -> ExprKind {
-        if let Some(def_id) = self.label_defs.get(ident).copied() {
-            return match mode {
-                // `LOAD label` or `LOAD =label`
-                AddressingMode::Direct | AddressingMode::Immediate => {
-                    ExprKind::LabelRef(LabelRef { label_id: def_id })
-                }
-                // `LOAD *label`
-                AddressingMode::Indirect => {
-                    let address = self.create_label_ref_expr(def_id);
-                    ExprKind::MemoryRef(MemoryRef { mode, address })
-                }
-            };
-        }
-        // An unknown name stays a name, so that later passes can report it.
-        warn!("{:?} operand identifier '{}' not found in known labels.", mode, ident);
-        match mode {
-            AddressingMode::Direct | AddressingMode::Indirect => {
-                ExprKind::Literal(Literal::Label(ident.to_owned()))
+    /// Each label names the instruction on its line, or the next one below.
+    fn lower_statements(&mut self, file: ast::SourceFile<'a>) {
+        let mut pending: Vec<LabelId> = Vec::new();
+        for statement in file.statements() {
+            if let Some(label) = statement.label_def()
+                && let Some(name) = label.name()
+                && let Some(&id) = self.labels.get(name.text())
+                && self.source_map.labels[id] == AstPtr::new(label)
+            {
+                pending.push(id);
             }
-            AddressingMode::Immediate => ExprKind::Literal(Literal::String(ident.to_owned())),
+            let Some(instruction) = statement.instruction() else { continue };
+            let operand = instruction.operand().map(|operand| self.lower_operand(operand));
+            let mnemonic = instruction.mnemonic().map_or_default(AstToken::text);
+            let id = self.body.instructions.alloc(Instruction {
+                mnemonic: Name::new(&mnemonic.to_ascii_uppercase()),
+                operand,
+            });
+            self.source_map.instructions.insert(id, AstPtr::new(instruction));
+            for label in pending.drain(..) {
+                self.body.labels[label].target = Some(id);
+            }
         }
     }
 
-    /// Adds a literal expression that has no source of its own.
-    fn create_literal_expr(&mut self, literal: Literal) -> ExprId {
-        let id = self.next_expr_id();
-        self.body.exprs.push(Expr { id, kind: ExprKind::Literal(literal), span: 0..0 });
-        id
+    fn lower_operand(&mut self, operand: ast::Operand<'a>) -> Result<Operand<LabelId>, Broken> {
+        let at = AstPtr::new(operand);
+        // A missing value or a number too large for 64 bits is a syntax
+        // error, which the parse already reports.
+        let value = operand.value().ok_or(Broken)?;
+        match (operand, value) {
+            (ast::Operand::Immediate(_), ast::Value::Literal(literal)) => {
+                Ok(Operand::Immediate(number(literal)?))
+            }
+            (ast::Operand::Direct(_), ast::Value::Literal(literal)) => {
+                self.register(number(literal)?, at).map(Operand::Direct)
+            }
+            (ast::Operand::Indirect(_), ast::Value::Literal(literal)) => {
+                self.register(number(literal)?, at).map(Operand::Indirect)
+            }
+            (ast::Operand::Immediate(_) | ast::Operand::Direct(_), ast::Value::NameRef(name))
+                if let Some(&label) = self.labels.get(name.text()) =>
+            {
+                Ok(Operand::Label(label))
+            }
+            (ast::Operand::Immediate(_), ast::Value::NameRef(name)) => {
+                Err(self.diagnose(BodyDiagnostic::NotANumber { name: Name::new(name.text()), at }))
+            }
+            (_, ast::Value::NameRef(name)) if !self.labels.contains_key(name.text()) => {
+                let name = Name::new(name.text());
+                Err(self.diagnose(BodyDiagnostic::UndefinedLabel { name, at }))
+            }
+            (ast::Operand::Direct(_), ast::Value::Indexed(indexed)) => {
+                self.lower_indexed(indexed, at)
+            }
+            _ => Err(self.diagnose(BodyDiagnostic::Unsupported { at })),
+        }
     }
 
-    /// Adds a label reference expression that has no source of its own.
-    fn create_label_ref_expr(&mut self, label_id: DefId) -> ExprId {
-        let id = self.next_expr_id();
-        self.body.exprs.push(Expr { id, kind: ExprKind::LabelRef(LabelRef { label_id }), span: 0..0 });
-        id
-    }
-
-    /// Lowers `2[3]`: the heap cell at the base plus the value of the index
-    /// register.
+    /// `2[3]`: the heap cell at 2 plus the value in register 3.
     fn lower_indexed(
         &mut self,
-        indexed: ast::Indexed<'_>,
-        mode: AddressingMode,
-    ) -> Result<ExprKind, HirError> {
-        let missing = || HirError::MissingOperandValue(indexed.syntax().text_range());
-        let array = match indexed.base().ok_or_else(missing)? {
-            ast::Atom::Literal(literal) => self.create_literal_expr(Literal::Int(number(literal)?)),
-            ast::Atom::NameRef(name) => match self.label_defs.get(name.text()).copied() {
-                Some(def_id) => self.create_label_ref_expr(def_id),
-                None => self.create_literal_expr(Literal::Label(name.text().to_owned())),
-            },
+        indexed: ast::Indexed<'a>,
+        at: AstPtr<ast::Operand<'static>>,
+    ) -> Result<Operand<LabelId>, Broken> {
+        let base = match indexed.base().ok_or(Broken)? {
+            ast::Atom::Literal(literal) => number(literal)?,
+            ast::Atom::NameRef(_) => return Err(self.diagnose(BodyDiagnostic::Unsupported { at })),
         };
-
-        let index_node = indexed.index().ok_or_else(missing)?;
-        let index = match index_node.atom() {
-            Some(ast::Atom::Literal(literal)) => {
-                self.create_literal_expr(Literal::Int(number(literal)?))
-            }
-            Some(ast::Atom::NameRef(_)) | None => {
-                return Err(HirError::InvalidIndex(index_node.syntax().text_range()));
-            }
+        let index = indexed.index().ok_or(Broken)?;
+        let Some(ast::Atom::Literal(literal)) = index.atom() else {
+            let at = AstPtr::new(index);
+            return Err(self.diagnose(BodyDiagnostic::IndexNotANumber { at }));
         };
-
-        let access = ArrayAccess { array, index };
-        let address = self.next_expr_id();
-        self.body.exprs.push(Expr {
-            id: address,
-            kind: ExprKind::ArrayAccess(access.clone()),
-            span: span(index_node),
-        });
-        Ok(match mode {
-            AddressingMode::Direct | AddressingMode::Indirect => {
-                ExprKind::MemoryRef(MemoryRef { mode, address })
-            }
-            AddressingMode::Immediate => ExprKind::ArrayAccess(access),
-        })
+        let index = self.register(number(literal)?, at)?;
+        Ok(Operand::Indexed { base, index })
     }
 
-    /// Finish building the body and return it.
-    pub fn finish(self) -> Body {
-        self.body
+    fn register(
+        &mut self,
+        number: i64,
+        at: AstPtr<ast::Operand<'static>>,
+    ) -> Result<Register, Broken> {
+        Register::try_from(number)
+            .map_err(|_| self.diagnose(BodyDiagnostic::NotARegister { number, at }))
+    }
+
+    /// Records `diagnostic` and gives back the `Broken` that the part lowers to.
+    fn diagnose(&mut self, diagnostic: BodyDiagnostic) -> Broken {
+        self.source_map.diagnostics.push(diagnostic);
+        Broken
     }
 }
 
-fn number(literal: ast::Literal<'_>) -> Result<i64, HirError> {
-    literal.value().ok_or_else(|| HirError::InvalidNumber(literal.syntax().text_range()))
-}
-
-fn span<'a>(node: impl AstNode<'a>) -> Range<usize> {
-    node.syntax().text_range().into()
-}
-
-/// Lowers a source file to a HIR body, using the labels of its ItemTree.
-pub fn lower_program(
-    file: ast::SourceFile<'_>,
-    owner: DefId,
-    file_id: FileId,
-    item_tree: &ItemTree,
-) -> Result<Body, HirError> {
-    let mut collector = HirCollector::new(owner, file_id, item_tree);
-    collector.lower_program_body(file)?;
-    Ok(collector.finish())
+/// A literal's value. A number too large for 64 bits is a syntax error, which
+/// the parse already reports.
+fn number(literal: ast::Literal<'_>) -> Result<i64, Broken> {
+    literal.value().ok_or(Broken)
 }

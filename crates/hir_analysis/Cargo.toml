@@ -13,16 +13,17 @@ version.workspace      = true
 [dependencies]
 miette     = { workspace = true }
 petgraph   = { workspace = true }
-salsa      = { workspace = true }
 serde_json = { workspace = true }
 thiserror  = { workspace = true }
 tracing    = { workspace = true }
 
-base_db         = { workspace = true }
 hir             = { workspace = true }
 ram_core        = { workspace = true }
 ram_diagnostics = { workspace = true }
 ram_error       = { workspace = true }
+
+[dev-dependencies]
+ram_syntax = { workspace = true }
 
 [features]
 default = []

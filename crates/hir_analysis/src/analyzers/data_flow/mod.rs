@@ -7,10 +7,9 @@
 use std::any::TypeId;
 use std::collections::{HashMap, HashSet};
 
-use hir::body::{Body, ExprKind, Instruction, Literal};
-use hir::expr::ExprId;
-use hir::ids::LocalDefId;
+use hir::{Body, Instruction, InstructionId};
 use miette::Diagnostic;
+use ram_core::Operand;
 
 use crate::analyzers::control_flow::{ControlFlowAnalysis, ControlFlowGraph};
 use crate::context::AnalysisContext;
@@ -83,7 +82,7 @@ struct DataFlowGraphBuilder<'a> {
     /// The data flow graph being built
     dfg: DataFlowGraph,
     /// Map from instruction IDs to data flow node indices
-    instr_to_node: HashMap<LocalDefId, petgraph::graph::NodeIndex>,
+    instr_to_node: HashMap<InstructionId, petgraph::graph::NodeIndex>,
     /// Set of memory addresses that have been written to
     written_addrs: HashSet<i64>,
     /// Set of memory addresses that have been read from
@@ -106,13 +105,13 @@ impl<'a> DataFlowGraphBuilder<'a> {
     /// Build the data flow graph
     fn build(&mut self) -> DataFlowGraph {
         // Create nodes for all instructions
-        for instr in &self.body.instructions {
-            let node_id = self.dfg.add_node(DataFlowNode::new(instr.id));
-            self.instr_to_node.insert(instr.id, node_id);
+        for (id, _) in self.body.instructions() {
+            let node_id = self.dfg.add_node(DataFlowNode::new(id));
+            self.instr_to_node.insert(id, node_id);
         }
 
         // Analyze each instruction to determine data flow
-        for instr in &self.body.instructions {
+        for (_, instr) in self.body.instructions() {
             self.analyze_instruction(instr);
         }
 
@@ -124,44 +123,34 @@ impl<'a> DataFlowGraphBuilder<'a> {
 
     /// Analyze an instruction to determine data flow
     fn analyze_instruction(&mut self, instr: &Instruction) {
-        match instr.opcode.to_uppercase().as_str() {
+        match instr.mnemonic.as_str() {
             "LOAD" => {
                 // LOAD reads from memory and writes to the accumulator
-                if let Some(operand_id) = instr.operand
-                    && let Some(addr) = self.get_memory_address(operand_id)
-                {
+                if let Some(addr) = memory_address(instr) {
                     self.read_addrs.insert(addr);
                 }
             }
             "STORE" => {
                 // STORE reads from the accumulator and writes to memory
-                if let Some(operand_id) = instr.operand
-                    && let Some(addr) = self.get_memory_address(operand_id)
-                {
+                if let Some(addr) = memory_address(instr) {
                     self.written_addrs.insert(addr);
                 }
             }
             "ADD" | "SUB" | "MUL" | "DIV" => {
                 // Arithmetic operations read from memory and write to the accumulator
-                if let Some(operand_id) = instr.operand
-                    && let Some(addr) = self.get_memory_address(operand_id)
-                {
+                if let Some(addr) = memory_address(instr) {
                     self.read_addrs.insert(addr);
                 }
             }
             "READ" => {
                 // READ writes to memory
-                if let Some(operand_id) = instr.operand
-                    && let Some(addr) = self.get_memory_address(operand_id)
-                {
+                if let Some(addr) = memory_address(instr) {
                     self.written_addrs.insert(addr);
                 }
             }
             "WRITE" => {
                 // WRITE reads from memory
-                if let Some(operand_id) = instr.operand
-                    && let Some(addr) = self.get_memory_address(operand_id)
-                {
+                if let Some(addr) = memory_address(instr) {
                     self.read_addrs.insert(addr);
                 }
             }
@@ -171,77 +160,45 @@ impl<'a> DataFlowGraphBuilder<'a> {
         }
     }
 
-    /// Get the memory address from an expression ID
-    fn get_memory_address(&self, expr_id: ExprId) -> Option<i64> {
-        if let Some(expr) = self.body.exprs.get(expr_id.0 as usize) {
-            match &expr.kind {
-                ExprKind::Literal(Literal::Int(addr)) => Some(*addr),
-                ExprKind::MemoryRef(mem_ref) => {
-                    if let Some(addr_expr) = self.body.exprs.get(mem_ref.address.0 as usize) {
-                        match &addr_expr.kind {
-                            ExprKind::Literal(Literal::Int(addr)) => Some(*addr),
-                            _ => None,
-                        }
-                    } else {
-                        None
-                    }
-                }
-                _ => None,
-            }
-        } else {
-            None
-        }
-    }
-
     /// Add edges between nodes based on data flow
     fn add_data_flow_edges(&mut self) {
         // Create a map from memory addresses to the instructions that write to them
-        let mut addr_to_writers: HashMap<i64, Vec<LocalDefId>> = HashMap::new();
+        let mut addr_to_writers: HashMap<i64, Vec<InstructionId>> = HashMap::new();
 
         // Create a map from memory addresses to the instructions that read from them
-        let mut addr_to_readers: HashMap<i64, Vec<LocalDefId>> = HashMap::new();
+        let mut addr_to_readers: HashMap<i64, Vec<InstructionId>> = HashMap::new();
 
         // Analyze each instruction to determine data flow
-        for instr in &self.body.instructions {
-            match instr.opcode.to_uppercase().as_str() {
+        for (id, instr) in self.body.instructions() {
+            match instr.mnemonic.as_str() {
                 "LOAD" => {
                     // LOAD reads from memory
-                    if let Some(operand_id) = instr.operand
-                        && let Some(addr) = self.get_memory_address(operand_id)
-                    {
-                        addr_to_readers.entry(addr).or_default().push(instr.id);
+                    if let Some(addr) = memory_address(instr) {
+                        addr_to_readers.entry(addr).or_default().push(id);
                     }
                 }
                 "STORE" => {
                     // STORE writes to memory
-                    if let Some(operand_id) = instr.operand
-                        && let Some(addr) = self.get_memory_address(operand_id)
-                    {
-                        addr_to_writers.entry(addr).or_default().push(instr.id);
+                    if let Some(addr) = memory_address(instr) {
+                        addr_to_writers.entry(addr).or_default().push(id);
                     }
                 }
                 "ADD" | "SUB" | "MUL" | "DIV" => {
                     // Arithmetic operations read from memory
-                    if let Some(operand_id) = instr.operand
-                        && let Some(addr) = self.get_memory_address(operand_id)
-                    {
-                        addr_to_readers.entry(addr).or_default().push(instr.id);
+                    if let Some(addr) = memory_address(instr) {
+                        addr_to_readers.entry(addr).or_default().push(id);
                     }
                 }
                 "READ" => {
                     // READ writes to memory
-                    if let Some(operand_id) = instr.operand
-                        && let Some(addr) = self.get_memory_address(operand_id)
-                    {
-                        addr_to_writers.entry(addr).or_default().push(instr.id);
+                    if let Some(addr) = memory_address(instr) {
+                        addr_to_writers.entry(addr).or_default().push(id);
                     }
                 }
                 "WRITE" => {
                     // WRITE reads from memory
-                    if let Some(operand_id) = instr.operand
-                        && let Some(addr) = self.get_memory_address(operand_id)
-                    {
-                        addr_to_readers.entry(addr).or_default().push(instr.id);
+                    if let Some(addr) = memory_address(instr) {
+                        addr_to_readers.entry(addr).or_default().push(id);
                     }
                 }
                 _ => {
@@ -274,7 +231,7 @@ impl<'a> DataFlowGraphBuilder<'a> {
     }
 
     /// Check if there's a path from source to target in the CFG
-    fn is_reachable(&self, source: LocalDefId, target: LocalDefId) -> bool {
+    fn is_reachable(&self, source: InstructionId, target: InstructionId) -> bool {
         // Get the corresponding nodes in the CFG
         if let (Some(source_idx), Some(target_idx)) =
             (self.cfg.get_node_by_instruction(source), self.cfg.get_node_by_instruction(target))
@@ -284,5 +241,17 @@ impl<'a> DataFlowGraphBuilder<'a> {
         }
 
         false
+    }
+}
+
+/// The address an instruction's operand names, when it is a fixed number.
+/// An immediate counts as its own number, as it always has in this pass.
+fn memory_address(instr: &Instruction) -> Option<i64> {
+    match instr.operand? {
+        Ok(Operand::Immediate(number)) => Some(number),
+        Ok(Operand::Direct(register) | Operand::Indirect(register)) => {
+            Some(register.index() as i64)
+        }
+        Ok(Operand::Indexed { .. } | Operand::Label(_)) | Err(_) => None,
     }
 }

@@ -1,28 +1,28 @@
-//! High-level Intermediate Representation (HIR)
+//! What a RAM program means, without where it is written.
 //!
-//! This crate defines the HIR, which is the core data structure for semantic
-//! analysis in the RAM compiler. HIR is derived from the AST but incorporates
-//! significantly more semantic context.
+//! [`lower`] turns a syntax tree into a [`Body`] and a [`BodySourceMap`]. The
+//! body holds instructions and labels in typed arenas, with every label
+//! resolved and no text positions. The source map holds the positions, and
+//! the diagnostics for the parts that did not lower.
 //!
-//! The HIR represents the semantic reality of the code after considering
-//! configuration flags and enabled features. It is a crate-specific representation
-//! that reflects the actual semantics that will be executed.
+//! The split is what makes the body durable: an edit that moves code without
+//! changing it gives an equal body, so whatever reads only the body can keep
+//! its result.
+//!
+//! ```
+//! let parse = ram_syntax::parse("loop: LOAD =1\nJUMP loop\n");
+//! let (body, source_map) = hir::lower(parse.tree());
+//! assert_eq!(body.display().to_string(), "loop: LOAD =1\n      JUMP loop\n");
+//! assert!(source_map.diagnostics().is_empty());
+//! ```
 
-pub mod body;
-pub mod expr;
-pub mod ids;
-pub mod lower;
-pub mod ty;
+mod body;
+mod lower;
+mod source_map;
 
-/// The HIR crate facade that provides access to the HIR-level APIs
-#[derive(Debug, Default)]
-pub struct Hir {
-    _private: (),
-}
+pub use crate::body::{Body, Broken, Instruction, InstructionId, Label, LabelId, Name};
+pub use crate::lower::lower;
+pub use crate::source_map::{BodyDiagnostic, BodySourceMap};
 
-impl Hir {
-    /// Create a new HIR facade
-    pub fn new() -> Self {
-        Self { _private: () }
-    }
-}
+#[cfg(test)]
+mod tests;

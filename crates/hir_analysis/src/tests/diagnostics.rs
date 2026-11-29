@@ -3,7 +3,7 @@
 use std::any::TypeId;
 use std::sync::Arc;
 
-use hir::body::Body;
+use hir::Body;
 use miette::Diagnostic;
 use ram_diagnostics::DiagnosticKind;
 
@@ -117,7 +117,7 @@ fn test_diagnostic_collection() {
 
     // Run the analysis on a dummy body
     let body = Arc::new(Body::default());
-    let context = pipeline.analyze(body).unwrap();
+    let context = pipeline.analyze(body, Arc::default()).unwrap();
 
     // Check that the diagnostics were collected
     assert_eq!(context.diagnostics().len(), 3);

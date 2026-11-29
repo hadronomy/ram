@@ -3,7 +3,7 @@
 use std::any::TypeId;
 use std::sync::Arc;
 
-use hir::body::Body;
+use hir::Body;
 use miette::Diagnostic;
 
 use crate::{AnalysisContext, AnalysisError, AnalysisPass, AnalysisPipeline};
@@ -81,7 +81,7 @@ fn test_analysis_pipeline() -> Result<(), AnalysisError> {
     let dummy_body = Arc::new(Body::default());
 
     // Run the analysis
-    let final_context = pipeline.analyze(dummy_body)?;
+    let final_context = pipeline.analyze(dummy_body, Arc::default())?;
 
     // Check results
     let result_a = final_context.get_result::<PassA>()?;

@@ -1,45 +1,28 @@
 use std::sync::Arc;
 
-use base_db::input::FileId;
-use hir::body::Body;
-use hir::ids::DefId;
+use hir::{Body, BodySourceMap};
 use hir_analysis::{AnalysisContext, AnalysisPipeline};
-use hir_def::item_tree::ItemTree;
 use ram_diagnostics::{Diagnostic, convert_errors};
 use ram_syntax::Parse;
 
-/// Create a parser for RAM assembly language.
-///
-/// This function returns a parser that can be used to parse RAM assembly code.
-/// It returns a tuple containing:
-/// - The parse result
-/// - The lowered body
-/// - The analysis pipeline
-/// - The analysis context
-/// - Any errors encountered during parsing or analysis
-pub fn parser()
--> impl FnOnce(&str) -> (Parse, Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>) {
-    |source| parse_program(source)
+/// Everything `parse_program` finds out about a program.
+pub struct Checked {
+    pub parse: Parse,
+    pub body: Arc<Body>,
+    pub source_map: Arc<BodySourceMap>,
+    pub pipeline: AnalysisPipeline,
+    pub context: AnalysisContext,
+    pub errors: Vec<miette::Error>,
 }
 
 /// Parses, lowers and analyzes RAM assembly code.
-pub fn parse_program(
-    source: &str,
-) -> (Parse, Body, AnalysisPipeline, AnalysisContext, Vec<miette::Error>) {
+pub fn parse_program(source: &str) -> Checked {
     let parse = ram_syntax::parse(source);
     let mut errors: Vec<Diagnostic> = parse.errors().iter().map(Diagnostic::from).collect();
 
-    let file_id = FileId(0);
-    let item_tree = ItemTree::lower(parse.tree());
-    let body = match hir::lower::lower_program(parse.tree(), DefId::default(), file_id, &item_tree)
-    {
-        Ok(body) => body,
-        Err(error) => {
-            let span = error.range().map_or(0..0, Into::into);
-            errors.push(Diagnostic::error(error.to_string(), String::new(), span));
-            Body::default()
-        }
-    };
+    let (body, source_map) = hir::lower(parse.tree());
+    errors.extend(source_map.diagnostics().iter().map(Diagnostic::from));
+    let (body, source_map) = (Arc::new(body), Arc::new(source_map));
 
     let mut pipeline = AnalysisPipeline::new();
 
@@ -50,7 +33,7 @@ pub fn parse_program(
     pipeline.register::<hir_analysis::analyzers::ControlFlowOptimizer>().ok();
 
     // Run the analysis pipeline
-    let analysis_context = match pipeline.analyze(Arc::new(body.clone())) {
+    let analysis_context = match pipeline.analyze(Arc::clone(&body), Arc::clone(&source_map)) {
         Ok(context) => {
             // Add any diagnostics from the analysis to our errors
             errors.extend(context.diagnostics().clone());
@@ -65,7 +48,7 @@ pub fn parse_program(
                 span,
             ));
             // Create an empty context since analysis failed
-            AnalysisContext::from(Body::default())
+            AnalysisContext::new(Arc::default(), Arc::default())
         }
     };
 
@@ -79,5 +62,5 @@ pub fn parse_program(
         vec![miette::Error::new(parser_error)]
     };
 
-    (parse, body, pipeline, analysis_context, miette_errors)
+    Checked { parse, body, source_map, pipeline, context: analysis_context, errors: miette_errors }
 }

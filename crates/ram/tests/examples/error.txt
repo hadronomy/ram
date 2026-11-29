@@ -52,6 +52,15 @@ Error:
  12 │ fin:    halt
     ╰────
 
+Error: 
+  × Error: undefined label `pepe`
+    ╭─[input.ram:17:10]
+ 16 │ 
+ 17 │   heyhey pepe
+    ·          ──┬─
+    ·            ╰── here
+    ╰────
+
 Warning: 
   ⚠ Warning: Unreachable code
     ╭─[input.ram:17:3]
@@ -59,26 +68,6 @@ Warning:
  17 │   heyhey pepe
     ·   ─────┬─────
     ·        ╰── here
-    ╰────
-
-Error: 
-  × Error: READ needs an operand
-   ╭─[input.ram:7:6]
- 6 │ 
- 7 │ lee:    read [1]
-   ·         ────┬───
-   ·             ╰── here
- 8 │             load 1[2
-   ╰────
-
-Error: 
-  × Error: WRITE needs an operand
-    ╭─[input.ram:10:4]
-  9 │             jzero fin
- 10 │             write [1
-    ·             ────┬───
-    ·                 ╰── here
- 11 │             jump lee
     ╰────
 
 Error: 

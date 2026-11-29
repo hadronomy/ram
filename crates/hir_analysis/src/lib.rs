@@ -15,12 +15,12 @@
 //!
 //! ```rust
 //! use hir_analysis::{AnalysisPipeline, AnalysisPass, AnalysisContext, AnalysisError};
-//! use hir::body::Body;
 //! use std::sync::Arc;
 //! use std::any::TypeId;
 //! use miette::Diagnostic;
 //!
 //! // Define an analysis pass
+//! #[derive(Default)]
 //! struct MyPass;
 //!
 //! impl AnalysisPass for MyPass {
@@ -40,16 +40,12 @@
 //!     }
 //! }
 //!
-//! // Create a pipeline and register the pass
-//! // let mut pipeline = AnalysisPipeline::new();
-//! // pipeline.register::<MyPass>().unwrap();
+//! let mut pipeline = AnalysisPipeline::new();
+//! pipeline.register::<MyPass>().unwrap();
 //!
-//! // Run the analysis on a body
-//! // let body = Arc::new(Body::default());
-//! // let context = pipeline.analyze(body).unwrap();
-//!
-//! // Get the result
-//! // let result = context.get_result::<MyPass>().unwrap();
+//! let (body, source_map) = hir::lower(ram_syntax::parse("HALT\n").tree());
+//! let context = pipeline.analyze(Arc::new(body), Arc::new(source_map)).unwrap();
+//! assert_eq!(*context.get_result::<MyPass>().unwrap(), ["result"]);
 //! ```
 
 pub mod analyzers;
@@ -58,7 +54,6 @@ pub mod error;
 pub mod export;
 pub mod pass;
 pub mod pipeline;
-pub mod visitors;
 
 // Re-export main components
 pub use analyzers::constant_propagation::{

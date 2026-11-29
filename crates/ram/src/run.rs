@@ -4,8 +4,7 @@ use std::io::Write;
 use std::ops::Range;
 use std::path::Path;
 
-use hir::body::Body;
-use hir::ids::LocalDefId;
+use hir::{BodySourceMap, InstructionId};
 use miette::{
     Diagnostic, IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette,
 };
@@ -25,7 +24,7 @@ pub fn run_program(
 
     // Parse and Validate using the full language pipeline
     // This runs lexer -> parser -> hir lowering -> analysis pipeline
-    let (_ast, body, _pipeline, _context, errors) = language::parse_program(&program_text);
+    let language::Checked { body, source_map, errors, .. } = language::parse_program(&program_text);
 
     // Check for validation errors
     if !errors.is_empty() {
@@ -60,7 +59,10 @@ pub fn run_program(
     let program = match Program::compile(&body, &InstructionSet::standard()) {
         Ok(program) => program,
         Err(error) => {
-            eprintln!("{:?}", at_instruction(&error, &body, error.instruction, source()));
+            eprintln!(
+                "{:?}",
+                at_instruction(&error, &source_map, Some(error.instruction), source())
+            );
             return Err(miette!("the program does not compile"));
         }
     };
@@ -71,8 +73,8 @@ pub fn run_program(
 
     if let Err(fault) = outcome {
         // The op at `pc` is the body's instruction at the same index.
-        let instruction = body.instructions.get(fault.pc.index()).map(|instruction| instruction.id);
-        eprintln!("{:?}", at_instruction(&fault, &body, instruction.unwrap_or_default(), source()));
+        let instruction = body.instructions().nth(fault.pc.index()).map(|(id, _)| id);
+        eprintln!("{:?}", at_instruction(&fault, &source_map, instruction, source()));
         return Err(miette!("the program stopped with a fault"));
     }
     Ok(())
@@ -81,8 +83,8 @@ pub fn run_program(
 /// Reports `error` with the source line of the instruction it is about.
 fn at_instruction(
     error: &dyn Diagnostic,
-    body: &Body,
-    instruction: LocalDefId,
+    source_map: &BodySourceMap,
+    instruction: Option<InstructionId>,
     source: NamedSource<String>,
 ) -> Report {
     let mut diagnostic = MietteDiagnostic::new(error.to_string());
@@ -92,12 +94,9 @@ fn at_instruction(
     if let Some(help) = error.help() {
         diagnostic = diagnostic.with_help(help.to_string());
     }
-    if let Some(span) = instruction_span(body, instruction) {
+    if let Some(instruction) = instruction {
+        let span: Range<usize> = source_map[instruction].range().into();
         diagnostic = diagnostic.with_label(LabeledSpan::at(span, "this instruction"));
     }
     Report::new(diagnostic).with_source_code(source)
-}
-
-fn instruction_span(body: &Body, id: LocalDefId) -> Option<Range<usize>> {
-    body.instructions.iter().find(|instruction| instruction.id == id).map(|i| i.span.clone())
 }

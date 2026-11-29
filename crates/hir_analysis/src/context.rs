@@ -9,13 +9,12 @@
 //! ```
 //! use hir_analysis::context::AnalysisContext;
 //! use hir_analysis::pass::AnalysisPass;
-//! use hir::body::Body;
+//! use hir::Body;
 //! use std::sync::Arc;
 //!
 //! // Create a new context
 //! let body = Arc::new(Body::default());
-//! // Note: AnalysisContext::new is pub(crate), so we'd normally use the pipeline
-//! // let context = AnalysisContext::from(Body::default());
+//! // let context = AnalysisContext::new(body, Arc::default());
 //!
 //! // Insert a result (typically done by the AnalysisPipeline)
 //! // context.insert_result::<MyPass>(my_result).unwrap();
@@ -29,7 +28,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
-use hir::body::Body;
+use hir::{Body, BodySourceMap};
 use miette::*;
 use ram_diagnostics::{Diagnostic, DiagnosticCollection};
 use tracing::{debug, error, instrument};
@@ -44,7 +43,9 @@ use crate::pass::AnalysisPass;
 /// HIR body being analyzed. It also collects diagnostics reported by analysis passes.
 pub struct AnalysisContext {
     /// The HIR body being analyzed.
-    body: Arc<hir::body::Body>,
+    body: Arc<Body>,
+    /// Where each part of the body is in the text.
+    source_map: Arc<BodySourceMap>,
     /// Map from pass TypeId to analysis results.
     results: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
     /// Collection of diagnostics reported by analysis passes.
@@ -57,10 +58,15 @@ impl AnalysisContext {
     /// # Parameters
     ///
     /// * `body` - The HIR body to analyze.
-    #[instrument(skip(body))]
-    pub(crate) fn new(body: Arc<Body>) -> Self {
+    #[instrument(skip(body, source_map))]
+    pub fn new(body: Arc<Body>, source_map: Arc<BodySourceMap>) -> Self {
         debug!("Creating new AnalysisContext");
-        AnalysisContext { body, results: HashMap::new(), diagnostics: DiagnosticCollection::new() }
+        AnalysisContext {
+            body,
+            source_map,
+            results: HashMap::new(),
+            diagnostics: DiagnosticCollection::new(),
+        }
     }
 
     /// Add a diagnostic to the context.
@@ -111,31 +117,10 @@ impl AnalysisContext {
         &mut self,
         message: impl Into<String>,
         help: impl Into<String>,
-        instr_id: hir::ids::LocalDefId,
+        instr_id: hir::InstructionId,
     ) {
         debug!("Adding error diagnostic at instruction");
         let span = self.get_instruction_span(instr_id);
-        self.diagnostics.error(message, help, Some(span));
-    }
-
-    /// Add an error diagnostic to the context using an expression ID.
-    ///
-    /// This method extracts the span from the expression and uses it for the diagnostic.
-    ///
-    /// # Parameters
-    ///
-    /// * `message` - The error message.
-    /// * `help` - Additional help text.
-    /// * `expr_id` - The ID of the expression that caused the error.
-    #[instrument(skip(self, message, help))]
-    pub fn error_at_expr(
-        &mut self,
-        message: impl Into<String>,
-        help: impl Into<String>,
-        expr_id: hir::expr::ExprId,
-    ) {
-        debug!("Adding error diagnostic at expression");
-        let span = self.get_expr_span(expr_id);
         self.diagnostics.error(message, help, Some(span));
     }
 
@@ -153,7 +138,7 @@ impl AnalysisContext {
         &mut self,
         message: impl Into<String>,
         help: impl Into<String>,
-        label_id: hir::ids::LocalDefId,
+        label_id: hir::LabelId,
     ) {
         debug!("Adding error diagnostic at label");
         let span = self.get_label_span(label_id);
@@ -194,31 +179,10 @@ impl AnalysisContext {
         &mut self,
         message: impl Into<String>,
         help: impl Into<String>,
-        instr_id: hir::ids::LocalDefId,
+        instr_id: hir::InstructionId,
     ) {
         debug!("Adding warning diagnostic at instruction");
         let span = self.get_instruction_span(instr_id);
-        self.diagnostics.warning(message, help, Some(span));
-    }
-
-    /// Add a warning diagnostic to the context using an expression ID.
-    ///
-    /// This method extracts the span from the expression and uses it for the diagnostic.
-    ///
-    /// # Parameters
-    ///
-    /// * `message` - The warning message.
-    /// * `help` - Additional help text.
-    /// * `expr_id` - The ID of the expression that caused the warning.
-    #[instrument(skip(self, message, help))]
-    pub fn warning_at_expr(
-        &mut self,
-        message: impl Into<String>,
-        help: impl Into<String>,
-        expr_id: hir::expr::ExprId,
-    ) {
-        debug!("Adding warning diagnostic at expression");
-        let span = self.get_expr_span(expr_id);
         self.diagnostics.warning(message, help, Some(span));
     }
 
@@ -236,7 +200,7 @@ impl AnalysisContext {
         &mut self,
         message: impl Into<String>,
         help: impl Into<String>,
-        label_id: hir::ids::LocalDefId,
+        label_id: hir::LabelId,
     ) {
         debug!("Adding warning diagnostic at label");
         let span = self.get_label_span(label_id);
@@ -277,31 +241,10 @@ impl AnalysisContext {
         &mut self,
         message: impl Into<String>,
         help: impl Into<String>,
-        instr_id: hir::ids::LocalDefId,
+        instr_id: hir::InstructionId,
     ) {
         debug!("Adding info diagnostic at instruction");
         let span = self.get_instruction_span(instr_id);
-        self.diagnostics.info(message, help, Some(span));
-    }
-
-    /// Add an info diagnostic to the context using an expression ID.
-    ///
-    /// This method extracts the span from the expression and uses it for the diagnostic.
-    ///
-    /// # Parameters
-    ///
-    /// * `message` - The info message.
-    /// * `help` - Additional help text.
-    /// * `expr_id` - The ID of the expression that the info is about.
-    #[instrument(skip(self, message, help))]
-    pub fn info_at_expr(
-        &mut self,
-        message: impl Into<String>,
-        help: impl Into<String>,
-        expr_id: hir::expr::ExprId,
-    ) {
-        debug!("Adding info diagnostic at expression");
-        let span = self.get_expr_span(expr_id);
         self.diagnostics.info(message, help, Some(span));
     }
 
@@ -319,7 +262,7 @@ impl AnalysisContext {
         &mut self,
         message: impl Into<String>,
         help: impl Into<String>,
-        label_id: hir::ids::LocalDefId,
+        label_id: hir::LabelId,
     ) {
         debug!("Adding info diagnostic at label");
         let span = self.get_label_span(label_id);
@@ -359,67 +302,14 @@ impl AnalysisContext {
         &self.body
     }
 
-    /// Get the span for an instruction.
-    ///
-    /// # Parameters
-    ///
-    /// * `instr_id` - The ID of the instruction.
-    ///
-    /// # Returns
-    ///
-    /// The span of the instruction, or an empty span if the instruction is not found.
-    #[instrument(skip(self))]
-    pub fn get_instruction_span(&self, instr_id: hir::ids::LocalDefId) -> std::ops::Range<usize> {
-        debug!("Getting instruction span");
-        for instr in &self.body.instructions {
-            if instr.id == instr_id {
-                return instr.span.clone();
-            }
-        }
-        // Return an empty span if the instruction is not found
-        0..0
+    /// Where an instruction is in the text.
+    pub fn get_instruction_span(&self, instr_id: hir::InstructionId) -> std::ops::Range<usize> {
+        self.source_map[instr_id].range().into()
     }
 
-    /// Get the span for an expression.
-    ///
-    /// # Parameters
-    ///
-    /// * `expr_id` - The ID of the expression.
-    ///
-    /// # Returns
-    ///
-    /// The span of the expression, or an empty span if the expression is not found.
-    #[instrument(skip(self))]
-    pub fn get_expr_span(&self, expr_id: hir::expr::ExprId) -> std::ops::Range<usize> {
-        debug!("Getting expression span");
-        for expr in &self.body.exprs {
-            if expr.id == expr_id {
-                return expr.span.clone();
-            }
-        }
-        // Return an empty span if the expression is not found
-        0..0
-    }
-
-    /// Get the span for a label.
-    ///
-    /// # Parameters
-    ///
-    /// * `label_id` - The ID of the label.
-    ///
-    /// # Returns
-    ///
-    /// The span of the label, or an empty span if the label is not found.
-    #[instrument(skip(self))]
-    pub fn get_label_span(&self, label_id: hir::ids::LocalDefId) -> std::ops::Range<usize> {
-        debug!("Getting label span");
-        for label in &self.body.labels {
-            if label.id == label_id {
-                return label.span.clone();
-            }
-        }
-        // Return an empty span if the label is not found
-        0..0
+    /// Where a label is defined in the text.
+    pub fn get_label_span(&self, label_id: hir::LabelId) -> std::ops::Range<usize> {
+        self.source_map[label_id].range().into()
     }
 
     /// Store the result of an analysis pass.
@@ -527,27 +417,6 @@ impl AnalysisContext {
         self.results.insert(pass_id, Box::new(Arc::new(result)));
         debug!("Result inserted successfully");
         Ok(())
-    }
-}
-
-/// Implements the [`From<Body>`] trait for [`AnalysisContext`].
-///
-/// This allows creating an [`AnalysisContext`] directly from a [`hir::body::Body`].
-///
-/// # Examples
-///
-/// ```
-/// use hir_analysis::context::AnalysisContext;
-/// use hir::body::Body;
-///
-/// // let body = Body::new(/* ... */);
-/// // let context = AnalysisContext::from(body);
-/// ```
-impl From<hir::body::Body> for AnalysisContext {
-    #[instrument(skip(body))]
-    fn from(body: hir::body::Body) -> Self {
-        debug!("Creating AnalysisContext from Body");
-        AnalysisContext::new(Arc::new(body))
     }
 }
 

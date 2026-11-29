@@ -165,7 +165,6 @@ sequenceDiagram
     participant Parser
     participant CST as Concrete Syntax Tree
     participant AST as Abstract Syntax Tree
-    participant ItemTree
     participant HIR as High-level IR
     participant Analysis as Analysis Pipeline
     participant VM as VM Program
@@ -175,8 +174,7 @@ sequenceDiagram
     Lexer->>Parser: Token stream
     Parser->>CST: Syntax events
     CST->>AST: Node transformation
-    AST->>ItemTree: Extract definitions
-    ItemTree->>HIR: Semantic lowering
+    AST->>HIR: Lowering
 
     HIR->>Analysis: Analyze code
     Analysis-->>HIR: Control Flow Analysis
@@ -195,8 +193,7 @@ graph TD
     B --> C[Parser]
     C --> D[CST - Concrete Syntax Tree]
     D --> E[AST - Abstract Syntax Tree]
-    E --> F[ItemTree]
-    F --> G[HIR - High-level Intermediate Representation]
+    E --> G[HIR - High-level Intermediate Representation]
     G --> H[Analysis Pipeline]
     H --> I[VM Program]
     I --> J[Virtual Machine Execution]
@@ -217,18 +214,16 @@ graph TD
 
 4.  **AST** (`ram_syntax::ast`): Typed views over the tree, generated from the grammar in `crates/ram_syntax/ram.ungram` by `cargo xtask codegen`. Each view is a `Copy` reference into the tree, and `AstPtr` keeps a position that outlives it.
 
-5.  **ItemTree** (`hir_def::item_tree`): Creates a higher-level view by extracting key definitions like modules and labels from the AST, essentially providing a structural map or outline of the program.
+5.  **HIR** (`hir::lower`): Lowers the tree to a `Body` and a `BodySourceMap`. The body holds instructions and labels in typed arenas, with every label resolved and no text positions. The source map holds the positions, and a diagnostic for each part that does not lower, so an edit that only moves code gives an equal body.
 
-6.  **HIR** (High-level Intermediate Representation): Elevates the AST into a semantically richer form. This representation incorporates resolved names, initial type information, and other details necessary for deeper analysis.
-
-7.  **Analysis Pipeline** (`hir_analysis::pipeline`): Executes a sequence of analysis passes over the HIR to validate the program's correctness and gather further insights:
+6.  **Analysis Pipeline** (`hir_analysis::pipeline`): Executes a sequence of analysis passes over the HIR to validate the program's correctness and gather further insights:
     *   **Control Flow Analysis**: Maps out the possible execution paths within the program.
     *   **Data Flow Analysis**: Tracks the origin, movement, and usage of data throughout the code.
     *   **Instruction Validation**: Verifies that all instructions are well-formed and used according to the language rules.
 
-8.  **VM Program** (`ram_vm::Program`): Translates the analyzed HIR into a format specifically designed for execution by the target virtual machine.
+7.  **VM Program** (`ram_vm::Program`): Translates the analyzed HIR into a format specifically designed for execution by the target virtual machine.
 
-9.  **Virtual Machine Execution** (`ram_vm::Machine`): The final stage where the VM interprets the generated program, executing instructions sequentially and manipulating the virtual machine's memory and registers to run the code.
+8.  **Virtual Machine Execution** (`ram_vm::Machine`): The final stage where the VM interprets the generated program, executing instructions sequentially and manipulating the virtual machine's memory and registers to run the code.
 
 ## License
 

@@ -35,7 +35,7 @@ fn examples() {
 
 fn report(text: &str) -> String {
     let mut out = String::new();
-    let (_, body, _, _, errors) = ramlang::language::parse_program(text);
+    let ramlang::language::Checked { body, errors, .. } = ramlang::language::parse_program(text);
     let handler =
         GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor()).with_width(100);
     for error in &errors {

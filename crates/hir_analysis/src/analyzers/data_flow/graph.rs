@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hir::ids::LocalDefId;
+use hir::InstructionId;
 use petgraph::algo::toposort;
 use petgraph::dot::{Config, Dot};
 use petgraph::graph::{DiGraph, EdgeIndex, NodeIndex};
@@ -25,12 +25,12 @@ pub enum DataFlowValue {
 #[derive(Debug, Clone)]
 pub struct DataFlowNode {
     /// The ID of the instruction this node represents
-    pub instruction_id: LocalDefId,
+    pub instruction_id: InstructionId,
 }
 
 impl DataFlowNode {
     /// Create a new data flow node
-    pub fn new(instruction_id: LocalDefId) -> Self {
+    pub fn new(instruction_id: InstructionId) -> Self {
         Self { instruction_id }
     }
 }
@@ -44,7 +44,7 @@ pub struct DataFlowGraph {
     /// The underlying petgraph directed graph
     graph: DiGraph<DataFlowNode, DataFlowValue>,
     /// Map from instruction IDs to node indices
-    instr_to_node: HashMap<LocalDefId, NodeIndex>,
+    instr_to_node: HashMap<InstructionId, NodeIndex>,
 }
 
 impl DataFlowGraph {
@@ -76,12 +76,12 @@ impl DataFlowGraph {
     }
 
     /// Get a node by its instruction ID
-    pub fn get_node_by_instruction(&self, instr_id: LocalDefId) -> Option<&DataFlowNode> {
+    pub fn get_node_by_instruction(&self, instr_id: InstructionId) -> Option<&DataFlowNode> {
         self.instr_to_node.get(&instr_id).map(|&node_idx| &self.graph[node_idx])
     }
 
     /// Get a node index by its instruction ID
-    pub fn get_node_idx_by_instruction(&self, instr_id: LocalDefId) -> Option<NodeIndex> {
+    pub fn get_node_idx_by_instruction(&self, instr_id: InstructionId) -> Option<NodeIndex> {
         self.instr_to_node.get(&instr_id).copied()
     }
 
@@ -104,7 +104,7 @@ impl DataFlowGraph {
     /// Find memory addresses that are read before being written
     ///
     /// Returns a set of (address, instruction_id) pairs
-    pub fn find_uninitialized_reads(&self) -> HashSet<(i64, LocalDefId)> {
+    pub fn find_uninitialized_reads(&self) -> HashSet<(i64, InstructionId)> {
         let mut uninitialized = HashSet::new();
         let mut initialized = HashSet::new();
 
@@ -145,7 +145,7 @@ impl DataFlowGraph {
     /// Find memory addresses that are written but never read
     ///
     /// Returns a set of (address, instruction_id) pairs
-    pub fn find_unused_writes(&self) -> HashSet<(i64, LocalDefId)> {
+    pub fn find_unused_writes(&self) -> HashSet<(i64, InstructionId)> {
         let mut written_addrs = HashSet::new();
         let mut read_addrs = HashSet::new();
         let mut written_with_instr = HashMap::new();

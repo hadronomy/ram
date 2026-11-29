@@ -2,10 +2,7 @@
 
 use std::hint::black_box;
 
-use base_db::input::FileId;
 use codspeed_criterion_compat::{BatchSize, Criterion, criterion_group, criterion_main};
-use hir::ids::DefId;
-use hir_def::item_tree::ItemTree;
 use ram_core::InstructionSet;
 use ram_vm::{Machine, Program, Tape};
 
@@ -25,9 +22,7 @@ const BUBBLE_SORT: &str = include_str!("../../../inputs/bubble_sort.ram");
 
 fn compile(source: &str) -> Program {
     let parse = ram_syntax::parse(source);
-    let item_tree = ItemTree::lower(parse.tree());
-    let body =
-        hir::lower::lower_program(parse.tree(), DefId::default(), FileId(0), &item_tree).unwrap();
+    let (body, _) = hir::lower(parse.tree());
     Program::compile(&body, &InstructionSet::standard()).unwrap()
 }
 

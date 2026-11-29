@@ -1,6 +1,3 @@
-use base_db::input::FileId;
-use hir::ids::DefId;
-use hir_def::item_tree::ItemTree;
 use ram_core::examples::math_plugin::MATH;
 use ram_core::{Fault, FaultKind, InstructionSet, OperandError, OperandKind, Pc, Register};
 
@@ -9,9 +6,7 @@ use crate::{CompileErrorKind, Halted, Machine, Program, Tape};
 fn compile_with(source: &str, set: &InstructionSet) -> Result<Program, CompileErrorKind> {
     let parse = ram_syntax::parse(source);
     assert!(parse.errors().is_empty(), "{source:?} does not parse: {:?}", parse.errors());
-    let file = FileId(0);
-    let item_tree = ItemTree::lower(parse.tree());
-    let body = hir::lower::lower_program(parse.tree(), DefId::default(), file, &item_tree).unwrap();
+    let (body, _) = hir::lower(parse.tree());
     Program::compile(&body, set).map_err(|error| error.kind)
 }
 
@@ -136,10 +131,8 @@ fn compiling_rejects_what_the_table_rejects() {
     assert_eq!(compile("STORE =1").map(|_| ()), wrong_kind("STORE", OperandKind::Immediate));
     assert_eq!(compile("x: LOAD x").map(|_| ()), wrong_kind("LOAD", OperandKind::Label));
     assert_eq!(compile("JUMP 3").map(|_| ()), wrong_kind("JUMP", OperandKind::Direct));
-    assert_eq!(
-        compile("JUMP nowhere").map(|_| ()),
-        Err(CompileErrorKind::UndefinedLabel("nowhere".into()))
-    );
+    // Lowering reports the label; the compiler refuses the broken operand.
+    assert_eq!(compile("JUMP nowhere").map(|_| ()), Err(CompileErrorKind::BrokenOperand));
     assert_eq!(
         compile("FROB 1").map(|_| ()),
         Err(CompileErrorKind::UnknownInstruction("FROB".into()))

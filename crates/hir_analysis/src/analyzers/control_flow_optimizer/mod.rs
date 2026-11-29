@@ -8,8 +8,7 @@ use std::any::TypeId;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use hir::body::Body;
-use hir::ids::LocalDefId;
+use hir::{Body, InstructionId};
 use miette::Diagnostic;
 use petgraph::visit::EdgeRef;
 
@@ -74,7 +73,7 @@ pub struct OptimizedControlFlowGraph {
     /// The optimized control flow graph
     pub cfg: Arc<Mutex<ControlFlowGraph>>,
     /// Map from instruction IDs to branch taken information for conditional jumps
-    pub optimized_edges: HashMap<LocalDefId, BranchTaken>,
+    pub optimized_edges: HashMap<InstructionId, BranchTaken>,
 }
 
 /// Optimizer for control flow graphs

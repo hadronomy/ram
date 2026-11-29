@@ -1,14 +1,13 @@
 use std::sync::Arc;
 
 use dashmap::DashMap;
-use hir::body::Body;
 use hir_analysis::analyzers::constant_propagation::ConstantPropagationAnalysis;
 use hir_analysis::analyzers::control_flow_optimizer::ControlFlowOptimizer;
 use hir_analysis::{
     AnalysisPipeline, ControlFlowAnalysis, DataFlowAnalysis, InstructionValidationAnalysis,
 };
 use ram_diagnostics::DiagnosticCollection;
-use ram_syntax::{Parse, ast};
+use ram_syntax::Parse;
 use tower_lsp_server::ls_types::Uri;
 
 /// A file ID for the LSP database
@@ -100,31 +99,23 @@ impl LspDatabase {
 
         // Semantic analysis only runs on text without syntax errors.
         if !diagnostic_collection.has_errors() {
-            let body = Self::lower(parse.tree());
+            let (body, source_map) = hir::lower(parse.tree());
+            for diagnostic in source_map.diagnostics() {
+                diagnostic_collection.add(diagnostic.into());
+            }
             let mut pipeline = AnalysisPipeline::new();
             pipeline.register::<InstructionValidationAnalysis>().ok();
             pipeline.register::<ControlFlowAnalysis>().ok();
             pipeline.register::<DataFlowAnalysis>().ok();
             pipeline.register::<ConstantPropagationAnalysis>().ok();
             pipeline.register::<ControlFlowOptimizer>().ok();
-            if let Ok(context) = pipeline.analyze(Arc::new(body)) {
+            if let Ok(context) = pipeline.analyze(Arc::new(body), Arc::new(source_map)) {
                 diagnostic_collection.extend(context.diagnostics().clone());
             }
         }
 
         self.parses.insert(file_id, parse);
         self.diagnostics.insert(file_id, diagnostic_collection);
-    }
-
-    /// Lowers a file to a HIR body, or to an empty one if lowering fails.
-    fn lower(file: ast::SourceFile<'_>) -> Body {
-        let file_id = base_db::input::FileId(0);
-        let def_id = hir::ids::DefId { file_id, local_id: hir::ids::LocalDefId(0) };
-        let item_tree = hir_def::item_tree::ItemTree::lower(file);
-        hir::lower::lower_program(file, def_id, file_id, &item_tree).unwrap_or_else(|error| {
-            tracing::error!("Failed to lower program to HIR: {error:?}");
-            Body::default()
-        })
     }
 
     /// Get the diagnostics for a file

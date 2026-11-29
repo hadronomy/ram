@@ -14,7 +14,6 @@ version      = "0.1.0-alpha.14"
 
 [workspace.dependencies]
 anstream           = "1.0.0"
-anyhow             = "1.0.105"
 base64             = { version = "0.23.1", default-features = false, features = ["std"] }
 clap               = { version = "4.6.10", features = ["derive", "env", "string", "wrap_help"] }
 cstree             = "0.14.0"
@@ -23,7 +22,6 @@ drop_bomb          = "0.1.5"
 flate2             = "1.1.11"
 globset            = { version = "0.4.22", features = ["serde"] }
 human-panic        = "2.0.8"
-indexmap           = "2.14.2"
 jiff               = { version = "1.0.3", default-features = false, features = ["std"] }
 la-arena           = "0.3.1"
 miette             = "7.6.0"
@@ -42,7 +40,6 @@ tokio              = "1.54.1"
 tokio-util         = { version = "0.7.20", features = ["codec", "compat"] }
 tracing            = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-typed-arena        = "2.0.2"
 walkdir            = "2.5.1"
 
 # Serde and serialization
@@ -64,7 +61,6 @@ proptest    = "1.12.0"
 base_db         = { path = "crates/base_db" }
 hir             = { path = "crates/hir" }
 hir_analysis    = { path = "crates/hir_analysis" }
-hir_def         = { path = "crates/hir_def" }
 ram_core        = { path = "crates/ram_core" }
 ram_diagnostics = { path = "crates/ram_diagnostics" }
 ram_error       = { path = "crates/ram_error" }

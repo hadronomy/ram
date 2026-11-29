@@ -924,49 +924,28 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "hir"
 version = "0.1.0-alpha.14"
 dependencies = [
- "anyhow",
- "base_db",
- "drop_bomb",
- "hir_def",
- "indexmap",
+ "expect-test",
  "la-arena",
  "miette",
  "ram_core",
- "ram_error",
  "ram_syntax",
- "salsa",
  "thiserror 2.0.21",
- "tracing",
- "typed-arena",
 ]
 
 [[package]]
 name = "hir_analysis"
 version = "0.1.0-alpha.14"
 dependencies = [
- "base_db",
  "hir",
  "miette",
  "petgraph",
  "ram_core",
  "ram_diagnostics",
  "ram_error",
- "salsa",
+ "ram_syntax",
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
-]
-
-[[package]]
-name = "hir_def"
-version = "0.1.0-alpha.14"
-dependencies = [
- "cstree",
- "indexmap",
- "la-arena",
- "ram_syntax",
- "tracing",
- "typed-arena",
 ]
 
 [[package]]
@@ -1929,6 +1908,7 @@ dependencies = [
 name = "ram_diagnostics"
 version = "0.1.0-alpha.14"
 dependencies = [
+ "hir",
  "miette",
  "ram_error",
  "ram_syntax",
@@ -1947,18 +1927,15 @@ dependencies = [
 name = "ram_lsp"
 version = "0.1.0-alpha.14"
 dependencies = [
- "base_db",
  "dashmap",
  "hir",
  "hir_analysis",
- "hir_def",
  "miette",
  "ram_core",
  "ram_diagnostics",
  "ram_error",
  "ram_syntax",
  "rustc-hash 2.1.3",
- "salsa",
  "serde_json",
  "tokio",
  "tower-lsp-server",
@@ -2002,10 +1979,9 @@ dependencies = [
 name = "ram_vm"
 version = "0.1.0-alpha.14"
 dependencies = [
- "base_db",
  "codspeed-criterion-compat",
  "hir",
- "hir_def",
+ "la-arena",
  "miette",
  "ram_core",
  "ram_syntax",
@@ -2017,9 +1993,7 @@ name = "ramlang"
 version = "0.1.0-alpha.14"
 dependencies = [
  "anstream",
- "anyhow",
  "base64",
- "base_db",
  "clap",
  "expect-test",
  "flate2",
@@ -2027,7 +2001,6 @@ dependencies = [
  "globset",
  "hir",
  "hir_analysis",
- "hir_def",
  "human-panic",
  "jiff 1.0.3",
  "miette",
@@ -2040,7 +2013,6 @@ dependencies = [
  "ram_lsp",
  "ram_syntax",
  "ram_vm",
- "salsa",
  "serde",
  "serde_derive",
  "serde_json",
@@ -2903,12 +2875,6 @@ checksum = "0d15f4f5898bcfc5d8a8e45ed30b2f108d710c1a2e5489dbf80e078f707181bc"
 dependencies = [
  "stable_deref_trait",
 ]
-
-[[package]]
-name = "typed-arena"
-version = "2.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6af6ae20167a9ece4bcb41af5b80f8a1f1df981f6391189ce00fd257af04126a"
 
 [[package]]
 name = "unarray"

@@ -11,19 +11,14 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
-anyhow.workspace      = true
-drop_bomb.workspace   = true
-indexmap.workspace    = true
-la-arena.workspace    = true
-miette.workspace      = true
-salsa.workspace       = true
-thiserror.workspace   = true
-tracing.workspace     = true
-typed-arena.workspace = true
-
-# Workspace dependencies
-base_db.workspace    = true
-hir_def.workspace    = true
+la-arena.workspace   = true
+miette.workspace     = true
 ram_core.workspace   = true
-ram_error.workspace  = true
 ram_syntax.workspace = true
+thiserror.workspace  = true
+
+[dev-dependencies]
+expect-test.workspace = true
+
+[lints]
+workspace = true

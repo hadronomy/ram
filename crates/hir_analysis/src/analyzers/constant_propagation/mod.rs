@@ -7,9 +7,9 @@
 use std::any::TypeId;
 use std::collections::HashMap;
 
-use hir::body::{AddressingMode, Body, ExprKind, Instruction, Literal};
-use hir::ids::LocalDefId;
+use hir::{Body, Instruction, InstructionId};
 use miette::Diagnostic;
+use ram_core::Operand;
 
 use crate::analyzers::control_flow::{ControlFlowAnalysis, ControlFlowGraph, EdgeKind};
 use crate::analyzers::data_flow::{DataFlowAnalysis, DataFlowGraph};
@@ -62,7 +62,8 @@ impl AnalysisPass for ConstantPropagationAnalysis {
         // Report optimizations only for branches that can be statically determined
         let mut diagnostics = Vec::new();
         for (instr_id, branch_taken) in &optimized_edges {
-            if let Some(instr) = body.instructions.iter().find(|i| i.id == *instr_id) {
+            {
+                let instr = &body[*instr_id];
                 let branch_str = match branch_taken {
                     BranchTaken::Always => "always",
                     BranchTaken::Never => "never",
@@ -73,7 +74,7 @@ impl AnalysisPass for ConstantPropagationAnalysis {
                     format!("Conditional jump {} taken", branch_str),
                     format!(
                         "The condition for this {} instruction is statically known",
-                        instr.opcode
+                        instr.mnemonic
                     ),
                 ));
             }
@@ -92,9 +93,9 @@ impl AnalysisPass for ConstantPropagationAnalysis {
 #[derive(Debug, Clone)]
 pub struct ConstantPropagationResult {
     /// Map from instruction IDs to constant accumulator values after the instruction
-    pub constant_values: HashMap<LocalDefId, Option<i64>>,
+    pub constant_values: HashMap<InstructionId, Option<i64>>,
     /// Map from instruction IDs to branch taken information for conditional jumps
-    pub optimized_edges: HashMap<LocalDefId, BranchTaken>,
+    pub optimized_edges: HashMap<InstructionId, BranchTaken>,
 }
 
 /// Indicates whether a branch is always taken or never taken
@@ -114,7 +115,7 @@ struct ConstantPropagationAnalyzer<'a> {
     cfg: &'a ControlFlowGraph,
 
     /// Map from instruction IDs to constant accumulator values after the instruction
-    constant_values: HashMap<LocalDefId, Option<i64>>,
+    constant_values: HashMap<InstructionId, Option<i64>>,
 }
 
 impl<'a> ConstantPropagationAnalyzer<'a> {
@@ -124,27 +125,25 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
     }
 
     /// Analyze the program to determine constant values
-    fn analyze(&mut self) -> HashMap<LocalDefId, Option<i64>> {
+    fn analyze(&mut self) -> HashMap<InstructionId, Option<i64>> {
         // Initialize all instructions with unknown values
-        for instr in &self.body.instructions {
-            self.constant_values.insert(instr.id, None);
+        for (id, _) in self.body.instructions() {
+            self.constant_values.insert(id, None);
         }
 
         // Perform a topological sort of the CFG to process instructions in order
         if let Ok(sorted_nodes) = self.cfg.topological_sort() {
             // Process instructions in topological order
             for node_idx in sorted_nodes {
-                if let Some(instr_id) = self.cfg.get_node(node_idx).instruction_id
-                    && let Some(instr) = self.body.instructions.iter().find(|i| i.id == instr_id)
-                {
-                    self.process_instruction(instr);
+                if let Some(instr_id) = self.cfg.get_node(node_idx).instruction_id {
+                    self.process_instruction(instr_id, &self.body[instr_id]);
                 }
             }
         } else {
             // If there's a cycle, process instructions in any order
             // This is less precise but still safe
-            for instr in &self.body.instructions {
-                self.process_instruction(instr);
+            for (id, instr) in self.body.instructions() {
+                self.process_instruction(id, instr);
             }
         }
 
@@ -152,70 +151,29 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
     }
 
     /// Process an instruction to determine its effect on constant values
-    fn process_instruction(&mut self, instr: &Instruction) {
+    fn process_instruction(&mut self, id: InstructionId, instr: &Instruction) {
         // Get the current accumulator value (if known)
-        let acc_value = self.get_accumulator_value_before(instr.id);
+        let acc_value = self.get_accumulator_value_before(id);
 
         // Update the accumulator value based on the instruction
-        let new_acc_value = match instr.opcode.to_uppercase().as_str() {
+        let operand = constant_operand(instr);
+        let new_acc_value = match instr.mnemonic.as_str() {
             "LOAD" => {
                 // LOAD sets the accumulator to the value at the memory address
-                if let Some(operand_id) = instr.operand {
-                    // Only consider immediate values (like =10) as constants
-                    // All other memory references (including array accesses) are not statically known
-                    self.get_constant_operand_value(operand_id)
-                } else {
-                    None
-                }
+                // Only immediate values (like =10) are constants; memory
+                // references, including array accesses, are not known statically.
+                operand
             }
             "STORE" => {
                 // STORE doesn't change the accumulator
                 acc_value
             }
-            "ADD" => {
-                // ADD adds the operand to the accumulator
-                if let (Some(acc), Some(operand_id)) = (acc_value, instr.operand) {
-                    self.get_constant_operand_value(operand_id)
-                        .map(|operand_value| acc + operand_value)
-                } else {
-                    None
-                }
-            }
-            "SUB" => {
-                // SUB subtracts the operand from the accumulator
-                if let (Some(acc), Some(operand_id)) = (acc_value, instr.operand) {
-                    self.get_constant_operand_value(operand_id)
-                        .map(|operand_value| acc - operand_value)
-                } else {
-                    None
-                }
-            }
-            "MUL" => {
-                // MUL multiplies the accumulator by the operand
-                if let (Some(acc), Some(operand_id)) = (acc_value, instr.operand) {
-                    self.get_constant_operand_value(operand_id)
-                        .map(|operand_value| acc * operand_value)
-                } else {
-                    None
-                }
-            }
-            "DIV" => {
-                // DIV divides the accumulator by the operand
-                if let (Some(acc), Some(operand_id)) = (acc_value, instr.operand) {
-                    if let Some(operand_value) = self.get_constant_operand_value(operand_id) {
-                        if operand_value != 0 {
-                            Some(acc / operand_value)
-                        } else {
-                            // Division by zero is undefined
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            }
+            // Arithmetic is known when both the accumulator and the operand
+            // are. Overflow and division by zero have no value to fold.
+            "ADD" => acc_value.zip(operand).and_then(|(acc, value)| acc.checked_add(value)),
+            "SUB" => acc_value.zip(operand).and_then(|(acc, value)| acc.checked_sub(value)),
+            "MUL" => acc_value.zip(operand).and_then(|(acc, value)| acc.checked_mul(value)),
+            "DIV" => acc_value.zip(operand).and_then(|(acc, value)| acc.checked_div(value)),
             "JUMP" | "JMP" | "JGTZ" | "JZERO" => {
                 // Jump instructions don't change the accumulator
                 acc_value
@@ -239,42 +197,11 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
         };
 
         // Update the constant value map
-        self.constant_values.insert(instr.id, new_acc_value);
-    }
-
-    /// Get the constant value of an operand, if known
-    fn get_constant_operand_value(&self, operand_id: hir::expr::ExprId) -> Option<i64> {
-        if let Some(expr) = self.body.exprs.get(operand_id.0 as usize) {
-            match &expr.kind {
-                ExprKind::Literal(Literal::Int(value)) => Some(*value),
-                ExprKind::MemoryRef(mem_ref) => {
-                    // Memory references (including array accesses) are not statically known
-                    // unless they are direct literals with a constant address and immediate mode
-                    if let AddressingMode::Immediate = mem_ref.mode {
-                        // For immediate addressing (e.g., =5), we can use the literal value
-                        if let Some(addr_expr) = self.body.exprs.get(mem_ref.address.0 as usize)
-                            && let ExprKind::Literal(Literal::Int(value)) = &addr_expr.kind
-                        {
-                            return Some(*value);
-                        }
-                    }
-                    // For all other memory references, the value is not statically known
-                    None
-                }
-                ExprKind::ArrayAccess(_) => {
-                    // Array accesses are not statically known
-                    // They require runtime evaluation
-                    None
-                }
-                _ => None,
-            }
-        } else {
-            None
-        }
+        self.constant_values.insert(id, new_acc_value);
     }
 
     /// Get the accumulator value before an instruction, if known
-    fn get_accumulator_value_before(&self, instr_id: LocalDefId) -> Option<i64> {
+    fn get_accumulator_value_before(&self, instr_id: InstructionId) -> Option<i64> {
         // Find the instruction's node in the CFG
         let node_idx = self.cfg.get_node_by_instruction(instr_id)?;
 
@@ -307,26 +234,26 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
 
     /// Analyze the control flow graph to find branches that can be optimized
     /// Returns a map of instruction IDs to branch taken information
-    fn analyze_conditional_branches(&self) -> HashMap<LocalDefId, BranchTaken> {
+    fn analyze_conditional_branches(&self) -> HashMap<InstructionId, BranchTaken> {
         let mut optimized_edges = HashMap::new();
 
         // Find conditional jumps with constant accumulator values
-        for instr in &self.body.instructions {
-            let opcode = instr.opcode.to_uppercase();
+        for (id, instr) in self.body.instructions() {
+            let opcode = instr.mnemonic.as_str();
 
             // Check if this is a conditional jump
             if opcode == "JGTZ" || opcode == "JZERO" {
                 // Get the accumulator value before this instruction
-                if let Some(acc_value) = self.get_accumulator_value_before(instr.id) {
+                if let Some(acc_value) = self.get_accumulator_value_before(id) {
                     // Determine if the condition is always true or always false
-                    let condition_true = match opcode.as_str() {
+                    let condition_true = match opcode {
                         "JGTZ" => acc_value > 0,
                         "JZERO" => acc_value == 0,
                         _ => false,
                     };
 
                     // Get the node index for this instruction
-                    if let Some(node_idx) = self.cfg.get_node_by_instruction(instr.id) {
+                    if let Some(node_idx) = self.cfg.get_node_by_instruction(id) {
                         // Get the outgoing edges
                         let edges: Vec<_> = self
                             .cfg
@@ -349,10 +276,10 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
                         // Record which branches will always be taken or never taken
                         if condition_true && has_false_edge {
                             // Condition is always true, false branch will never be taken
-                            optimized_edges.insert(instr.id, BranchTaken::Always);
+                            optimized_edges.insert(id, BranchTaken::Always);
                         } else if !condition_true && has_true_edge {
                             // Condition is always false, true branch will never be taken
-                            optimized_edges.insert(instr.id, BranchTaken::Never);
+                            optimized_edges.insert(id, BranchTaken::Never);
                         }
                     }
                 }
@@ -362,5 +289,13 @@ impl<'a> ConstantPropagationAnalyzer<'a> {
         }
 
         optimized_edges
+    }
+}
+
+/// The value of an immediate operand. Other operands are not known statically.
+fn constant_operand(instr: &Instruction) -> Option<i64> {
+    match instr.operand? {
+        Ok(Operand::Immediate(value)) => Some(value),
+        _ => None,
     }
 }

@@ -9,7 +9,7 @@
 //! ```
 //! use hir_analysis::pipeline::AnalysisPipeline;
 //! use hir_analysis::pass::AnalysisPass;
-//! use hir::body::Body;
+//! use hir::Body;
 //! use std::sync::Arc;
 //!
 //! // Create a new pipeline
@@ -20,14 +20,15 @@
 //! // pipeline.register::<MyPass2>().unwrap();
 //!
 //! // Run the analysis on a body
-//! // let body = Arc::new(Body::new(...));
-//! // let context = pipeline.analyze(body).unwrap();
+//! // let (body, source_map) = hir::lower(ram_syntax::parse(text).tree());
+//! // let context = pipeline.analyze(Arc::new(body), Arc::new(source_map)).unwrap();
 //! ```
 
 use std::any::TypeId;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use hir::{Body, BodySourceMap};
 use petgraph::algo::toposort;
 use petgraph::graph::{DiGraph, NodeIndex};
 use tracing::{debug, error, info, instrument, warn};
@@ -207,19 +208,23 @@ impl AnalysisPipeline {
     ///
     /// ```
     /// use hir_analysis::pipeline::AnalysisPipeline;
-    /// use hir::body::Body;
+    /// use hir::Body;
     /// use std::sync::Arc;
     ///
     /// // let mut pipeline = AnalysisPipeline::new();
     /// // pipeline.register::<MyPass>().unwrap();
-    /// // let body = Arc::new(Body::new(...));
-    /// // let context = pipeline.analyze(body).unwrap();
+    /// // let (body, source_map) = hir::lower(ram_syntax::parse(text).tree());
+    /// // let context = pipeline.analyze(Arc::new(body), Arc::new(source_map)).unwrap();
     /// // let result = context.get_result::<MyPass>().unwrap();
     /// ```
-    #[instrument(skip(self, body))]
-    pub fn analyze(&self, body: Arc<hir::body::Body>) -> Result<AnalysisContext, AnalysisError> {
+    #[instrument(skip(self, body, source_map))]
+    pub fn analyze(
+        &self,
+        body: Arc<Body>,
+        source_map: Arc<BodySourceMap>,
+    ) -> Result<AnalysisContext, AnalysisError> {
         info!("Starting analysis run");
-        let mut context = AnalysisContext::new(body);
+        let mut context = AnalysisContext::new(body, source_map);
 
         let sorted_nodes = toposort(&self.graph, None).map_err(|cycle| {
             let node_id = cycle.node_id();
