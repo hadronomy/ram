@@ -5,7 +5,6 @@
 
 use std::default::Default;
 use std::fmt;
-use std::sync::Arc;
 
 use ram_core::{Operand, Register};
 
@@ -237,28 +236,6 @@ pub enum InvalidOperand {
     #[error("this operand form is not supported")]
     #[diagnostic(code(ram::operand::unsupported), help("write `=5`, `5`, `*5`, `2[3]` or a label"))]
     Unsupported,
-}
-
-/// Query implementation for retrieving a body from the database
-#[allow(dead_code)]
-pub(crate) fn body_query(db: &dyn crate::db::HirDatabase, def_id: DefId) -> Arc<Body> {
-    // Get the file ID from the definition ID
-    let file_id = def_id.file_id;
-
-    // Get the ItemTree for this file
-    let item_tree = db.item_tree(file_id);
-
-    // Get the file text
-    let file_text = db.file_text(file_id).text(db).to_string();
-
-    // Parse the file text into an AST Program
-    let parse = ram_syntax::parse(&file_text);
-
-    // Lower the AST to HIR
-    let body = crate::lower::lower_program(parse.tree(), def_id, file_id, &item_tree)
-        .expect("Failed to lower program to HIR");
-
-    Arc::new(body)
 }
 
 /// Utility functions for debugging HIR nodes

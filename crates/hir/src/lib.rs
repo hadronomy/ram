@@ -9,12 +9,9 @@
 //! that reflects the actual semantics that will be executed.
 
 pub mod body;
-pub mod db;
 pub mod expr;
 pub mod ids;
 pub mod lower;
-pub mod name_resolution;
-pub mod source_analyzer;
 pub mod ty;
 
 /// The HIR crate facade that provides access to the HIR-level APIs

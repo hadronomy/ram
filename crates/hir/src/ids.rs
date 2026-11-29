@@ -21,22 +21,6 @@ pub struct DefId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LocalDefId(pub u32);
 
-/// A reference to a definition
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct DefReference {
-    /// The definition being referenced
-    pub def_id: DefId,
-
-    /// The source location of this reference
-    pub source_file: FileId,
-
-    /// The start offset of this reference
-    pub start_offset: usize,
-
-    /// The end offset of this reference
-    pub end_offset: usize,
-}
-
 impl fmt::Display for DefId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}", self.file_id.0, self.local_id.0)

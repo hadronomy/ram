@@ -5,7 +5,6 @@
 //! the raw AST and the complete HIR, providing a stable intermediate representation
 //! that is less affected by common code edits.
 
-pub mod db;
 pub mod item_scope;
 pub mod item_tree;
 mod lower;

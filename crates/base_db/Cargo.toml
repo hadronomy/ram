@@ -11,16 +11,9 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
-# Core dependencies
-dashmap.workspace    = true
-indexmap             = "2.14.2"
-la-arena             = "0.3.1"
-rustc-hash.workspace = true
+ram_core.workspace   = true
+ram_syntax.workspace = true
 salsa.workspace      = true
-tracing.workspace    = true
-typed-arena          = "2.0.2"
-
-# Workspace dependencies
 
 [lints]
 workspace = true
