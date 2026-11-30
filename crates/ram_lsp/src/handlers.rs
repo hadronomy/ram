@@ -209,3 +209,18 @@ pub(crate) fn rename(
         ..lsp::WorkspaceEdit::default()
     }))
 }
+
+pub(crate) fn document_symbols(
+    snapshot: &Snapshot,
+    params: lsp::DocumentSymbolParams,
+) -> Result<Option<lsp::DocumentSymbolResponse>> {
+    let file = snapshot.file(&params.text_document.uri)?;
+    let line_index = snapshot.line_index(file)?;
+    let symbols = snapshot
+        .analysis
+        .symbols(file)?
+        .into_iter()
+        .map(|target| to_proto::document_symbol(line_index, target))
+        .collect::<Vec<_>>();
+    Ok(Some(symbols.into()))
+}

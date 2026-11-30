@@ -20,6 +20,7 @@ pub(crate) fn server_capabilities(encoding: PositionEncoding) -> lsp::ServerCapa
         completion_provider: Some(lsp::CompletionOptions::default()),
         definition_provider: Some(true.into()),
         references_provider: Some(true.into()),
+        document_symbol_provider: Some(true.into()),
         document_highlight_provider: Some(true.into()),
         rename_provider: Some(
             lsp::RenameOptions { prepare_provider: Some(true), ..lsp::RenameOptions::default() }

@@ -7,7 +7,7 @@
 use line_index::{TextRange, TextSize, WideEncoding};
 use lsp_types as lsp;
 use ram_diagnostics::{Diagnostic, DiagnosticKind};
-use ram_ide::{CompletionItem, CompletionKind, Highlight, HighlightTag};
+use ram_ide::{CompletionItem, CompletionKind, Highlight, HighlightTag, NavigationTarget};
 
 use crate::line_index::{LineIndex, PositionEncoding};
 
@@ -123,5 +123,23 @@ pub(crate) fn completion_item(item: CompletionItem) -> lsp::CompletionItem {
         detail: Some(item.detail),
         kind: Some(kind),
         ..lsp::CompletionItem::default()
+    }
+}
+
+pub(crate) fn document_symbol(
+    line_index: LineIndex<'_>,
+    target: NavigationTarget,
+) -> lsp::DocumentSymbol {
+    #[expect(deprecated, reason = "the protocol keeps `deprecated` for old clients")]
+    lsp::DocumentSymbol {
+        name: target.name,
+        detail: None,
+        // Labels are colored as functions too, so the outline agrees.
+        kind: lsp::SymbolKind::Function,
+        tags: None,
+        deprecated: None,
+        range: range(line_index, target.full_range),
+        selection_range: range(line_index, target.focus_range),
+        children: None,
     }
 }

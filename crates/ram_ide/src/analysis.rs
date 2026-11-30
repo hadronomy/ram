@@ -7,12 +7,12 @@ use line_index::{LineIndex, TextRange, TextSize};
 use ram_diagnostics::Diagnostic;
 use salsa::{CancellationToken, Cancelled, Database as _};
 
-use crate::RootDatabase;
 use crate::completion::{self, CompletionItem};
 use crate::highlight::{self, Highlight};
 use crate::navigation::{self, NavigationTarget, Reference};
 use crate::prelude::*;
 use crate::rename::{self, RenameError, SourceChange};
+use crate::{RootDatabase, symbols};
 
 /// The result of work that an edit, or the client, can cancel.
 pub type Cancellable<T> = Result<T, Cancelled>;
@@ -98,6 +98,11 @@ impl Analysis {
         new_name: &str,
     ) -> Cancellable<Result<SourceChange, RenameError>> {
         self.with_db(|db| rename::rename(db, position, new_name))
+    }
+
+    /// Every label of the file, for an outline.
+    pub fn symbols(&self, file: File) -> Cancellable<Vec<NavigationTarget>> {
+        self.with_db(|db| symbols::symbols(db, file))
     }
 
     /// Runs `f`, and turns a cancellation into a value.

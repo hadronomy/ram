@@ -29,6 +29,7 @@ mod completion;
 mod highlight;
 mod navigation;
 mod rename;
+mod symbols;
 
 pub use line_index::{TextRange, TextSize};
 

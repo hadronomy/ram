@@ -294,3 +294,39 @@ fn renaming_a_label_edits_every_place_that_names_it() {
     assert_eq!(refused.code, ErrorCode::RequestFailed as i32);
     assert_eq!(refused.message, "a label named `end` already exists");
 }
+
+#[test]
+fn the_outline_lists_labels_and_a_jump_completes_to_them() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "start: READ 1\nloop: JGTZ \nend: HALT\n");
+    let symbols = server.request::<lsp::DocumentSymbolRequest>(lsp::DocumentSymbolParams {
+        text_document: document(&uri),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    });
+    let Some(lsp::DocumentSymbolResponse::DocumentSymbolList(symbols)) = symbols else {
+        panic!("a list")
+    };
+    let names: Vec<(&str, String)> = symbols
+        .iter()
+        .map(|it| (it.name.as_str(), spans([it.selection_range]).remove(0)))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("start", "0:0-0:5".to_owned()),
+            ("loop", "1:0-1:4".to_owned()),
+            ("end", "2:0-2:3".to_owned())
+        ]
+    );
+
+    let items = server.request::<lsp::CompletionRequest>(lsp::CompletionParams {
+        context: None,
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+        text_document_position_params: at(&uri, 1, 11),
+    });
+    let Some(lsp::CompletionResponse::CompletionItemList(items)) = items else { panic!("a list") };
+    let labels: Vec<&str> = items.iter().map(|item| item.label.as_str()).collect();
+    assert_eq!(labels, ["start", "loop", "end"]);
+}

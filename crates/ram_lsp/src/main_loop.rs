@@ -75,6 +75,7 @@ fn request(state: &mut State<'_>, req: Request) {
         .on::<lsp::DocumentHighlightRequest>(handlers::document_highlight)
         .on::<lsp::PrepareRenameRequest>(handlers::prepare_rename)
         .on::<lsp::RenameRequest>(handlers::rename)
+        .on::<lsp::DocumentSymbolRequest>(handlers::document_symbols)
         .finish();
 }
 

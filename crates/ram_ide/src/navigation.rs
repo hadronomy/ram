@@ -7,8 +7,8 @@
 use base_db::{Db, File};
 use hir::LabelId;
 use ram_core::Operand;
-use ram_syntax::ast::AstNode as _;
-use ram_syntax::{NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken, TextRange};
+use ram_syntax::ast::{self, AstNode as _};
+use ram_syntax::{AstPtr, NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken, TextRange};
 
 use crate::FilePosition;
 use crate::prelude::*;
@@ -63,11 +63,7 @@ pub(crate) fn definition(db: &dyn Db, position: FilePosition) -> Option<Navigati
     let label = label_at(db, position)?;
     let file = position.file;
     let definition = file.source_map(db)[label];
-    let root = file.parse(db).syntax();
-    let focus_range = definition
-        .to_node(root)
-        .and_then(|node| first_name(node.syntax(), SyntaxKind::NAME))
-        .unwrap_or(definition.range());
+    let focus_range = name_range(file.parse(db).syntax(), definition);
     Some(NavigationTarget {
         file,
         name: file.body(db)[label].name.to_string(),
@@ -84,11 +80,7 @@ pub(crate) fn references(db: &dyn Db, position: FilePosition) -> Vec<Reference> 
     let (body, source_map) = (file.body(db), file.source_map(db));
     let root = file.parse(db).syntax();
 
-    let definition = source_map[label];
-    let definition = definition
-        .to_node(root)
-        .and_then(|node| first_name(node.syntax(), SyntaxKind::NAME))
-        .unwrap_or(definition.range());
+    let definition = name_range(root, source_map[label]);
     let uses = body
         .instructions()
         .filter(|(_, instruction)| instruction.operand == Some(Ok(Operand::Label(label))))
@@ -98,6 +90,18 @@ pub(crate) fn references(db: &dyn Db, position: FilePosition) -> Vec<Reference> 
     std::iter::once(Reference { range: definition, kind: ReferenceKind::Definition })
         .chain(uses.map(|range| Reference { range, kind: ReferenceKind::Use }))
         .collect()
+}
+
+/// The range of a label definition's name, or of the whole definition if
+/// the tree no longer has it.
+pub(crate) fn name_range(
+    root: &SyntaxNode,
+    definition: AstPtr<ast::LabelDef<'static>>,
+) -> TextRange {
+    definition
+        .to_node(root)
+        .and_then(|node| first_name(node.syntax(), SyntaxKind::NAME))
+        .unwrap_or(definition.range())
 }
 
 /// The range of the first identifier under a node of `kind` in `node`.
