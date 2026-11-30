@@ -5,7 +5,7 @@
 //! moves, and salsa reuses them.
 
 use hir::{Body, BodySourceMap, InstructionId, Name};
-use ram_core::{Mnemonic, OperandError, Register};
+use ram_core::{FaultKind, Mnemonic, OperandError, Register};
 use ram_syntax::TextRange;
 
 use crate::cfg::{BlockId, Cfg};
@@ -117,6 +117,24 @@ pub enum LintKind {
         help("every path writes the register again, or stops, before anything reads it")
     )]
     DeadStore { register: Register },
+
+    #[error("this {mnemonic} always divides by zero")]
+    #[diagnostic(
+        code(ram::lint::always_divides_by_zero),
+        severity(Warning),
+        help("every run that gets here stops with a fault")
+    )]
+    AlwaysDividesByZero { mnemonic: Mnemonic },
+
+    #[error("this {mnemonic} always overflows")]
+    #[diagnostic(
+        code(ram::lint::always_overflows),
+        severity(Warning),
+        help(
+            "the result does not fit in a 64-bit integer, so every run that gets here stops with a fault"
+        )
+    )]
+    AlwaysOverflows { mnemonic: Mnemonic },
 }
 
 /// How messages name a register.
@@ -133,6 +151,7 @@ pub fn lints(body: &Body, ops: &Ops, cfg: &Cfg, flow: &Flow) -> Vec<Lint> {
     endless_loops(cfg, flow, &mut lints);
     reads_before_writes(ops, cfg, flow, &mut lints);
     dead_stores(ops, cfg, flow, &mut lints);
+    faults(ops, flow, &mut lints);
     // Stable, so at one instruction the order above holds.
     lints.sort_by_key(|lint| index(lint.at.first()));
     lints
@@ -155,18 +174,34 @@ fn invalid(body: &Body, ops: &Ops, lints: &mut Vec<Lint>) {
 }
 
 /// One lint for each run of instructions that no run of the program
-/// reaches.
+/// reaches: the blocks no run enters, and the rest of a block after an
+/// instruction that always faults.
 fn unreachable(cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
-    let mut run: Option<(InstructionId, InstructionId)> = None;
+    // Faults come in source order, like the blocks, so one pass finds the
+    // first fault of each block.
+    let mut faults = flow.faults().iter().map(|&(id, _)| id).peekable();
+    let mut dead = Vec::new();
     for (block, data) in cfg.blocks() {
-        if flow.reaches(block) {
-            if let Some((first, last)) = run.take() {
+        let end = data.instructions.end();
+        let fault = faults.next_if(|&fault| fault < end);
+        while faults.next_if(|&fault| fault < end).is_some() {}
+        let reached = flow.reaches(block);
+        dead.extend(
+            data.instructions.clone().map(|id| !reached || fault.is_some_and(|fault| id > fault)),
+        );
+    }
+    let mut run: Option<(InstructionId, InstructionId)> = None;
+    for (i, dead) in dead.into_iter().enumerate() {
+        let id = crate::lattice::idx(i);
+        match (dead, run) {
+            (true, None) => run = Some((id, id)),
+            (true, Some((first, _))) => run = Some((first, id)),
+            (false, Some((first, last))) => {
                 lints.push(Lint { kind: LintKind::Unreachable, at: Anchor::Run { first, last } });
+                run = None;
             }
-            continue;
+            (false, None) => {}
         }
-        let (first, last) = (data.instructions.start(), last(data));
-        run = Some(run.map_or((first, last), |(start, _)| (start, last)));
     }
     if let Some((first, last)) = run {
         lints.push(Lint { kind: LintKind::Unreachable, at: Anchor::Run { first, last } });
@@ -255,6 +290,21 @@ fn dead_stores(ops: &Ops, cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
             });
         }
     });
+}
+
+/// Arithmetic that faults on every run that reaches it.
+fn faults(ops: &Ops, flow: &Flow, lints: &mut Vec<Lint>) {
+    for &(id, fault) in flow.faults() {
+        let Op::Arith(arith, _) = ops[id] else { continue };
+        let mnemonic = arith.mnemonic();
+        let kind = match fault {
+            FaultKind::DivisionByZero => LintKind::AlwaysDividesByZero { mnemonic },
+            FaultKind::Overflow => LintKind::AlwaysOverflows { mnemonic },
+            // `Arith::apply` fails with these two only.
+            _ => continue,
+        };
+        lints.push(Lint { kind, at: Anchor::Instruction(id) });
+    }
 }
 
 fn last(block: &crate::cfg::Block) -> InstructionId {

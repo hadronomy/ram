@@ -16,7 +16,7 @@ use ram_core::FaultKind;
 use crate::cfg::{BlockId, Cfg, Target, Terminator};
 use crate::dataflow::{Analysis, Results, solve};
 use crate::lattice::{Flat, IdxSet, Reachable, index};
-use crate::ops::{ACC, Cond, Op, Ops, Place, Value};
+use crate::ops::{ACC, Arith, Cond, Op, Ops, Place, Value};
 
 /// The value of each register, by slot, on the paths that can run.
 pub struct Constants {
@@ -48,13 +48,10 @@ impl Analysis for Constants {
         let acc = index(ACC);
         match op {
             Op::Load(value) => registers[acc] = read(registers, value),
-            Op::Arith(arith, value) => match (registers[acc], read(registers, value)) {
-                (Flat::Exactly(a), Flat::Exactly(b)) => match arith.apply(a, b) {
-                    Ok(result) => registers[acc] = Flat::Exactly(result),
-                    // The machine faults, so no run gets past this.
-                    Err(_) => *state = Reachable::No,
-                },
-                _ => registers[acc] = Flat::Top,
+            Op::Arith(arith, value) => match fold(arith, registers[acc], read(registers, value)) {
+                Ok(result) => registers[acc] = result,
+                // The machine faults, so no run gets past this.
+                Err(_) => *state = Reachable::No,
             },
             Op::Store(Place::Register(slot)) => registers[index(slot)] = registers[acc],
             Op::Read(Place::Register(slot)) => registers[index(slot)] = Flat::Top,
@@ -71,6 +68,16 @@ impl Analysis for Constants {
     fn branch(&self, _block: BlockId, cond: Cond, state: &Registers) -> Option<bool> {
         let Reachable::Yes(registers) = state else { return None };
         registers[index(ACC)].known().map(|acc| cond.holds(acc))
+    }
+}
+
+/// What arithmetic gives when only some values are known, or the fault
+/// every run gets. A divisor of 0 faults whatever the accumulator holds.
+fn fold(arith: Arith, acc: Flat<i64>, operand: Flat<i64>) -> Result<Flat<i64>, FaultKind> {
+    match (acc, operand) {
+        (_, Flat::Exactly(0)) if arith == Arith::Div => Err(FaultKind::DivisionByZero),
+        (Flat::Exactly(a), Flat::Exactly(b)) => arith.apply(a, b).map(Flat::Exactly),
+        _ => Ok(Flat::Top),
     }
 }
 
@@ -144,9 +151,7 @@ impl Flow {
         let mut faults = Vec::new();
         results.visit(constants, cfg, ops, |id, before| {
             if let (Reachable::Yes(registers), Op::Arith(arith, value)) = (before, ops[id])
-                && let (Flat::Exactly(a), Flat::Exactly(b)) =
-                    (registers[index(ACC)], read(registers, value))
-                && let Err(fault) = arith.apply(a, b)
+                && let Err(fault) = fold(arith, registers[index(ACC)], read(registers, value))
             {
                 faults.push((id, fault));
             }

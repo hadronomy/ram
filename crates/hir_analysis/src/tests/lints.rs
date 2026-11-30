@@ -257,3 +257,35 @@ fn heap_access_reads_its_address_register() {
         &expect![""],
     );
 }
+
+#[test]
+fn arithmetic_that_always_faults() {
+    check(
+        "        READ 1
+                 LOAD 1
+                 DIV 2
+                 WRITE 0
+                 HALT
+        ",
+        &expect![[r#"
+            3: warning: R2 is read before any instruction writes it (every register starts at 0, so this reads 0)
+            3: warning: this DIV always divides by zero (every run that gets here stops with a fault)
+            4-5: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+    check(
+        "        LOAD =9223372036854775807
+                 MUL =2
+                 HALT
+        ",
+        &expect![[r#"
+            2: warning: this MUL always overflows (the result does not fit in a 64-bit integer, so every run that gets here stops with a fault)
+            3: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+}
+
+#[test]
+fn a_divisor_that_depends_on_input_is_quiet() {
+    check("READ 1\nREAD 2\nLOAD 1\nDIV 2\nWRITE 0\nHALT\n", &expect![""]);
+}
