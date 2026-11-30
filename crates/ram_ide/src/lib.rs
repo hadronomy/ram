@@ -27,12 +27,14 @@ use ram_diagnostics::Diagnostic;
 mod analysis;
 mod completion;
 mod highlight;
+mod navigation;
 
 pub use line_index::{TextRange, TextSize};
 
 pub use crate::analysis::{Analysis, Cancellable, FilePosition};
 pub use crate::completion::{CompletionItem, CompletionKind};
 pub use crate::highlight::{Highlight, HighlightTag};
+pub use crate::navigation::{NavigationTarget, Reference, ReferenceKind};
 
 /// Every query the tools call, in one import.
 ///

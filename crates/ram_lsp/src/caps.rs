@@ -18,6 +18,9 @@ pub(crate) fn server_capabilities(encoding: PositionEncoding) -> lsp::ServerCapa
             .into(),
         ),
         completion_provider: Some(lsp::CompletionOptions::default()),
+        definition_provider: Some(true.into()),
+        references_provider: Some(true.into()),
+        document_highlight_provider: Some(true.into()),
         semantic_tokens_provider: Some(
             lsp::SemanticTokensOptions {
                 legend: lsp::SemanticTokensLegend {

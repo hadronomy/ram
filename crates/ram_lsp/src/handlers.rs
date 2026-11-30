@@ -11,6 +11,7 @@
 
 use lsp_server::RequestId;
 use lsp_types::{self as lsp, Uri};
+use ram_ide::ReferenceKind;
 
 use crate::error::Result;
 use crate::state::{Snapshot, State, Task};
@@ -121,4 +122,59 @@ pub(crate) fn completion(
     let position = snapshot.file_position(&params.text_document_position_params)?;
     let items = snapshot.analysis.completions(position)?;
     Ok(Some(items.into_iter().map(to_proto::completion_item).collect::<Vec<_>>().into()))
+}
+
+pub(crate) fn definition(
+    snapshot: &Snapshot,
+    params: lsp::DefinitionParams,
+) -> Result<Option<lsp::DefinitionResponse>> {
+    let uri = &params.text_document_position_params.text_document.uri;
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let Some(target) = snapshot.analysis.definition(position)? else { return Ok(None) };
+    let line_index = snapshot.line_index(target.file)?;
+    let location =
+        lsp::Location { uri: uri.clone(), range: to_proto::range(line_index, target.focus_range) };
+    Ok(Some(lsp::Definition::Location(location).into()))
+}
+
+pub(crate) fn references(
+    snapshot: &Snapshot,
+    params: lsp::ReferenceParams,
+) -> Result<Option<Vec<lsp::Location>>> {
+    let uri = &params.text_document_position_params.text_document.uri;
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let line_index = snapshot.line_index(position.file)?;
+    let include_declaration = params.context.include_declaration;
+    let locations = snapshot
+        .analysis
+        .references(position)?
+        .into_iter()
+        .filter(|reference| include_declaration || reference.kind == ReferenceKind::Use)
+        .map(|reference| lsp::Location {
+            uri: uri.clone(),
+            range: to_proto::range(line_index, reference.range),
+        })
+        .collect();
+    Ok(Some(locations))
+}
+
+pub(crate) fn document_highlight(
+    snapshot: &Snapshot,
+    params: lsp::DocumentHighlightParams,
+) -> Result<Option<Vec<lsp::DocumentHighlight>>> {
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let line_index = snapshot.line_index(position.file)?;
+    let highlights = snapshot
+        .analysis
+        .references(position)?
+        .into_iter()
+        .map(|reference| lsp::DocumentHighlight {
+            range: to_proto::range(line_index, reference.range),
+            kind: Some(match reference.kind {
+                ReferenceKind::Definition => lsp::DocumentHighlightKind::Write,
+                ReferenceKind::Use => lsp::DocumentHighlightKind::Read,
+            }),
+        })
+        .collect();
+    Ok(Some(highlights))
 }

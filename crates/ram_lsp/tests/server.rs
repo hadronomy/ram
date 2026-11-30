@@ -197,3 +197,68 @@ fn a_request_for_a_closed_document_is_invalid() {
     assert_eq!(error.code, ErrorCode::InvalidParams as i32);
     assert_eq!(error.message, "file:///nowhere.ram is not open");
 }
+
+fn at(uri: &lsp::Uri, line: u32, character: u32) -> lsp::TextDocumentPositionParams {
+    lsp::TextDocumentPositionParams {
+        text_document: document(uri),
+        position: lsp::Position { line, character },
+    }
+}
+
+fn spans(locations: impl IntoIterator<Item = lsp::Range>) -> Vec<String> {
+    locations
+        .into_iter()
+        .map(|range| {
+            format!(
+                "{}:{}-{}:{}",
+                range.start.line, range.start.character, range.end.line, range.end.character
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn labels_go_to_their_definition_and_list_their_uses() {
+    let server = TestServer::new();
+    // The comment's `é` takes 2 bytes and 1 UTF-16 unit, so columns show the
+    // conversion.
+    let uri = server.open("a.ram", "# é\nloop: LOAD 1\n  JGTZ loop\n  JUMP loop\n");
+    let definition = server.request::<lsp::DefinitionRequest>(lsp::DefinitionParams {
+        text_document_position_params: at(&uri, 3, 8),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    });
+    let Some(lsp::DefinitionResponse::Definition(lsp::Definition::Location(location))) = definition
+    else {
+        panic!("one location, got {definition:?}");
+    };
+    assert_eq!(spans([location.range]), ["1:0-1:4"]);
+
+    let references = |include_declaration| {
+        let locations = server.request::<lsp::ReferencesRequest>(lsp::ReferenceParams {
+            context: lsp::ReferenceContext { include_declaration },
+            text_document_position_params: at(&uri, 1, 2),
+            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+            partial_result_params: lsp::PartialResultParams::default(),
+        });
+        spans(locations.unwrap().into_iter().map(|location| location.range))
+    };
+    assert_eq!(references(true), ["1:0-1:4", "2:7-2:11", "3:7-3:11"]);
+    assert_eq!(references(false), ["2:7-2:11", "3:7-3:11"]);
+
+    let highlights =
+        server.request::<lsp::DocumentHighlightRequest>(lsp::DocumentHighlightParams {
+            text_document_position_params: at(&uri, 2, 9),
+            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+            partial_result_params: lsp::PartialResultParams::default(),
+        });
+    let kinds: Vec<_> = highlights.unwrap().into_iter().map(|it| it.kind.unwrap()).collect();
+    assert_eq!(
+        kinds,
+        [
+            lsp::DocumentHighlightKind::Write,
+            lsp::DocumentHighlightKind::Read,
+            lsp::DocumentHighlightKind::Read
+        ]
+    );
+}

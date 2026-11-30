@@ -70,6 +70,9 @@ fn request(state: &mut State<'_>, req: Request) {
         .on::<lsp::SemanticTokensRequest>(handlers::semantic_tokens)
         .on::<lsp::SemanticTokensRangeRequest>(handlers::semantic_tokens_range)
         .on::<lsp::CompletionRequest>(handlers::completion)
+        .on::<lsp::DefinitionRequest>(handlers::definition)
+        .on::<lsp::ReferencesRequest>(handlers::references)
+        .on::<lsp::DocumentHighlightRequest>(handlers::document_highlight)
         .finish();
 }
 

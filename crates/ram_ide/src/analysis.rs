@@ -10,6 +10,7 @@ use salsa::{CancellationToken, Cancelled, Database as _};
 use crate::RootDatabase;
 use crate::completion::{self, CompletionItem};
 use crate::highlight::{self, Highlight};
+use crate::navigation::{self, NavigationTarget, Reference};
 use crate::prelude::*;
 
 /// The result of work that an edit, or the client, can cancel.
@@ -69,6 +70,16 @@ impl Analysis {
     /// What the user can type at `position`.
     pub fn completions(&self, position: FilePosition) -> Cancellable<Vec<CompletionItem>> {
         self.with_db(|db| completion::completions(db, position))
+    }
+
+    /// Where the label at `position` is defined.
+    pub fn definition(&self, position: FilePosition) -> Cancellable<Option<NavigationTarget>> {
+        self.with_db(|db| navigation::definition(db, position))
+    }
+
+    /// The definition of the label at `position`, then every use of it.
+    pub fn references(&self, position: FilePosition) -> Cancellable<Vec<Reference>> {
+        self.with_db(|db| navigation::references(db, position))
     }
 
     /// Runs `f`, and turns a cancellation into a value.
