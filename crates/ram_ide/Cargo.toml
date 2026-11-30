@@ -11,13 +11,15 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
+line-index.workspace = true
+salsa.workspace      = true
+
 base_db.workspace         = true
 hir.workspace             = true
 hir_analysis.workspace    = true
 ram_core.workspace        = true
 ram_diagnostics.workspace = true
 ram_vm.workspace          = true
-salsa.workspace           = true
 
 [dev-dependencies]
 codspeed-criterion-compat = "6.1.0"

@@ -8,10 +8,13 @@
     reason = "expect-test writes every snapshot as a raw string with hashes"
 )]
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
+use std::thread;
+use std::time::Duration;
 
 use expect_test::{Expect, expect};
 use ram_core::InstructionSet;
+use salsa::Cancelled;
 
 use crate::RootDatabase;
 use crate::prelude::*;
@@ -100,4 +103,39 @@ fn setting_the_same_text_stops_at_the_lowering() {
             File::diagnostics_(Id(0))
         "#]],
     );
+}
+
+#[test]
+fn a_cancelled_snapshot_stops_and_the_others_go_on() {
+    let db = RootDatabase::default();
+    let file = File::new(&db, "a.ram".into(), PROGRAM.into());
+    let analysis = db.analysis();
+    analysis.cancellation_token().cancel();
+    assert!(matches!(analysis.diagnostics(file), Err(Cancelled::Local)));
+    assert!(db.analysis().diagnostics(file).is_ok());
+}
+
+/// The database pauses when the lowering starts, so the edit arrives while a
+/// snapshot is in the middle of a check.
+#[test]
+fn an_edit_cancels_a_snapshot_in_the_middle_of_a_check() {
+    let (started_tx, started) = mpsc::channel();
+    let storage = salsa::Storage::new(Some(Box::new(move |event: salsa::Event| {
+        if let salsa::EventKind::WillExecute { database_key } = event.kind
+            && format!("{database_key:?}").starts_with("body_with_source_map")
+            && started_tx.send(()).is_ok()
+        {
+            thread::sleep(Duration::from_millis(50));
+        }
+    })));
+    let mut db = RootDatabase { storage, instruction_set: Arc::new(InstructionSet::standard()) };
+    let file = File::new(&db, "a.ram".into(), PROGRAM.into());
+
+    let analysis = db.analysis();
+    let worker = thread::spawn(move || analysis.diagnostics(file).map(<[_]>::len));
+    started.recv().unwrap();
+    // Waits until the worker has unwound and dropped its snapshot.
+    file.set_text(&mut db).to("STORE =1\n".into());
+    assert!(matches!(worker.join().unwrap(), Err(Cancelled::PendingWrite)));
+    assert_eq!(file.diagnostics(&db)[0].message, "STORE does not take immediate operands");
 }

@@ -25,6 +25,7 @@ globset            = { version = "0.4.22", features = ["serde"] }
 human-panic        = "2.0.8"
 jiff               = { version = "1.0.3", default-features = false, features = ["std"] }
 la-arena           = "0.3.1"
+line-index         = "0.1.2"
 miette             = "7.6.0"
 num-traits         = "0.2.19"
 open               = "5.4.5"

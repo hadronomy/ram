@@ -1,0 +1,80 @@
+//! Snapshots of the database, for work on other threads.
+
+use std::panic::AssertUnwindSafe;
+
+use base_db::File;
+use line_index::{LineIndex, TextSize};
+use ram_diagnostics::Diagnostic;
+use salsa::{CancellationToken, Cancelled, Database as _};
+
+use crate::RootDatabase;
+use crate::prelude::*;
+
+/// The result of work that an edit, or the client, can cancel.
+pub type Cancellable<T> = Result<T, Cancelled>;
+
+/// A place in a file, as a byte offset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FilePosition {
+    pub file: File,
+    pub offset: TextSize,
+}
+
+/// The database at one revision, to read on another thread.
+///
+/// A write to the database cancels every snapshot: the query a snapshot is in
+/// finishes, and the next one it starts returns [`Cancelled`] instead. The
+/// write waits until every snapshot has been dropped. So a snapshot must not
+/// live on the thread that writes, or the write waits forever.
+pub struct Analysis {
+    db: RootDatabase,
+}
+
+impl RootDatabase {
+    /// A snapshot of the database as it is now.
+    pub fn analysis(&self) -> Analysis {
+        Analysis { db: self.clone() }
+    }
+}
+
+impl Analysis {
+    /// Cancels this snapshot alone, as `$/cancelRequest` asks. Its next query
+    /// returns [`Cancelled`].
+    pub fn cancellation_token(&self) -> CancellationToken {
+        self.db.cancellation_token()
+    }
+
+    /// The file's text.
+    pub fn text(&self, file: File) -> Cancellable<&str> {
+        self.with_db(|db| file.text(db))
+    }
+
+    /// Where each line starts, to convert offsets to lines and columns.
+    pub fn line_index(&self, file: File) -> Cancellable<&LineIndex> {
+        self.with_db(|db| file.line_index(db))
+    }
+
+    /// Everything wrong with the file.
+    pub fn diagnostics(&self, file: File) -> Cancellable<&[Diagnostic]> {
+        self.with_db(|db| file.diagnostics(db))
+    }
+
+    /// Runs `f`, and turns a cancellation into a value.
+    ///
+    /// Salsa cancels by unwinding with a [`Cancelled`] payload, and this is
+    /// the boundary where it stops: nothing above `ram_ide` sees the panic.
+    /// The unwind leaves no broken state behind, because a cancelled snapshot
+    /// is never queried again, so asserting unwind safety is sound.
+    pub(crate) fn with_db<'a, T>(
+        &'a self,
+        f: impl FnOnce(&'a RootDatabase) -> T,
+    ) -> Cancellable<T> {
+        Cancelled::catch(AssertUnwindSafe(|| f(&self.db)))
+    }
+}
+
+// A snapshot exists to move to a worker thread.
+const _: () = {
+    const fn assert_send<T: Send>() {}
+    assert_send::<Analysis>();
+};

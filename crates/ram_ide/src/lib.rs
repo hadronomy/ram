@@ -20,8 +20,13 @@ use std::sync::Arc;
 use base_db::{Db, File};
 use hir::FileExt as _;
 use hir_analysis::FileExt as _;
+use line_index::LineIndex;
 use ram_core::InstructionSet;
 use ram_diagnostics::Diagnostic;
+
+mod analysis;
+
+pub use crate::analysis::{Analysis, Cancellable, FilePosition};
 
 /// Every query the tools call, in one import.
 ///
@@ -81,6 +86,10 @@ pub trait FileExt: sealed::Sealed {
     /// Everything wrong with the file: syntax errors, then the parts that did
     /// not lower, then what the checks found, each group in source order.
     fn diagnostics(self, db: &dyn Db) -> &[Diagnostic];
+
+    /// Where each line of the text starts. Equal after an edit that keeps
+    /// every line start, so what reads only this keeps its result.
+    fn line_index(self, db: &dyn Db) -> &LineIndex;
 }
 
 #[salsa::tracked]
@@ -100,6 +109,11 @@ impl FileExt for File {
                 .map(|lint| Diagnostic::from_report(&lint.kind, lint.range(source_map).into())),
         )
         .collect()
+    }
+
+    #[salsa::tracked(returns(ref))]
+    fn line_index(self, db: &dyn Db) -> LineIndex {
+        LineIndex::new(self.text(db))
     }
 }
 
