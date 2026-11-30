@@ -11,11 +11,13 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
-miette     = { workspace = true }
-petgraph   = { workspace = true }
-serde_json = { workspace = true }
-thiserror  = { workspace = true }
-tracing    = { workspace = true }
+fixedbitset = { workspace = true }
+la-arena    = { workspace = true }
+miette      = { workspace = true }
+petgraph    = { workspace = true }
+serde_json  = { workspace = true }
+thiserror   = { workspace = true }
+tracing     = { workspace = true }
 
 hir             = { workspace = true }
 ram_core        = { workspace = true }
@@ -23,7 +25,8 @@ ram_diagnostics = { workspace = true }
 ram_error       = { workspace = true }
 
 [dev-dependencies]
-ram_syntax = { workspace = true }
+expect-test = { workspace = true }
+ram_syntax  = { workspace = true }
 
 [features]
 default = []

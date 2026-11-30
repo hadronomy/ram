@@ -938,7 +938,10 @@ dependencies = [
 name = "hir_analysis"
 version = "0.1.0-alpha.14"
 dependencies = [
+ "expect-test",
+ "fixedbitset",
  "hir",
+ "la-arena",
  "miette",
  "petgraph",
  "ram_core",

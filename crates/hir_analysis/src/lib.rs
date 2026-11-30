@@ -49,9 +49,14 @@
 //! ```
 
 pub mod analyzers;
+pub mod cfg;
 pub mod context;
+pub mod dataflow;
 pub mod error;
 pub mod export;
+pub mod flow;
+pub mod lattice;
+pub mod ops;
 pub mod pass;
 pub mod pipeline;
 
