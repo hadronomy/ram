@@ -1,5 +1,5 @@
 # Insertion Sort
-        read 0      # Read size into R1
+        read 0      # Read the size
         store 1     # R1 will be our size decremented
         store 10    # R10 will be our permanent size
         load =0
@@ -16,7 +16,7 @@ start_load: jzero end_load   # If size is 0, we're done
         store 1
         jump start_load   # Continue until done
 # Now starts the main program
-end_load: load =2
+end_load: load =1
         store 2 # R2 will be j
 for:    load 10
         sub  2
@@ -27,8 +27,9 @@ for_condition: load  3[2]
         load  2
         sub  =1
         store 5 # R5 will be i
-while:  load  5
+while:  load  5     # while i >= 0
         jgtz  second
+        jzero second
         jump  end_while
 second: load  3[5]
         sub   4   # A[i] - key
@@ -59,7 +60,6 @@ end_for: load =0
         store 2
 print:  load  10
         sub   2 # i - size
-        debug
         jgtz  skip_condition
         jump  terminate
 skip_condition: load  3[2]
@@ -67,5 +67,6 @@ skip_condition: load  3[2]
         load  2
         add   =1
         store 2 # i++
+        jump  print
 terminate: halt
 

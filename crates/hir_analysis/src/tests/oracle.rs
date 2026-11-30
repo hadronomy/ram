@@ -58,8 +58,8 @@ fn no_run_contradicts_the_analyses() {
     for (i, text) in PROGRAMS.iter().enumerate() {
         assert!(check(&format!("program {i}"), text), "program {i} does not compile");
     }
-    // The other five examples do not compile.
-    assert_eq!(checked, 9, "the number of example programs that compile changed");
+    // The other four examples do not compile.
+    assert_eq!(checked, 10, "the number of example programs that compile changed");
 }
 
 /// Runs `text` on every input and checks each step. Returns whether the
