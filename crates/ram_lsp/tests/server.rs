@@ -262,3 +262,35 @@ fn labels_go_to_their_definition_and_list_their_uses() {
         ]
     );
 }
+
+#[test]
+fn renaming_a_label_edits_every_place_that_names_it() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "loop: LOAD 1\n  JGTZ loop\nend: HALT\n");
+    let prepared = server.request::<lsp::PrepareRenameRequest>(lsp::PrepareRenameParams {
+        text_document_position_params: at(&uri, 1, 8),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+    });
+    let Some(lsp::PrepareRenameResult::Range(range)) = prepared else {
+        panic!("a range, got {prepared:?}")
+    };
+    assert_eq!(spans([range]), ["1:7-1:11"]);
+
+    let rename = |new_name: &str| {
+        let id = server.send::<lsp::RenameRequest>(lsp::RenameParams {
+            new_name: new_name.to_owned(),
+            text_document_position_params: at(&uri, 0, 1),
+            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        });
+        server.response(&id).response_result
+    };
+    let edit: Option<lsp::WorkspaceEdit> =
+        serde_json::from_value(rename("again").unwrap()).unwrap();
+    let edits = &edit.unwrap().changes.unwrap()[&uri];
+    assert_eq!(spans(edits.iter().map(|edit| edit.range)), ["0:0-0:4", "1:7-1:11"]);
+    assert!(edits.iter().all(|edit| edit.new_text == "again"));
+
+    let refused = rename("end").unwrap_err();
+    assert_eq!(refused.code, ErrorCode::RequestFailed as i32);
+    assert_eq!(refused.message, "a label named `end` already exists");
+}

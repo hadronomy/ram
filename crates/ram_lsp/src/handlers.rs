@@ -178,3 +178,34 @@ pub(crate) fn document_highlight(
         .collect();
     Ok(Some(highlights))
 }
+
+pub(crate) fn prepare_rename(
+    snapshot: &Snapshot,
+    params: lsp::PrepareRenameParams,
+) -> Result<Option<lsp::PrepareRenameResult>> {
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let range = snapshot.analysis.prepare_rename(position)??;
+    Ok(Some(to_proto::range(snapshot.line_index(position.file)?, range).into()))
+}
+
+pub(crate) fn rename(
+    snapshot: &Snapshot,
+    params: lsp::RenameParams,
+) -> Result<Option<lsp::WorkspaceEdit>> {
+    let uri = params.text_document_position_params.text_document.uri.clone();
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let change = snapshot.analysis.rename(position, &params.new_name)??;
+    let line_index = snapshot.line_index(change.file)?;
+    let edits = change
+        .edits
+        .into_iter()
+        .map(|edit| lsp::TextEdit {
+            range: to_proto::range(line_index, edit.range),
+            new_text: edit.new_text,
+        })
+        .collect();
+    Ok(Some(lsp::WorkspaceEdit {
+        changes: Some([(uri, edits)].into()),
+        ..lsp::WorkspaceEdit::default()
+    }))
+}

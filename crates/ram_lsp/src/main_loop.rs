@@ -73,6 +73,8 @@ fn request(state: &mut State<'_>, req: Request) {
         .on::<lsp::DefinitionRequest>(handlers::definition)
         .on::<lsp::ReferencesRequest>(handlers::references)
         .on::<lsp::DocumentHighlightRequest>(handlers::document_highlight)
+        .on::<lsp::PrepareRenameRequest>(handlers::prepare_rename)
+        .on::<lsp::RenameRequest>(handlers::rename)
         .finish();
 }
 

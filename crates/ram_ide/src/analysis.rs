@@ -12,6 +12,7 @@ use crate::completion::{self, CompletionItem};
 use crate::highlight::{self, Highlight};
 use crate::navigation::{self, NavigationTarget, Reference};
 use crate::prelude::*;
+use crate::rename::{self, RenameError, SourceChange};
 
 /// The result of work that an edit, or the client, can cancel.
 pub type Cancellable<T> = Result<T, Cancelled>;
@@ -80,6 +81,23 @@ impl Analysis {
     /// The definition of the label at `position`, then every use of it.
     pub fn references(&self, position: FilePosition) -> Cancellable<Vec<Reference>> {
         self.with_db(|db| navigation::references(db, position))
+    }
+
+    /// The name a rename at `position` would change, or why it cannot.
+    pub fn prepare_rename(
+        &self,
+        position: FilePosition,
+    ) -> Cancellable<Result<TextRange, RenameError>> {
+        self.with_db(|db| rename::prepare_rename(db, position))
+    }
+
+    /// The edits that rename the label at `position` to `new_name`.
+    pub fn rename(
+        &self,
+        position: FilePosition,
+        new_name: &str,
+    ) -> Cancellable<Result<SourceChange, RenameError>> {
+        self.with_db(|db| rename::rename(db, position, new_name))
     }
 
     /// Runs `f`, and turns a cancellation into a value.

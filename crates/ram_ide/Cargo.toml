@@ -13,6 +13,7 @@ version.workspace      = true
 [dependencies]
 line-index.workspace = true
 salsa.workspace      = true
+thiserror.workspace  = true
 
 base_db.workspace         = true
 hir.workspace             = true

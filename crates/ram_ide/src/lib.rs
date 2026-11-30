@@ -28,6 +28,7 @@ mod analysis;
 mod completion;
 mod highlight;
 mod navigation;
+mod rename;
 
 pub use line_index::{TextRange, TextSize};
 
@@ -35,6 +36,7 @@ pub use crate::analysis::{Analysis, Cancellable, FilePosition};
 pub use crate::completion::{CompletionItem, CompletionKind};
 pub use crate::highlight::{Highlight, HighlightTag};
 pub use crate::navigation::{NavigationTarget, Reference, ReferenceKind};
+pub use crate::rename::{RenameError, SourceChange, TextEdit};
 
 /// Every query the tools call, in one import.
 ///

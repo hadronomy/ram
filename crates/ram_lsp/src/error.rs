@@ -16,6 +16,10 @@ pub(crate) enum Error {
 
     #[error("line {}, character {} is outside the document", .0.line, .0.character)]
     BadPosition(Position),
+
+    /// The request was valid, but the server cannot do what it asks.
+    #[error(transparent)]
+    Rename(#[from] ram_ide::RenameError),
 }
 
 pub(crate) type Result<T, E = Error> = std::result::Result<T, E>;
@@ -28,6 +32,7 @@ impl Error {
         let code = match self {
             Self::Cancelled(_) => ErrorCode::ContentModified,
             Self::NotOpen(_) | Self::BadPosition(_) => ErrorCode::InvalidParams,
+            Self::Rename(_) => ErrorCode::RequestFailed,
         };
         Response::new_err(id, code as i32, self.to_string())
     }
