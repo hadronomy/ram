@@ -9,9 +9,9 @@ use lsp_types as lsp;
 
 use crate::dispatch::{NotificationDispatcher, RequestDispatcher};
 use crate::error::ServerError;
-use crate::handlers;
 use crate::line_index::PositionEncoding;
 use crate::state::{Job, State, Task};
+use crate::{ext, handlers};
 
 /// Serves `connection` until the client asks the server to exit.
 pub(crate) fn main_loop(
@@ -77,6 +77,7 @@ fn request(state: &mut State<'_>, req: Request) {
         .on::<lsp::PrepareRenameRequest>(handlers::prepare_rename)
         .on::<lsp::RenameRequest>(handlers::rename)
         .on::<lsp::DocumentSymbolRequest>(handlers::document_symbols)
+        .on::<ext::ControlFlowGraph>(handlers::control_flow_graph)
         .finish();
 }
 

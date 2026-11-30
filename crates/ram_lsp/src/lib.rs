@@ -12,6 +12,7 @@
 mod caps;
 mod dispatch;
 mod error;
+pub mod ext;
 mod from_proto;
 mod handlers;
 mod line_index;

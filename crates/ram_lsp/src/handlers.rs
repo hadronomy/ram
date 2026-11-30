@@ -237,3 +237,11 @@ pub(crate) fn hover(snapshot: &Snapshot, params: lsp::HoverParams) -> Result<Opt
         range: Some(to_proto::range(line_index, hover.range)),
     }))
 }
+
+pub(crate) fn control_flow_graph(
+    snapshot: &Snapshot,
+    params: lsp::TextDocumentIdentifier,
+) -> Result<String> {
+    let file = snapshot.file(&params.uri)?;
+    Ok(snapshot.analysis.control_flow_graph(file)?)
+}

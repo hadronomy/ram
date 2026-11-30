@@ -203,7 +203,7 @@ graph TD
 
 Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`, which the CLI and the language server share. A source file is the only input. Each query result is memoized, and after an edit salsa computes again only the results whose inputs changed. `use ram_ide::prelude::*` brings every query into scope: `file.parse(db)`, `file.body(db)`, `file.lints(db)`, `file.program(db)` and `file.diagnostics(db)`.
 
-`ram server` runs the language server (`ram_lsp`). One main loop owns the database and applies every edit in the order the editor sent it. Requests run on worker threads, each with a snapshot of the database, and an edit cancels the snapshots that are still running. The features themselves live in `ram_ide`, on byte offsets, so the server only converts the protocol.
+`ram server` runs the language server (`ram_lsp`). One main loop owns the database and applies every edit in the order the editor sent it. Requests run on worker threads, each with a snapshot of the database, and an edit cancels the snapshots that are still running. The features themselves live in `ram_ide`, on byte offsets, so the server only converts the protocol. It offers diagnostics, semantic highlighting, completion of instructions and labels, hover with what an instruction does and the values constant propagation knows, go to definition, references, highlights and rename for labels, an outline of the labels, and the control flow graph as a Mermaid diagram through the `ram/controlFlowGraph` request.
 
 1.  **Lexer** (`ram_parser::Lexed`): Splits the source text into tokens. Each token is a kind and a start offset; no text is copied.
 

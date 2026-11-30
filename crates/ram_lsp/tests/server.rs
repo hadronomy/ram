@@ -348,3 +348,15 @@ fn hover_shows_what_an_instruction_does_and_what_it_reads() {
     );
     assert_eq!(spans([hover.range.unwrap()]), ["2:0-2:5"]);
 }
+
+#[test]
+fn the_control_flow_graph_comes_as_mermaid() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "LOAD =0\nJZERO done\nWRITE =1\ndone: HALT\n");
+    let graph = server.request::<ram_lsp::ext::ControlFlowGraph>(document(&uri));
+    assert_eq!(
+        graph,
+        "flowchart TD\n    b0[\"LOAD =0<br/>JZERO done\"]\n    b1[\"WRITE =1\"]:::unreachable\n    b2[\"HALT\"]\n    \
+         b0 -- taken --> b2\n    b0 -. otherwise .-> b1\n    b1 -.-> b2\n    classDef unreachable stroke-dasharray: 4 3\n"
+    );
+}

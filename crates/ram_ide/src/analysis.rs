@@ -111,6 +111,12 @@ impl Analysis {
         self.with_db(|db| hover::hover(db, position))
     }
 
+    /// The file's control flow graph as a Mermaid flowchart. Blocks and
+    /// edges that no run takes are dashed.
+    pub fn control_flow_graph(&self, file: File) -> Cancellable<String> {
+        self.with_db(|db| file.cfg(db).mermaid(file.body(db), file.flow(db)).to_string())
+    }
+
     /// Runs `f`, and turns a cancellation into a value.
     ///
     /// Salsa cancels by unwinding with a [`Cancelled`] payload, and this is
