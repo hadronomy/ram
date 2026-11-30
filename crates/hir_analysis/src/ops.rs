@@ -6,12 +6,14 @@
 //! where it goes. Every check reads ops, so none of them matches names.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::ops::Index;
 
 use hir::{Body, Broken, InstructionId};
 use la_arena::Arena;
 use ram_core::{
-    Action, FaultKind, InstructionSet, Mnemonic, Opcode, Operand, OperandError, Register,
+    Action, FaultKind, InstructionSet, Mnemonic, Opcode, Operand, OperandError, OperandKind,
+    Register,
 };
 
 use crate::lattice::{idx, index};
@@ -90,6 +92,13 @@ impl Cond {
             Self::Positive => acc > 0,
         }
     }
+
+    pub const fn mnemonic(self) -> Mnemonic {
+        match self {
+            Self::Zero => Mnemonic::Jzero,
+            Self::Positive => Mnemonic::Jgtz,
+        }
+    }
 }
 
 /// What one instruction does.
@@ -127,7 +136,7 @@ pub enum Invalid {
     /// The instruction set has no instruction by this name.
     Unknown,
     /// The operand does not fit the instruction.
-    Operand(OperandError),
+    Operand { error: OperandError, accepted: Accepted },
     /// The operand did not lower. Lowering or the parser reported it.
     Broken,
 }
@@ -154,17 +163,20 @@ impl Ops {
         let ops = body
             .instructions()
             .map(|(_, instruction)| {
+                let Some(opcode) = set.opcode(instruction.mnemonic.as_str()) else {
+                    return Op::Invalid(Invalid::Unknown);
+                };
                 let operand = match instruction.operand {
                     None => None,
                     Some(Ok(operand)) => Some(operand),
                     Some(Err(Broken)) => return Op::Invalid(Invalid::Broken),
                 };
-                match set.opcode(instruction.mnemonic.as_str()) {
-                    None => Op::Invalid(Invalid::Unknown),
-                    Some(opcode) => match opcode.check(operand.as_ref().map(Operand::kind)) {
-                        Err(error) => Op::Invalid(Invalid::Operand(error)),
-                        Ok(()) => resolve(opcode, operand, body, &mut registers),
-                    },
+                match opcode.check(operand.as_ref().map(Operand::kind)) {
+                    Ok(()) => resolve(opcode, operand, body, &mut registers),
+                    Err(error) => Op::Invalid(Invalid::Operand {
+                        error,
+                        accepted: Accepted { name: opcode.name(), kinds: opcode.operands() },
+                    }),
                 }
             })
             .collect();
@@ -285,5 +297,52 @@ fn place(value: Value) -> Place {
         Value::Register(slot) => Place::Register(slot),
         Value::Heap { via } => Place::Heap { via },
         Value::Immediate(_) => unreachable!("no instruction that writes takes an immediate"),
+    }
+}
+
+/// The operands an instruction takes, written as a sentence such as
+/// `STORE takes a direct, indirect or indexed operand`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Accepted {
+    pub name: &'static str,
+    pub kinds: &'static [OperandKind],
+}
+
+impl fmt::Display for Accepted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = self.name;
+        match self.kinds {
+            [] => write!(f, "{name} takes no operand"),
+            [kind] => write!(f, "{name} takes {} {kind} operand", article(*kind)),
+            [first, middle @ .., last] => {
+                write!(f, "{name} takes {} {first}", article(*first))?;
+                middle.iter().try_for_each(|kind| write!(f, ", {kind}"))?;
+                write!(f, " or {last} operand")
+            }
+        }
+    }
+}
+
+fn article(kind: OperandKind) -> &'static str {
+    match kind {
+        OperandKind::Immediate | OperandKind::Indirect | OperandKind::Indexed => "an",
+        OperandKind::Direct | OperandKind::Label => "a",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ram_core::Mnemonic;
+
+    use super::*;
+
+    #[test]
+    fn help_lists_the_accepted_operands() {
+        let help = |mnemonic: Mnemonic| {
+            Accepted { name: mnemonic.name(), kinds: mnemonic.operands() }.to_string()
+        };
+        assert_eq!(help(Mnemonic::Halt), "HALT takes no operand");
+        assert_eq!(help(Mnemonic::Jump), "JUMP takes a label operand");
+        assert_eq!(help(Mnemonic::Store), "STORE takes a direct, indirect or indexed operand");
     }
 }

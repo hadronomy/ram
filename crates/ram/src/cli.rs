@@ -73,9 +73,6 @@ pub enum Command {
         #[arg(long, short, action)]
         reprint: bool,
 
-        #[arg(long, action)]
-        show_pipeline: bool,
-
         #[arg(long, alias = "cfg", action)]
         show_cfg: bool,
 

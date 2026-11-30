@@ -92,7 +92,7 @@ The RAM CLI provides several commands:
 ram run <program-file> [--input <values>] [--memory]
 
 # Validate a RAM program
-ram validate <program-file> [--ast] [--reprint] [--show-pipeline] [--show-cfg] [--show-hir]
+ram validate <program-file> [--ast] [--reprint] [--show-cfg] [--show-hir]
 
 # Start the Language Server Protocol (LSP) server
 ram server
@@ -166,7 +166,7 @@ sequenceDiagram
     participant CST as Concrete Syntax Tree
     participant AST as Abstract Syntax Tree
     participant HIR as High-level IR
-    participant Analysis as Analysis Pipeline
+    participant Analysis as Checks
     participant VM as VM Program
     participant Execution as VM Execution
 
@@ -176,10 +176,10 @@ sequenceDiagram
     CST->>AST: Node transformation
     AST->>HIR: Lowering
 
-    HIR->>Analysis: Analyze code
-    Analysis-->>HIR: Control Flow Analysis
-    Analysis-->>HIR: Data Flow Analysis
-    Analysis-->>HIR: Instruction Validation
+    HIR->>Analysis: Resolve instructions
+    Analysis->>Analysis: Control flow graph
+    Analysis->>Analysis: Constant propagation
+    Analysis-->>HIR: Lints
 
     HIR->>VM: Generate VM program
     VM->>Execution: Execute instructions
@@ -194,19 +194,14 @@ graph TD
     C --> D[CST - Concrete Syntax Tree]
     D --> E[AST - Abstract Syntax Tree]
     E --> G[HIR - High-level Intermediate Representation]
-    G --> H[Analysis Pipeline]
-    H --> I[VM Program]
+    G --> H[Checks: ops, CFG, flow, lints]
+    G --> I[VM Program]
     I --> J[Virtual Machine Execution]
-
-    %% Additional connections
-    H -->|Control Flow Analysis| G
-    H -->|Data Flow Analysis| G
-    H -->|Instruction Validation| G
 ```
 
 ### Pipeline Stages
 
-Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`, which the CLI and the language server share. A source file is the only input. Each query result is memoized, and after an edit salsa computes again only the results whose inputs changed. `use ram_ide::prelude::*` brings every query into scope: `file.parse(db)`, `file.body(db)`, `file.program(db)` and `file.diagnostics(db)`.
+Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`, which the CLI and the language server share. A source file is the only input. Each query result is memoized, and after an edit salsa computes again only the results whose inputs changed. `use ram_ide::prelude::*` brings every query into scope: `file.parse(db)`, `file.body(db)`, `file.lints(db)`, `file.program(db)` and `file.diagnostics(db)`.
 
 1.  **Lexer** (`ram_parser::Lexed`): Splits the source text into tokens. Each token is a kind and a start offset; no text is copied.
 
@@ -218,10 +213,7 @@ Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`,
 
 5.  **HIR** (`hir::lower`): Lowers the tree to a `Body` and a `BodySourceMap`. The body holds instructions and labels in typed arenas, with every label resolved and no text positions. The source map holds the positions, and a diagnostic for each part that does not lower, so an edit that only moves code gives an equal body.
 
-6.  **Analysis Pipeline** (`hir_analysis::pipeline`): Executes a sequence of analysis passes over the HIR to validate the program's correctness and gather further insights:
-    *   **Control Flow Analysis**: Maps out the possible execution paths within the program.
-    *   **Data Flow Analysis**: Tracks the origin, movement, and usage of data throughout the code.
-    *   **Instruction Validation**: Verifies that all instructions are well-formed and used according to the language rules.
+6.  **Checks** (`hir_analysis`): Four queries, each built on the one before. `file.ops(db)` resolves each instruction against the database's instruction set, plugins included. `file.cfg(db)` groups the instructions into basic blocks. `file.flow(db)` runs conditional constant propagation to find which blocks and jumps can run. `file.lints(db)` reports unknown instructions, wrong operands, unreachable code, conditional jumps that always go one way, and loops that never reach `HALT`. The analyses share one dataflow solver, and the lints name instructions, not ranges, so an edit that only moves code reuses all four queries. `ram validate --show-cfg` draws the graph.
 
 7.  **VM Program** (`ram_vm::Program`): Translates the analyzed HIR into a format specifically designed for execution by the target virtual machine.
 

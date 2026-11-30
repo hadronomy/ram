@@ -11,7 +11,7 @@ use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
 use serde::Serialize;
 use shadow_rs::shadow;
-use tracing::{debug, error};
+use tracing::debug;
 
 use crate::cli::{Cli, Command, VersionFormat};
 use crate::color::ColorChoice;
@@ -123,7 +123,7 @@ async fn handle_command_iner(
             Cli::command().print_help().into_diagnostic()?;
             Ok::<_, Error>(ExitCode::SUCCESS)
         }
-        Command::Validate { program, ast, reprint, show_pipeline, show_cfg, show_hir } => {
+        Command::Validate { program, ast, reprint, show_cfg, show_hir } => {
             let src = std::fs::read_to_string(program.clone())
                 .into_diagnostic()
                 .wrap_err(format!("Failed to read file: {}", program))?;
@@ -150,25 +150,8 @@ async fn handle_command_iner(
             }
 
             if show_cfg {
-                // Get the control flow graph from the context
-                let analysis = ram_ide::analysis(&db, file);
-                if let Ok(context) = &analysis
-                    && let Ok(cfg) =
-                        context.get_result::<hir_analysis::analyzers::ControlFlowAnalysis>()
-                {
-                    // Convert the CFG to a mermaid diagram with detailed instruction information
-                    let mermaid = cfg.to_mermaid_with_context(context);
-                    open_mermaid(mermaid)?;
-                } else {
-                    error!("Failed to get control flow graph from context");
-                }
-            }
-
-            if show_pipeline {
-                open_mermaid(ram_ide::pipeline().export_dependency_graph(
-                    hir_analysis::ExportFormat::Mermaid,
-                    &Default::default(),
-                ))?;
+                let mermaid = file.cfg(&db).mermaid(file.body(&db), file.flow(&db));
+                open_mermaid(mermaid.to_string())?;
             }
 
             Ok::<_, Error>(ExitCode::SUCCESS)

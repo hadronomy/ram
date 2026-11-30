@@ -9,12 +9,14 @@
 //! blocks, and recursion on it could overflow the stack of a language server
 //! thread.
 
+use std::fmt;
 use std::ops::Index;
 
 use fixedbitset::FixedBitSet;
-use hir::{Instruction, InstructionId};
+use hir::{Body, Instruction, InstructionId};
 use la_arena::{Arena, Idx, IdxRange};
 
+use crate::flow::Flow;
 use crate::lattice::{idx, index};
 use crate::ops::{Cond, Op, Ops};
 
@@ -213,6 +215,60 @@ impl Cfg {
             components.push(component);
         }
         components
+    }
+}
+
+impl Cfg {
+    /// The graph as a Mermaid flowchart: a node per block with its
+    /// instructions, and dashed lines for the blocks and edges no run takes.
+    pub fn mermaid<'a>(&'a self, body: &'a Body, flow: &'a Flow) -> impl fmt::Display + use<'a> {
+        let node = |target: Target| match target {
+            Target::Block(block) => format!("b{}", index(block)),
+            // `end` is a Mermaid keyword.
+            Target::End => "exit".to_owned(),
+        };
+        fmt::from_fn(move |f| {
+            writeln!(f, "flowchart TD")?;
+            for (block, data) in self.blocks() {
+                let text: Vec<String> = data
+                    .instructions
+                    .clone()
+                    .map(|id| body.display_instruction(id).to_string().replace('"', "#quot;"))
+                    .collect();
+                let class = if flow.reaches(block) { "" } else { ":::unreachable" };
+                writeln!(
+                    f,
+                    "    {}[\"{}\"]{class}",
+                    node(Target::Block(block)),
+                    text.join("<br/>")
+                )?;
+            }
+            let mut ends = false;
+            for (block, data) in self.blocks() {
+                let edges = match data.terminator {
+                    Terminator::Halt => [None, None],
+                    Terminator::Goto(to) => [Some((to, "")), None],
+                    Terminator::Branch { taken, otherwise, .. } => {
+                        [Some((taken, "taken")), Some((otherwise, "otherwise"))]
+                    }
+                };
+                for (to, label) in edges.into_iter().flatten() {
+                    let runs = flow.targets(self, block).any(|target| target == to);
+                    let arrow = match (runs, label) {
+                        (true, "") => "-->".to_owned(),
+                        (true, label) => format!("-- {label} -->"),
+                        (false, "") => "-.->".to_owned(),
+                        (false, label) => format!("-. {label} .->"),
+                    };
+                    writeln!(f, "    {} {arrow} {}", node(Target::Block(block)), node(to))?;
+                    ends |= to == Target::End;
+                }
+            }
+            if ends {
+                writeln!(f, "    exit([end of program])")?;
+            }
+            writeln!(f, "    classDef unreachable stroke-dasharray: 4 3")
+        })
     }
 }
 

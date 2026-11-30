@@ -19,11 +19,7 @@ use std::sync::Arc;
 
 use base_db::{Db, File};
 use hir::FileExt as _;
-use hir_analysis::analyzers::{
-    ConstantPropagationAnalysis, ControlFlowAnalysis, ControlFlowOptimizer, DataFlowAnalysis,
-    InstructionValidationAnalysis,
-};
-use hir_analysis::{AnalysisContext, AnalysisError, AnalysisPipeline};
+use hir_analysis::FileExt as _;
 use ram_core::InstructionSet;
 use ram_diagnostics::Diagnostic;
 
@@ -34,6 +30,7 @@ use ram_diagnostics::Diagnostic;
 pub mod prelude {
     pub use base_db::{Db, File};
     pub use hir::FileExt as _;
+    pub use hir_analysis::FileExt as _;
     pub use ram_vm::FileExt as _;
     pub use salsa::Setter as _;
 
@@ -82,52 +79,28 @@ mod sealed {
 /// The queries of a file that the tools report from.
 pub trait FileExt: sealed::Sealed {
     /// Everything wrong with the file: syntax errors, then the parts that did
-    /// not lower, then what the analysis passes found.
+    /// not lower, then what the checks found, each group in source order.
     fn diagnostics(self, db: &dyn Db) -> &[Diagnostic];
 }
 
 #[salsa::tracked]
 impl FileExt for File {
+    // After an edit that only moves code, the lints are equal and this only
+    // looks up their new ranges.
     #[salsa::tracked(returns(deref))]
     fn diagnostics(self, db: &dyn Db) -> Vec<Diagnostic> {
-        let parse = self.parse(db);
-        let mut all: Vec<Diagnostic> = iter::chain(
-            parse.errors().iter().map(Diagnostic::from),
-            self.source_map(db).diagnostics().iter().map(Diagnostic::from),
+        let source_map = self.source_map(db);
+        iter::chain(
+            self.parse(db).errors().iter().map(Diagnostic::from),
+            source_map.diagnostics().iter().map(Diagnostic::from),
         )
-        .collect();
-        match analysis(db, self) {
-            Ok(context) => all.extend(context.diagnostics().iter().cloned()),
-            Err(error) => all.push(Diagnostic::error(
-                format!("Analysis failed: {error}"),
-                "Check your program for semantic errors",
-                parse.syntax().text_range().into(),
-            )),
-        }
-        all
+        .chain(
+            self.lints(db)
+                .iter()
+                .map(|lint| Diagnostic::from_report(&lint.kind, lint.range(source_map).into())),
+        )
+        .collect()
     }
-}
-
-/// The analysis passes every tool runs, in dependency order.
-pub fn pipeline() -> AnalysisPipeline {
-    let mut pipeline = AnalysisPipeline::new();
-    let registered = [
-        pipeline.register::<InstructionValidationAnalysis>(),
-        pipeline.register::<ControlFlowAnalysis>(),
-        pipeline.register::<DataFlowAnalysis>(),
-        pipeline.register::<ConstantPropagationAnalysis>(),
-        pipeline.register::<ControlFlowOptimizer>(),
-    ];
-    for result in registered {
-        result.expect("each pass is registered once, after the passes it depends on");
-    }
-    pipeline
-}
-
-/// Runs [`pipeline`] on the file's body, for the tools that show what the
-/// passes computed, such as the control flow graph.
-pub fn analysis(db: &dyn Db, file: File) -> Result<AnalysisContext, AnalysisError> {
-    pipeline().analyze(Arc::clone(file.body(db)), Arc::clone(file.source_map(db)))
 }
 
 #[cfg(test)]

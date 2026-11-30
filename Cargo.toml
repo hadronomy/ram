@@ -29,7 +29,6 @@ miette             = "7.6.0"
 num-traits         = "0.2.19"
 open               = "5.4.5"
 owo-colors         = "4.4.0"
-petgraph           = "0.8.3"
 salsa              = "0.28.6"
 shadow-rs          = "2.0.0"
 syntect            = { version = "5.3.0", features = ["default-fancy"] }

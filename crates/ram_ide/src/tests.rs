@@ -59,8 +59,8 @@ fn moving_code_stops_at_the_body() {
             File::parse_(Id(0))
             body_with_source_map(Id(0))
             File::body_(Id(0))
-            File::diagnostics_(Id(0))
             File::source_map_(Id(0))
+            File::diagnostics_(Id(0))
         "#]],
     );
 }
@@ -75,8 +75,12 @@ fn changing_an_operand_compiles_again() {
             body_with_source_map(Id(0))
             File::body_(Id(0))
             File::program_(Id(0))
-            File::diagnostics_(Id(0))
             File::source_map_(Id(0))
+            File::diagnostics_(Id(0))
+            File::lints_(Id(0))
+            File::ops_(Id(0))
+            File::cfg_(Id(0))
+            File::flow_(Id(0))
         "#]],
     );
 }

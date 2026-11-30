@@ -1,0 +1,201 @@
+//! What the checks find, with instruction ids instead of ranges.
+//!
+//! A [`Lint`] names the instructions it is about. Ranges come from the source
+//! map at the last step, so the lints of a body stay equal when code only
+//! moves, and salsa reuses them.
+
+use hir::{Body, BodySourceMap, InstructionId, Name};
+use ram_core::{Mnemonic, OperandError};
+use ram_syntax::TextRange;
+
+use crate::cfg::{BlockId, Cfg};
+use crate::flow::Flow;
+use crate::lattice::index;
+use crate::ops::{Accepted, Invalid, Op, Ops};
+
+/// One finding of the checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lint {
+    pub kind: LintKind,
+    pub at: Anchor,
+}
+
+/// The instructions a lint is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Anchor {
+    Instruction(InstructionId),
+    /// A run of instructions in source order, both ends included.
+    Run {
+        first: InstructionId,
+        last: InstructionId,
+    },
+}
+
+impl Anchor {
+    fn first(self) -> InstructionId {
+        match self {
+            Self::Instruction(id) | Self::Run { first: id, .. } => id,
+        }
+    }
+}
+
+impl Lint {
+    /// Where the lint is in the text.
+    pub fn range(&self, source_map: &BodySourceMap) -> TextRange {
+        match self.at {
+            Anchor::Instruction(id) => source_map[id].range(),
+            Anchor::Run { first, last } => {
+                source_map[first].range().cover(source_map[last].range())
+            }
+        }
+    }
+}
+
+/// What a lint found. The messages, levels and help texts live on the
+/// variants, so each has one place in the source.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+pub enum LintKind {
+    #[error("unknown instruction `{name}`")]
+    #[diagnostic(
+        code(ram::lint::unknown_instruction),
+        help("use one of the instructions the language defines")
+    )]
+    UnknownInstruction { name: Name },
+
+    #[error("{error}")]
+    #[diagnostic(code(ram::lint::wrong_operand), help("{accepted}"))]
+    WrongOperand { error: OperandError, accepted: Accepted },
+
+    #[error("unreachable code")]
+    #[diagnostic(
+        code(ram::lint::unreachable),
+        severity(Warning),
+        help("no run of the program reaches these instructions")
+    )]
+    Unreachable,
+
+    #[error("this {mnemonic} always jumps")]
+    #[diagnostic(
+        code(ram::lint::jump_always_taken),
+        severity(Advice),
+        help("the accumulator always holds {acc} here")
+    )]
+    JumpAlwaysTaken { mnemonic: Mnemonic, acc: i64 },
+
+    #[error("this {mnemonic} never jumps")]
+    #[diagnostic(
+        code(ram::lint::jump_never_taken),
+        severity(Advice),
+        help("the accumulator always holds {acc} here")
+    )]
+    JumpNeverTaken { mnemonic: Mnemonic, acc: i64 },
+
+    #[error("this loop never reaches HALT")]
+    #[diagnostic(
+        code(ram::lint::endless_loop),
+        severity(Warning),
+        help(
+            "no path out of the loop reaches HALT or the end of the program, so only a fault can stop the run"
+        )
+    )]
+    EndlessLoop,
+}
+
+/// Every lint of a body, in source order.
+pub fn lints(body: &Body, ops: &Ops, cfg: &Cfg, flow: &Flow) -> Vec<Lint> {
+    let mut lints = Vec::new();
+    invalid(body, ops, &mut lints);
+    unreachable(cfg, flow, &mut lints);
+    decided_jumps(ops, cfg, flow, &mut lints);
+    endless_loops(cfg, flow, &mut lints);
+    // Stable, so at one instruction the order above holds.
+    lints.sort_by_key(|lint| index(lint.at.first()));
+    lints
+}
+
+fn invalid(body: &Body, ops: &Ops, lints: &mut Vec<Lint>) {
+    for (id, op) in ops.iter() {
+        let kind = match op {
+            Op::Invalid(Invalid::Unknown) => {
+                LintKind::UnknownInstruction { name: body[id].mnemonic.clone() }
+            }
+            Op::Invalid(Invalid::Operand { error, accepted }) => {
+                LintKind::WrongOperand { error, accepted }
+            }
+            // A broken operand was reported by lowering or the parser.
+            _ => continue,
+        };
+        lints.push(Lint { kind, at: Anchor::Instruction(id) });
+    }
+}
+
+/// One lint for each run of instructions that no run of the program
+/// reaches.
+fn unreachable(cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
+    let mut run: Option<(InstructionId, InstructionId)> = None;
+    for (block, data) in cfg.blocks() {
+        if flow.reaches(block) {
+            if let Some((first, last)) = run.take() {
+                lints.push(Lint { kind: LintKind::Unreachable, at: Anchor::Run { first, last } });
+            }
+            continue;
+        }
+        let (first, last) = (data.instructions.start(), last(data));
+        run = Some(run.map_or((first, last), |(start, _)| (start, last)));
+    }
+    if let Some((first, last)) = run {
+        lints.push(Lint { kind: LintKind::Unreachable, at: Anchor::Run { first, last } });
+    }
+}
+
+/// Conditional jumps that always go one way.
+fn decided_jumps(ops: &Ops, cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
+    for (block, data) in cfg.blocks() {
+        let Some(decision) = flow.decision(block) else { continue };
+        let jump = last(data);
+        let Op::Jump { when: Some(cond), .. } = ops[jump] else { continue };
+        let mnemonic = cond.mnemonic();
+        let acc = decision.acc;
+        let kind = if decision.taken {
+            LintKind::JumpAlwaysTaken { mnemonic, acc }
+        } else {
+            LintKind::JumpNeverTaken { mnemonic, acc }
+        };
+        lints.push(Lint { kind, at: Anchor::Instruction(jump) });
+    }
+}
+
+/// Loops that no run can leave: components of the open edges with a cycle,
+/// no edge out, and no block that can end the run. The lint goes on the
+/// block a run enters the loop at first.
+fn endless_loops(cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
+    let open = |from: BlockId, to: BlockId| flow.is_open(cfg, from, to);
+    let mut member = vec![false; cfg.len()];
+    let mut rank = vec![usize::MAX; cfg.len()];
+    for (r, &block) in cfg.reverse_postorder().iter().enumerate() {
+        rank[index(block)] = r;
+    }
+    for component in cfg.components(open) {
+        component.iter().for_each(|&block| member[index(block)] = true);
+        let cyclic = component.len() > 1 || open(component[0], component[0]);
+        let trapped = component.iter().all(|&block| {
+            !flow.halts_in(cfg, block)
+                && cfg.successors(block).all(|to| !open(block, to) || member[index(to)])
+        });
+        if cyclic && trapped {
+            let head = *component
+                .iter()
+                .min_by_key(|&&block| rank[index(block)])
+                .expect("a component has a block");
+            lints.push(Lint {
+                kind: LintKind::EndlessLoop,
+                at: Anchor::Instruction(cfg[head].instructions.start()),
+            });
+        }
+        component.iter().for_each(|&block| member[index(block)] = false);
+    }
+}
+
+fn last(block: &crate::cfg::Block) -> InstructionId {
+    block.instructions.clone().next_back().expect("a block has an instruction")
+}

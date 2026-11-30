@@ -84,6 +84,15 @@ fn read(registers: &[Flat<i64>], value: Value) -> Flat<i64> {
     }
 }
 
+/// A conditional jump that always goes one way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Decision {
+    /// Whether the jump is always taken.
+    pub taken: bool,
+    /// The accumulator the condition always sees.
+    pub acc: i64,
+}
+
 /// What can run, from the fixpoint of [`Constants`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct Flow {
@@ -92,9 +101,8 @@ pub struct Flow {
     /// The blocks a run can leave through their terminator. A block a run
     /// enters but never leaves ends in a certain fault.
     leaves: IdxSet<crate::cfg::Block>,
-    /// The conditional jumps in reachable blocks that always go one way:
-    /// `true` when the jump is always taken.
-    decided: ArenaMap<BlockId, bool>,
+    /// The conditional jumps in reachable blocks that always go one way.
+    decided: ArenaMap<BlockId, Decision>,
     /// The instructions a run reaches that always fault, and why.
     faults: Vec<(InstructionId, FaultKind)>,
 }
@@ -126,9 +134,10 @@ impl Flow {
             }
             leaves.insert(block);
             if let Terminator::Branch { cond, .. } = data.terminator
-                && let Some(taken) = constants.branch(cond, &end)
+                && let Reachable::Yes(registers) = &end
+                && let Some(acc) = registers[index(ACC)].known()
             {
-                decided.insert(block, taken);
+                decided.insert(block, Decision { taken: cond.holds(acc), acc });
             }
         }
 
@@ -153,6 +162,11 @@ impl Flow {
     /// Whether a conditional jump that ends `block` always goes one way:
     /// `Some(true)` when it is always taken.
     pub fn decided(&self, block: BlockId) -> Option<bool> {
+        self.decision(block).map(|decision| decision.taken)
+    }
+
+    /// The conditional jump that ends `block`, when it always goes one way.
+    pub fn decision(&self, block: BlockId) -> Option<Decision> {
         self.decided.get(block).copied()
     }
 

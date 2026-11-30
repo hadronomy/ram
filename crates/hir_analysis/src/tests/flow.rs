@@ -361,3 +361,28 @@ fn components_follow_only_open_edges() {
     assert!(flow.is_open(&cfg, lp, lp));
     assert!(!flow.halts_in(&cfg, lp));
 }
+
+#[test]
+fn the_graph_draws_as_mermaid() {
+    let (body, ops, cfg) = lower(
+        "        LOAD =0
+                 JZERO done
+                 WRITE =1
+                 JUMP done
+         done:
+        ",
+        &InstructionSet::standard(),
+    );
+    let flow = Flow::new(&cfg, &ops);
+    expect![[r#"
+        flowchart TD
+            b0["LOAD =0<br/>JZERO done"]
+            b1["WRITE =1<br/>JUMP done"]:::unreachable
+            b0 -- taken --> exit
+            b0 -. otherwise .-> b1
+            b1 -.-> exit
+            exit([end of program])
+            classDef unreachable stroke-dasharray: 4 3
+    "#]]
+    .assert_eq(&cfg.mermaid(&body, &flow).to_string());
+}

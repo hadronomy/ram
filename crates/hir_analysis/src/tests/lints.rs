@@ -1,0 +1,169 @@
+//! What each check reports, on small programs.
+#![expect(
+    clippy::needless_raw_string_hashes,
+    reason = "expect-test writes every snapshot as a raw string with hashes"
+)]
+
+use std::fmt::Write as _;
+
+use expect_test::{Expect, expect};
+use miette::Diagnostic as _;
+use ram_core::InstructionSet;
+
+use crate::cfg::Cfg;
+use crate::flow::Flow;
+use crate::lints::lints;
+use crate::ops::Ops;
+
+/// One line per lint: the lines it covers, its level, message and help.
+fn check(text: &str, expect: &Expect) {
+    let (body, source_map) = hir::lower(ram_syntax::parse(text).tree());
+    let ops = Ops::new(&body, &InstructionSet::standard());
+    let cfg = Cfg::new(&ops);
+    let flow = Flow::new(&cfg, &ops);
+    let line = |offset: usize| text[..offset].matches('\n').count() + 1;
+    let mut out = String::new();
+    for lint in lints(&body, &ops, &cfg, &flow) {
+        let range = lint.range(&source_map);
+        let (first, last) = (line(range.start().into()), line(usize::from(range.end())));
+        let lines = if first == last { format!("{first}") } else { format!("{first}-{last}") };
+        let level = match lint.kind.severity() {
+            Some(miette::Severity::Advice) => "advice",
+            Some(miette::Severity::Warning) => "warning",
+            Some(miette::Severity::Error) | None => "error",
+        };
+        let help = lint.kind.help().map_or_default(|help| help.to_string());
+        writeln!(out, "{lines}: {level}: {} ({help})", lint.kind).unwrap();
+    }
+    expect.assert_eq(&out);
+}
+
+#[test]
+fn unknown_instructions_and_wrong_operands() {
+    check(
+        "FROB 1\nSTORE =2\nHALT 3\nJUMP\nHALT\n",
+        &expect![[r#"
+            1: error: unknown instruction `FROB` (use one of the instructions the language defines)
+            2: error: STORE does not take immediate operands (STORE takes a direct, indirect or indexed operand)
+            3: error: HALT takes no operand (HALT takes no operand)
+            4: error: JUMP needs an operand (JUMP takes a label operand)
+        "#]],
+    );
+}
+
+#[test]
+fn broken_operands_are_not_reported_twice() {
+    check("LOAD nowhere\nHALT\n", &expect![""]);
+    // The name is wrong whatever the operand is.
+    check(
+        "FROB nowhere\nHALT\n",
+        &expect![[r#"
+            1: error: unknown instruction `FROB` (use one of the instructions the language defines)
+        "#]],
+    );
+}
+
+#[test]
+fn code_after_a_jump_is_unreachable_in_one_run() {
+    check(
+        "        JUMP end
+                 LOAD =1
+                 WRITE 1
+         end:    HALT
+        ",
+        &expect![[r#"
+            2-3: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+}
+
+#[test]
+fn a_jump_that_always_goes_one_way() {
+    check(
+        "        LOAD =0
+                 JZERO skip
+                 WRITE =1
+         skip:   JGTZ skip
+                 HALT
+        ",
+        &expect![[r#"
+            2: advice: this JZERO always jumps (the accumulator always holds 0 here)
+            3: warning: unreachable code (no run of the program reaches these instructions)
+            4: advice: this JGTZ never jumps (the accumulator always holds 0 here)
+        "#]],
+    );
+}
+
+#[test]
+fn a_jump_that_depends_on_input_is_quiet() {
+    check(
+        "        READ 0
+                 JZERO skip
+                 WRITE =1
+         skip:   HALT
+        ",
+        &expect![""],
+    );
+}
+
+#[test]
+fn a_loop_with_no_way_out() {
+    check(
+        "        READ 1
+         loop:   LOAD 1
+                 WRITE 1
+                 JUMP loop
+                 HALT
+        ",
+        &expect![[r#"
+            2: warning: this loop never reaches HALT (no path out of the loop reaches HALT or the end of the program, so only a fault can stop the run)
+            5: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+}
+
+#[test]
+fn a_loop_whose_exit_never_runs() {
+    check(
+        "        LOAD =1
+         loop:   JGTZ loop
+                 HALT
+        ",
+        &expect![[r#"
+            2: advice: this JGTZ always jumps (the accumulator always holds 1 here)
+            2: warning: this loop never reaches HALT (no path out of the loop reaches HALT or the end of the program, so only a fault can stop the run)
+            3: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+}
+
+#[test]
+fn a_loop_that_counts_down_ends() {
+    check(
+        "        READ 1
+         loop:   LOAD 1
+                 SUB =1
+                 STORE 1
+                 JGTZ loop
+                 HALT
+        ",
+        &expect![""],
+    );
+}
+
+#[test]
+fn only_the_loop_a_run_cannot_leave_is_reported() {
+    // The first loop can leave into the second, which nothing leaves.
+    check(
+        "        READ 1
+         outer:  LOAD 1
+                 JZERO inner
+                 JUMP outer
+         inner:  WRITE 1
+                 JUMP inner
+        ",
+        &expect![[r#"
+            5: warning: this loop never reaches HALT (no path out of the loop reaches HALT or the end of the program, so only a fault can stop the run)
+        "#]],
+    );
+}

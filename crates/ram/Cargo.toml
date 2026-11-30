@@ -47,7 +47,6 @@ walkdir            = { workspace = true }
 base64          = { workspace = true }
 flate2          = { workspace = true }
 hir             = { workspace = true }
-hir_analysis    = { workspace = true }
 open            = { workspace = true }
 ram_core        = { workspace = true }
 ram_diagnostics = { workspace = true }

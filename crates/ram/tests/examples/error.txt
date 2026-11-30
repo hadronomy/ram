@@ -61,8 +61,8 @@ Error:
     ·            ╰── here
     ╰────
 
-Warning: 
-  ⚠ Warning: Unreachable code
+Error: 
+  × Error: unknown instruction `HEYHEY`
     ╭─[input.ram:17:3]
  16 │ 
  17 │   heyhey pepe
@@ -70,8 +70,8 @@ Warning:
     ·        ╰── here
     ╰────
 
-Error: 
-  × Error: unknown instruction `HEYHEY`
+Warning: 
+  ⚠ Warning: unreachable code
     ╭─[input.ram:17:3]
  16 │ 
  17 │   heyhey pepe
