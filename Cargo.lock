@@ -931,6 +931,7 @@ dependencies = [
  "miette",
  "ram_core",
  "ram_syntax",
+ "ram_vm",
  "salsa",
  "thiserror 2.0.21",
 ]
