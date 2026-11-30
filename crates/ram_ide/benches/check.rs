@@ -51,17 +51,31 @@ fn check(c: &mut Criterion) {
         });
     });
 
-    // The analysis passes still grow faster than the file, so this one stays
-    // small until they become queries of their own.
-    let small = program(250);
+    // A full check: parse, lower, every analysis, and the ranges of what they
+    // find. Its time must grow with the file and no faster.
     let mut group = c.benchmark_group("diagnostics");
-    group.sample_size(10);
-    group.bench_function("check 2 000 lines", |b| {
-        b.iter_batched(
-            || fresh(&small),
-            |(db, file)| file.diagnostics(&db).len(),
-            BatchSize::LargeInput,
-        );
+    for (blocks, lines) in [(250, "2 000"), (1000, "8 000"), (3000, "24 000")] {
+        let text = program(blocks);
+        group.bench_function(format!("check {lines} lines"), |b| {
+            b.iter_batched(
+                || fresh(&text),
+                |(db, file)| file.diagnostics(&db).len(),
+                BatchSize::LargeInput,
+            );
+        });
+    }
+
+    // After a move, the analyses are reused and only the ranges are looked
+    // up again.
+    let (mut db, file) = fresh(&large);
+    let _ = file.diagnostics(&db);
+    let mut down = false;
+    group.bench_function("check 24 000 lines again after moving them", |b| {
+        b.iter(|| {
+            down = !down;
+            file.set_text(&mut db).to(if down { moved.clone() } else { large.clone() });
+            black_box(file.diagnostics(&db).len())
+        });
     });
     group.finish();
 }
