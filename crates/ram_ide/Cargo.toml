@@ -19,6 +19,7 @@ hir.workspace             = true
 hir_analysis.workspace    = true
 ram_core.workspace        = true
 ram_diagnostics.workspace = true
+ram_syntax.workspace      = true
 ram_vm.workspace          = true
 
 [dev-dependencies]

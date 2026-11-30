@@ -16,6 +16,7 @@ version      = "0.1.0-alpha.14"
 anstream           = "1.0.0"
 base64             = { version = "0.23.1", default-features = false, features = ["std"] }
 clap               = { version = "4.6.10", features = ["derive", "env", "string", "wrap_help"] }
+crossbeam-channel  = "0.5.17"
 cstree             = "0.14.0"
 dashmap            = "6.2.1"
 drop_bomb          = "0.1.5"
@@ -26,6 +27,8 @@ human-panic        = "2.0.8"
 jiff               = { version = "1.0.3", default-features = false, features = ["std"] }
 la-arena           = "0.3.1"
 line-index         = "0.1.2"
+lsp-server         = "0.10.0"
+lsp-types          = { package = "gen-lsp-types", version = "0.11.0" }
 miette             = "7.6.0"
 num-traits         = "0.2.19"
 open               = "5.4.5"
@@ -36,8 +39,6 @@ syntect            = { version = "5.3.0", features = ["default-fancy"] }
 tempfile           = "3.27.0"
 textwrap           = "0.16.4"
 thiserror          = "2.0.21"
-tokio              = "1.54.1"
-tokio-util         = { version = "0.7.20", features = ["codec", "compat"] }
 tracing            = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 walkdir            = "2.5.1"
@@ -48,9 +49,6 @@ serde_derive = "1.0.229"
 serde_json   = "1.0.154"
 taplo        = "0.14.0"
 toml         = "1.2.3"
-
-# Tower crates
-tower-lsp-server = "0.23.0"
 
 
 # Dev

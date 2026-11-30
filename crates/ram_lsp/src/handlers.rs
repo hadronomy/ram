@@ -1,0 +1,124 @@
+//! What the server does for each request and notification.
+//!
+//! A request handler converts the protocol in, asks `ram_ide`, and converts
+//! the answer out. It runs on a worker with a snapshot. A notification
+//! handler changes the state, on the main loop.
+#![expect(
+    clippy::needless_pass_by_value,
+    clippy::unnecessary_wraps,
+    reason = "every handler has the signature its dispatcher takes"
+)]
+
+use lsp_server::RequestId;
+use lsp_types::{self as lsp, Uri};
+
+use crate::error::Result;
+use crate::state::{Snapshot, State, Task};
+use crate::{from_proto, to_proto};
+
+pub(crate) fn did_open(
+    state: &mut State<'_>,
+    params: lsp::DidOpenTextDocumentParams,
+) -> Result<()> {
+    let document = params.text_document;
+    state.open(document.uri.clone(), document.version, document.text);
+    publish_diagnostics(state, document.uri);
+    Ok(())
+}
+
+pub(crate) fn did_change(
+    state: &mut State<'_>,
+    params: lsp::DidChangeTextDocumentParams,
+) -> Result<()> {
+    let document = params.text_document;
+    let uri = document.text_document_identifier.uri;
+    state.change(&uri, document.version, params.content_changes)?;
+    publish_diagnostics(state, uri);
+    Ok(())
+}
+
+pub(crate) fn did_close(
+    state: &mut State<'_>,
+    params: lsp::DidCloseTextDocumentParams,
+) -> Result<()> {
+    let uri = params.text_document.uri;
+    state.close(&uri);
+    // The editor keeps the last diagnostics it got until it gets new ones.
+    state.notify::<lsp::PublishDiagnosticsNotification>(lsp::PublishDiagnosticsParams {
+        uri,
+        version: None,
+        diagnostics: Vec::new(),
+    });
+    Ok(())
+}
+
+pub(crate) fn cancel(state: &mut State<'_>, params: lsp::CancelParams) -> Result<()> {
+    let id = match params.id {
+        lsp::Id::Int(id) => RequestId::from(id),
+        lsp::Id::String(id) => RequestId::from(id),
+    };
+    state.cancel(id);
+    Ok(())
+}
+
+/// Checks the document on a worker and pushes what it finds. The next edit
+/// cancels the check, and the main loop drops a result for an older version.
+fn publish_diagnostics(state: &State<'_>, uri: Uri) {
+    let snapshot = state.snapshot();
+    let tasks = state.tasks();
+    state.spawn(move || {
+        let diagnostics = check(&snapshot, uri);
+        drop(snapshot);
+        // A cancelled check has nothing to say: the edit that cancelled it
+        // scheduled the next one.
+        if let Ok(params) = diagnostics {
+            let _ = tasks.send(Task::Diagnostics(params));
+        }
+    });
+}
+
+fn check(snapshot: &Snapshot, uri: Uri) -> Result<lsp::PublishDiagnosticsParams> {
+    let document = snapshot.document(&uri)?;
+    let line_index = snapshot.line_index(document.file)?;
+    let diagnostics = snapshot.analysis.diagnostics(document.file)?;
+    let diagnostics = diagnostics.iter().map(|it| to_proto::diagnostic(line_index, it)).collect();
+    Ok(lsp::PublishDiagnosticsParams { uri, version: Some(document.version), diagnostics })
+}
+
+/// Publishes diagnostics a worker computed, unless the document changed or
+/// closed since.
+pub(crate) fn diagnostics_ready(state: &State<'_>, params: lsp::PublishDiagnosticsParams) {
+    let current = state.document(&params.uri).map(|document| document.version);
+    if current.is_some() && current == params.version {
+        state.notify::<lsp::PublishDiagnosticsNotification>(params);
+    }
+}
+
+pub(crate) fn semantic_tokens(
+    snapshot: &Snapshot,
+    params: lsp::SemanticTokensParams,
+) -> Result<Option<lsp::SemanticTokens>> {
+    let file = snapshot.file(&params.text_document.uri)?;
+    let highlights = snapshot.analysis.highlight(file, None)?;
+    Ok(Some(to_proto::semantic_tokens(snapshot.line_index(file)?, &highlights)))
+}
+
+pub(crate) fn semantic_tokens_range(
+    snapshot: &Snapshot,
+    params: lsp::SemanticTokensRangeParams,
+) -> Result<Option<lsp::SemanticTokens>> {
+    let file = snapshot.file(&params.text_document.uri)?;
+    let line_index = snapshot.line_index(file)?;
+    let range = from_proto::text_range(line_index, params.range)?;
+    let highlights = snapshot.analysis.highlight(file, Some(range))?;
+    Ok(Some(to_proto::semantic_tokens(line_index, &highlights)))
+}
+
+pub(crate) fn completion(
+    snapshot: &Snapshot,
+    params: lsp::CompletionParams,
+) -> Result<Option<lsp::CompletionResponse>> {
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let items = snapshot.analysis.completions(position)?;
+    Ok(Some(items.into_iter().map(to_proto::completion_item).collect::<Vec<_>>().into()))
+}

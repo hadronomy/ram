@@ -46,7 +46,7 @@ shadow!(build);
 ///
 /// Returns an error if initialization fails or if command execution fails.
 /// Special handling is provided for --version flags.
-pub async fn main<Args, T>(args: Args) -> Result<ExitCode>
+pub fn main<Args, T>(args: Args) -> Result<ExitCode>
 where
     Args: Iterator<Item = T>,
     T: Into<OsString> + Clone,
@@ -67,7 +67,7 @@ where
             if err.kind() == clap::error::ErrorKind::DisplayVersion {
                 // Create a default CLI and run the version command
                 let default_cli = Cli::parse_from(["ram", "version"]);
-                return handle_command(default_cli, &tracing_controls).await;
+                return handle_command(default_cli, &tracing_controls);
             } else {
                 // For all other errors, just exit with the error
                 err.exit();
@@ -89,10 +89,10 @@ where
     }))
     .map_err(|err| Error::SetupError(err.into()))?;
 
-    handle_command(cli, &tracing_controls).await
+    handle_command(cli, &tracing_controls)
 }
 
-async fn handle_command(cli: Cli, tracing_controls: &TracingControls) -> Result<ExitCode> {
+fn handle_command(cli: Cli, tracing_controls: &TracingControls) -> Result<ExitCode> {
     tracing_controls.update_from_cli(&cli);
 
     if cli.top_level.version.is_some() {
@@ -100,14 +100,13 @@ async fn handle_command(cli: Cli, tracing_controls: &TracingControls) -> Result<
             cli.top_level.global_args,
             Box::new(Command::Version { output_format: VersionFormat::Text }),
             tracing_controls,
-        )
-        .await;
+        );
     }
 
-    handle_command_iner(cli.top_level.global_args, cli.command, tracing_controls).await
+    handle_command_iner(cli.top_level.global_args, cli.command, tracing_controls)
 }
 
-async fn handle_command_iner(
+fn handle_command_iner(
     global_args: Box<cli::GlobalArgs>,
     command: Box<Command>,
     tracing_controls: &TracingControls,
@@ -165,7 +164,7 @@ async fn handle_command_iner(
         Command::Server => {
             tracing_controls.set_stdout_enabled(false);
             ram_lsp::run()
-                .await
+                .into_diagnostic()
                 .wrap_err("Failed to run LSP server")
                 .map(|_| ExitCode::SUCCESS)
                 .map_err(Error::LspError)

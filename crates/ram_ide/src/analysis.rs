@@ -3,11 +3,13 @@
 use std::panic::AssertUnwindSafe;
 
 use base_db::File;
-use line_index::{LineIndex, TextSize};
+use line_index::{LineIndex, TextRange, TextSize};
 use ram_diagnostics::Diagnostic;
 use salsa::{CancellationToken, Cancelled, Database as _};
 
 use crate::RootDatabase;
+use crate::completion::{self, CompletionItem};
+use crate::highlight::{self, Highlight};
 use crate::prelude::*;
 
 /// The result of work that an edit, or the client, can cancel.
@@ -57,6 +59,16 @@ impl Analysis {
     /// Everything wrong with the file.
     pub fn diagnostics(&self, file: File) -> Cancellable<&[Diagnostic]> {
         self.with_db(|db| file.diagnostics(db))
+    }
+
+    /// The tokens to color, all of them or those that overlap `range`.
+    pub fn highlight(&self, file: File, range: Option<TextRange>) -> Cancellable<Vec<Highlight>> {
+        self.with_db(|db| highlight::highlight(file.parse(db).tree(), range))
+    }
+
+    /// What the user can type at `position`.
+    pub fn completions(&self, position: FilePosition) -> Cancellable<Vec<CompletionItem>> {
+        self.with_db(|db| completion::completions(db, position))
     }
 
     /// Runs `f`, and turns a cancellation into a value.
