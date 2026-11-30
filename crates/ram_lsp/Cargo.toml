@@ -24,5 +24,9 @@ tracing           = { workspace = true }
 ram_diagnostics = { workspace = true }
 ram_ide         = { workspace = true }
 
+[dev-dependencies]
+lsp-server = { workspace = true }
+serde_json = { workspace = true }
+
 [lints]
 workspace = true

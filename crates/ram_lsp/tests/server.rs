@@ -1,0 +1,199 @@
+//! Sessions with the real server, as an editor drives it.
+
+mod support;
+
+use lsp_server::ErrorCode;
+use lsp_types as lsp;
+
+use crate::support::{TestServer, document, edit, whole};
+
+#[test]
+fn utf8_wins_when_the_client_offers_it() {
+    let server = TestServer::with_encodings(Some(&["utf-16", "utf-8"]));
+    assert_eq!(server.capabilities.position_encoding, Some(lsp::PositionEncodingKind::UTF8));
+    let server = TestServer::new();
+    assert_eq!(server.capabilities.position_encoding, Some(lsp::PositionEncodingKind::UTF16));
+}
+
+#[test]
+fn diagnostics_follow_the_document_and_carry_its_version() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "STORE =1\nHALT\n");
+    assert_eq!(
+        server.diagnostics(&uri),
+        (Some(1), vec!["0:0: STORE does not take immediate operands".to_owned()])
+    );
+
+    server.change(&uri, 2, vec![whole("READ 1\nWRITE 1\nHALT\n")]);
+    assert_eq!(server.diagnostics(&uri), (Some(2), vec![]));
+
+    server.notify::<lsp::DidCloseTextDocumentNotification>(lsp::DidCloseTextDocumentParams {
+        text_document: document(&uri),
+    });
+    assert_eq!(server.diagnostics(&uri), (None, vec![]));
+}
+
+/// `𝄞` is 4 bytes, 2 UTF-16 units and 1 character, so the same place has a
+/// different column in each encoding. The new line names the instruction the
+/// edit made, so a wrong conversion shows up as a different name.
+#[test]
+fn edits_after_non_ascii_text_land_where_the_client_means() {
+    for (encodings, column) in [(None, 10), (Some(&["utf-8"][..]), 12)] {
+        let server = TestServer::with_encodings(encodings);
+        let uri = server.open("a.ram", "HALT # 𝄞 ab\n");
+        assert_eq!(server.diagnostics(&uri), (Some(1), vec![]));
+        // Replace the `a` with `a`, a line break and `FROB`.
+        server.change(&uri, 2, vec![edit((0, column), (0, column + 1), "a\nFROB")]);
+        let (_, diagnostics) = server.diagnostics(&uri);
+        assert_eq!(
+            diagnostics,
+            ["1:0: unknown instruction `FROBB`", "1:0: unreachable code"],
+            "{encodings:?}"
+        );
+    }
+}
+
+#[test]
+fn a_column_past_the_end_of_a_line_means_its_end() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "HALT\nHALT\n");
+    let _ = server.diagnostics(&uri);
+    server.change(&uri, 2, vec![edit((0, 99), (0, 99), " 1")]);
+    let (_, diagnostics) = server.diagnostics(&uri);
+    assert_eq!(diagnostics, ["0:0: HALT takes no operand"]);
+}
+
+#[test]
+fn semantic_tokens_cover_the_document_or_a_range() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "loop: LOAD =5\n  JUMP loop\n");
+    let tokens = |result: Option<lsp::SemanticTokens>| -> Vec<[u32; 4]> {
+        result
+            .unwrap()
+            .data
+            .iter()
+            .map(|t| [t.delta_line, t.delta_start, t.length, t.token_type])
+            .collect()
+    };
+    let full = server.request::<lsp::SemanticTokensRequest>(lsp::SemanticTokensParams {
+        text_document: document(&uri),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    });
+    // Label, `:`, LOAD, `=`, 5; then JUMP and the label on the next line.
+    assert_eq!(
+        tokens(full),
+        [
+            [0, 0, 4, 1],
+            [0, 4, 1, 4],
+            [0, 2, 4, 0],
+            [0, 5, 1, 4],
+            [0, 1, 1, 3],
+            [1, 2, 4, 0],
+            [0, 5, 4, 1]
+        ]
+    );
+    let second_line =
+        server.request::<lsp::SemanticTokensRangeRequest>(lsp::SemanticTokensRangeParams {
+            text_document: document(&uri),
+            range: lsp::Range {
+                start: lsp::Position { line: 1, character: 0 },
+                end: lsp::Position { line: 1, character: 11 },
+            },
+            work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+            partial_result_params: lsp::PartialResultParams::default(),
+        });
+    assert_eq!(tokens(second_line), [[1, 2, 4, 0], [0, 5, 4, 1]]);
+}
+
+#[test]
+fn completion_offers_every_instruction() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "\n");
+    let items = server.request::<lsp::CompletionRequest>(lsp::CompletionParams {
+        context: None,
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+        text_document_position_params: lsp::TextDocumentPositionParams {
+            text_document: document(&uri),
+            position: lsp::Position { line: 0, character: 0 },
+        },
+    });
+    let Some(lsp::CompletionResponse::CompletionItemList(items)) = items else { panic!("a list") };
+    let labels: Vec<&str> = items.iter().map(|item| item.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "LOAD", "STORE", "ADD", "SUB", "MUL", "DIV", "JUMP", "JGTZ", "JZERO", "READ", "WRITE",
+            "HALT"
+        ]
+    );
+}
+
+fn big() -> String {
+    "loop: LOAD 1\n  ADD =1\n  STORE 1\n  JGTZ loop\n".repeat(25_000)
+}
+
+fn tokens_params(uri: &lsp::Uri) -> lsp::SemanticTokensParams {
+    lsp::SemanticTokensParams {
+        text_document: document(uri),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    }
+}
+
+/// The request takes its snapshot before the edit, and the edit cancels it.
+#[test]
+fn an_edit_cancels_a_request_that_is_still_running() {
+    let server = TestServer::new();
+    let uri = server.open("big.ram", &big());
+    let id = server.send::<lsp::SemanticTokensRequest>(tokens_params(&uri));
+    server.change(&uri, 2, vec![whole("HALT\n")]);
+    let response = server.response(&id);
+    assert_eq!(response.response_result.unwrap_err().code, ErrorCode::ContentModified as i32);
+    // The next request sees the edit.
+    let tokens = server.request::<lsp::SemanticTokensRequest>(tokens_params(&uri)).unwrap();
+    assert_eq!(tokens.data.len(), 1);
+}
+
+#[test]
+fn a_cancelled_request_gets_exactly_one_answer() {
+    let server = TestServer::new();
+    let uri = server.open("big.ram", &big());
+    let cancelled = server.send::<lsp::SemanticTokensRequest>(tokens_params(&uri));
+    let id = match cancelled.to_string().parse::<i32>() {
+        Ok(id) => lsp::Id::Int(id),
+        Err(_) => lsp::Id::String(cancelled.to_string()),
+    };
+    server.notify::<lsp::CancelNotification>(lsp::CancelParams { id });
+    let after = server.send::<lsp::SemanticTokensRequest>(tokens_params(&uri));
+
+    let first = server.next_response();
+    assert_eq!(first.id, cancelled);
+    assert_eq!(first.response_result.unwrap_err().code, ErrorCode::RequestCanceled as i32);
+    // The worker's own answer for the cancelled request is dropped, so the
+    // next response is the request after it.
+    assert_eq!(server.next_response().id, after);
+}
+
+#[test]
+fn an_unknown_request_is_refused() {
+    let server = TestServer::new();
+    let id = server.send::<lsp::WorkspaceSymbolRequest>(lsp::WorkspaceSymbolParams {
+        query: String::new(),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    });
+    let error = server.response(&id).response_result.unwrap_err();
+    assert_eq!(error.code, ErrorCode::MethodNotFound as i32);
+}
+
+#[test]
+fn a_request_for_a_closed_document_is_invalid() {
+    let server = TestServer::new();
+    let id = server
+        .send::<lsp::SemanticTokensRequest>(tokens_params(&lsp::Uri("file:///nowhere.ram".into())));
+    let error = server.response(&id).response_result.unwrap_err();
+    assert_eq!(error.code, ErrorCode::InvalidParams as i32);
+    assert_eq!(error.message, "file:///nowhere.ram is not open");
+}
