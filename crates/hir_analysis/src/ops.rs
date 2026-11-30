@@ -142,9 +142,42 @@ pub enum Invalid {
 }
 
 impl Op {
-    /// Whether the instruction can continue to the next one.
-    pub const fn falls_through(self) -> bool {
-        !matches!(self, Self::Halt | Self::Jump { when: None, .. })
+    /// The registers the instruction reads. Empty for [`Op::Invalid`], which
+    /// the analyses treat on their own.
+    pub fn reads(self) -> impl Iterator<Item = Slot> {
+        let via = |value: Value| match value {
+            Value::Immediate(_) => None,
+            Value::Register(slot) | Value::Heap { via: slot } => Some(slot),
+        };
+        let [first, second] = match self {
+            Self::Load(value) | Self::Write(value) => [via(value), None],
+            Self::Arith(_, value) | Self::Custom(Some(value)) => [Some(ACC), via(value)],
+            Self::Store(Place::Register(_))
+            | Self::Custom(None)
+            | Self::Jump { when: Some(_), .. } => [Some(ACC), None],
+            Self::Store(Place::Heap { via }) => [Some(ACC), Some(via)],
+            Self::Read(Place::Heap { via }) => [Some(via), None],
+            Self::Read(Place::Register(_))
+            | Self::Jump { when: None, .. }
+            | Self::Halt
+            | Self::Invalid(_) => [None, None],
+        };
+        [first, second].into_iter().flatten()
+    }
+
+    /// The register the instruction writes, if it writes one. `None` for
+    /// [`Op::Invalid`] too.
+    pub const fn writes(self) -> Option<Slot> {
+        match self {
+            Self::Load(_) | Self::Arith(..) | Self::Custom(_) => Some(ACC),
+            Self::Store(Place::Register(slot)) | Self::Read(Place::Register(slot)) => Some(slot),
+            Self::Store(Place::Heap { .. })
+            | Self::Read(Place::Heap { .. })
+            | Self::Write(_)
+            | Self::Jump { .. }
+            | Self::Halt
+            | Self::Invalid(_) => None,
+        }
     }
 }
 

@@ -42,9 +42,11 @@ pub trait Analysis {
     /// Applies one instruction, in the analysis direction.
     fn apply(&self, op: Op, state: &mut Self::Domain);
 
-    /// Whether a conditional jump goes its way in `state`: `None` when both
-    /// edges can run. Forward analyses only.
-    fn branch(&self, _cond: Cond, _state: &Self::Domain) -> Option<bool> {
+    /// Whether the conditional jump that ends `block` goes its way in
+    /// `state`: `None` when both edges can run. Forward analyses only. An
+    /// analysis that does not track the accumulator can still answer from a
+    /// [`Flow`](crate::flow::Flow) it holds.
+    fn branch(&self, _block: BlockId, _cond: Cond, _state: &Self::Domain) -> Option<bool> {
         None
     }
 }
@@ -145,7 +147,7 @@ pub fn solve<A: Analysis>(analysis: &A, cfg: &Cfg, ops: &Ops) -> Results<A> {
             Direction::Forward => {
                 let terminator = cfg[block].terminator;
                 let decided = match terminator {
-                    Terminator::Branch { cond, .. } => analysis.branch(cond, &state),
+                    Terminator::Branch { cond, .. } => analysis.branch(block, cond, &state),
                     Terminator::Halt | Terminator::Goto(_) => None,
                 };
                 blocks(terminator.targets(decided)).for_each(propagate);

@@ -9,3 +9,13 @@ Error:
     ·           ╰── here
  63 │         jgtz  skip_condition
     ╰────
+
+Advice: 
+  ☞ Advice: the value stored in R2 is never read
+    ╭─[input.ram:69:9]
+ 68 │         add   =1
+ 69 │         store 2 # i++
+    ·         ───┬───
+    ·            ╰── here
+ 70 │ terminate: halt
+    ╰────

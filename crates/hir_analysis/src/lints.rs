@@ -5,13 +5,15 @@
 //! moves, and salsa reuses them.
 
 use hir::{Body, BodySourceMap, InstructionId, Name};
-use ram_core::{Mnemonic, OperandError};
+use ram_core::{Mnemonic, OperandError, Register};
 use ram_syntax::TextRange;
 
 use crate::cfg::{BlockId, Cfg};
+use crate::dataflow::solve;
 use crate::flow::Flow;
-use crate::lattice::index;
-use crate::ops::{Accepted, Invalid, Op, Ops};
+use crate::lattice::{Reachable, index};
+use crate::ops::{Accepted, Invalid, Op, Ops, Place};
+use crate::registers::{Liveness, Written};
 
 /// One finding of the checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,6 +101,27 @@ pub enum LintKind {
         )
     )]
     EndlessLoop,
+
+    #[error("{} is read before any instruction writes it", name(*.register))]
+    #[diagnostic(
+        code(ram::lint::read_before_write),
+        severity(Warning),
+        help("every register starts at 0, so this reads 0")
+    )]
+    ReadBeforeWrite { register: Register },
+
+    #[error("the value stored in {} is never read", name(*.register))]
+    #[diagnostic(
+        code(ram::lint::dead_store),
+        severity(Advice),
+        help("every path writes the register again, or stops, before anything reads it")
+    )]
+    DeadStore { register: Register },
+}
+
+/// How messages name a register.
+fn name(register: Register) -> String {
+    if register == Register::ACC { "the accumulator".to_owned() } else { register.to_string() }
 }
 
 /// Every lint of a body, in source order.
@@ -108,6 +131,8 @@ pub fn lints(body: &Body, ops: &Ops, cfg: &Cfg, flow: &Flow) -> Vec<Lint> {
     unreachable(cfg, flow, &mut lints);
     decided_jumps(ops, cfg, flow, &mut lints);
     endless_loops(cfg, flow, &mut lints);
+    reads_before_writes(ops, cfg, flow, &mut lints);
+    dead_stores(ops, cfg, flow, &mut lints);
     // Stable, so at one instruction the order above holds.
     lints.sort_by_key(|lint| index(lint.at.first()));
     lints
@@ -194,6 +219,42 @@ fn endless_loops(cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
         }
         component.iter().for_each(|&block| member[index(block)] = false);
     }
+}
+
+/// The first read of each register that no path has written yet.
+fn reads_before_writes(ops: &Ops, cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
+    let written = Written::new(ops, flow);
+    let results = solve(&written, cfg, ops);
+    let mut reported = vec![false; ops.registers().len()];
+    results.visit(&written, cfg, ops, |id, before| {
+        let Reachable::Yes(before) = before else { return };
+        for slot in ops[id].reads() {
+            if !before.contains(slot) && !std::mem::replace(&mut reported[index(slot)], true) {
+                let register = ops[slot];
+                lints.push(Lint {
+                    kind: LintKind::ReadBeforeWrite { register },
+                    at: Anchor::Instruction(id),
+                });
+            }
+        }
+    });
+}
+
+/// Stores into a register that no later instruction reads.
+fn dead_stores(ops: &Ops, cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
+    let liveness = Liveness::new(ops);
+    let results = solve(&liveness, cfg, ops);
+    results.visit(&liveness, cfg, ops, |id, live_after| {
+        if let Op::Store(Place::Register(slot)) = ops[id]
+            && !live_after.contains(slot)
+            && flow.reaches(cfg.block_of(id))
+        {
+            lints.push(Lint {
+                kind: LintKind::DeadStore { register: ops[slot] },
+                at: Anchor::Instruction(id),
+            });
+        }
+    });
 }
 
 fn last(block: &crate::cfg::Block) -> InstructionId {

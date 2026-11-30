@@ -167,3 +167,93 @@ fn only_the_loop_a_run_cannot_leave_is_reported() {
         "#]],
     );
 }
+
+#[test]
+fn a_register_read_before_any_write() {
+    check(
+        "        LOAD 3
+                 ADD 3
+                 STORE 4
+                 WRITE 4
+                 HALT
+        ",
+        &expect![[r#"
+            1: warning: R3 is read before any instruction writes it (every register starts at 0, so this reads 0)
+        "#]],
+    );
+}
+
+#[test]
+fn a_write_on_one_path_is_enough() {
+    check(
+        "        READ 0
+                 JZERO skip
+                 STORE 2
+         skip:   WRITE 2
+                 HALT
+        ",
+        &expect![""],
+    );
+}
+
+#[test]
+fn a_write_behind_a_jump_that_never_goes_there_does_not_count() {
+    check(
+        "        JZERO skip
+                 READ 2
+         skip:   WRITE 2
+                 HALT
+        ",
+        &expect![[r#"
+            1: advice: this JZERO always jumps (the accumulator always holds 0 here)
+            1: warning: the accumulator is read before any instruction writes it (every register starts at 0, so this reads 0)
+            2: warning: unreachable code (no run of the program reaches these instructions)
+            3: warning: R2 is read before any instruction writes it (every register starts at 0, so this reads 0)
+        "#]],
+    );
+}
+
+#[test]
+fn a_store_that_is_overwritten_before_any_read() {
+    check(
+        "        READ 0
+                 STORE 1
+                 LOAD =5
+                 STORE 1
+                 WRITE 1
+                 STORE 2
+                 HALT
+        ",
+        &expect![[r#"
+            2: advice: the value stored in R1 is never read (every path writes the register again, or stops, before anything reads it)
+            6: advice: the value stored in R2 is never read (every path writes the register again, or stops, before anything reads it)
+        "#]],
+    );
+}
+
+#[test]
+fn a_store_read_around_a_loop_is_live() {
+    check(
+        "        READ 1
+         loop:   LOAD 1
+                 SUB =1
+                 STORE 1
+                 JGTZ loop
+                 HALT
+        ",
+        &expect![""],
+    );
+}
+
+#[test]
+fn heap_access_reads_its_address_register() {
+    check(
+        "        READ 0
+                 STORE 5
+                 LOAD *5
+                 STORE 2[5]
+                 HALT
+        ",
+        &expect![""],
+    );
+}

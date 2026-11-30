@@ -9,6 +9,8 @@
 //! * [`flow`](FileExt::flow): what can run, from conditional constant
 //!   propagation.
 //! * [`lints`](FileExt::lints): what the checks found, with instruction ids.
+//!   Two more analyses run inside it: which registers a run may have written,
+//!   and which ones a later instruction may still read.
 //!
 //! All four read only the body and the instruction set, so an edit that only
 //! moves code reuses every one of them. Lints get their ranges from the
@@ -39,6 +41,7 @@ pub mod flow;
 pub mod lattice;
 pub mod lints;
 pub mod ops;
+pub mod registers;
 
 use base_db::{Db, File};
 use hir::FileExt as _;

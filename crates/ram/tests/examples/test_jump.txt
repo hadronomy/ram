@@ -1,5 +1,15 @@
   × Multiple parser errors
 
+Advice: 
+  ☞ Advice: the value stored in R1 is never read
+   ╭─[input.ram:5:3]
+ 4 │   LOAD =3
+ 5 │   STORE 1
+   ·   ───┬───
+   ·      ╰── here
+ 6 │   ADD =2
+   ╰────
+
 Error: 
   × Error: STORE does not take immediate operands
    ╭─[input.ram:8:3]

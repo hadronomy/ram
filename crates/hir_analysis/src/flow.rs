@@ -68,7 +68,7 @@ impl Analysis for Constants {
         }
     }
 
-    fn branch(&self, cond: Cond, state: &Registers) -> Option<bool> {
+    fn branch(&self, _block: BlockId, cond: Cond, state: &Registers) -> Option<bool> {
         let Reachable::Yes(registers) = state else { return None };
         registers[index(ACC)].known().map(|acc| cond.holds(acc))
     }
