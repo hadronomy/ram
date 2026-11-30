@@ -18,6 +18,7 @@ pub(crate) fn server_capabilities(encoding: PositionEncoding) -> lsp::ServerCapa
             .into(),
         ),
         completion_provider: Some(lsp::CompletionOptions::default()),
+        hover_provider: Some(true.into()),
         definition_provider: Some(true.into()),
         references_provider: Some(true.into()),
         document_symbol_provider: Some(true.into()),

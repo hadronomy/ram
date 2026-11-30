@@ -330,3 +330,21 @@ fn the_outline_lists_labels_and_a_jump_completes_to_them() {
     let labels: Vec<&str> = items.iter().map(|item| item.label.as_str()).collect();
     assert_eq!(labels, ["start", "loop", "end"]);
 }
+
+#[test]
+fn hover_shows_what_an_instruction_does_and_what_it_reads() {
+    let server = TestServer::new();
+    let uri = server.open("a.ram", "LOAD =4\nSTORE 2\nADD 2\nHALT\n");
+    let hover = server.request::<lsp::HoverRequest>(lsp::HoverParams {
+        text_document_position_params: at(&uri, 2, 1),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+    });
+    let hover = hover.expect("a hover");
+    let lsp::Contents::MarkupContent(markup) = hover.contents else { panic!("Markdown") };
+    assert_eq!(markup.kind, lsp::MarkupKind::Markdown);
+    assert_eq!(
+        markup.value,
+        "**ADD**: Add the operand's value to the accumulator.\n\nBefore it runs, the accumulator is `4`, `R2` is `4`."
+    );
+    assert_eq!(spans([hover.range.unwrap()]), ["2:0-2:5"]);
+}

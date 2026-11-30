@@ -386,3 +386,26 @@ fn the_graph_draws_as_mermaid() {
     "#]]
     .assert_eq(&cfg.mermaid(&body, &flow).to_string());
 }
+
+#[test]
+fn registers_are_known_before_each_instruction() {
+    let (body, ops, cfg) =
+        lower("LOAD =4\nSTORE 2\nREAD 3\nADD 2\nHALT\nWRITE 1\n", &InstructionSet::standard());
+    let flow = Flow::new(&cfg, &ops);
+    let before = |line: usize| {
+        let id = body.instructions().nth(line).unwrap().0;
+        let values = flow.registers_before(&cfg, &ops, id)?;
+        Some(ops.registers().iter().map(|(slot, _)| values[slot]).collect::<Vec<_>>())
+    };
+    // Slots: the accumulator, R2, R3, R1.
+    assert_eq!(before(0), Some(vec![Flat::Exactly(0); 4]));
+    assert_eq!(
+        before(3),
+        Some(vec![Flat::Exactly(4), Flat::Exactly(4), Flat::Top, Flat::Exactly(0)])
+    );
+    assert_eq!(
+        before(4),
+        Some(vec![Flat::Exactly(8), Flat::Exactly(4), Flat::Top, Flat::Exactly(0)])
+    );
+    assert_eq!(before(5), None);
+}

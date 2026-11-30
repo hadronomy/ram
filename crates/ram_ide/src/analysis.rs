@@ -9,6 +9,7 @@ use salsa::{CancellationToken, Cancelled, Database as _};
 
 use crate::completion::{self, CompletionItem};
 use crate::highlight::{self, Highlight};
+use crate::hover::{self, HoverResult};
 use crate::navigation::{self, NavigationTarget, Reference};
 use crate::prelude::*;
 use crate::rename::{self, RenameError, SourceChange};
@@ -103,6 +104,11 @@ impl Analysis {
     /// Every label of the file, for an outline.
     pub fn symbols(&self, file: File) -> Cancellable<Vec<NavigationTarget>> {
         self.with_db(|db| symbols::symbols(db, file))
+    }
+
+    /// What to show for the label or instruction at `position`.
+    pub fn hover(&self, position: FilePosition) -> Cancellable<Option<HoverResult>> {
+        self.with_db(|db| hover::hover(db, position))
     }
 
     /// Runs `f`, and turns a cancellation into a value.

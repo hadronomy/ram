@@ -9,6 +9,8 @@
 //! [`Flow`] keeps only what the checks need from it: which blocks a run can
 //! enter, which jumps always go one way, and which instructions always fault.
 
+use std::ops::Index;
+
 use hir::InstructionId;
 use la_arena::ArenaMap;
 use ram_core::FaultKind;
@@ -16,7 +18,7 @@ use ram_core::FaultKind;
 use crate::cfg::{BlockId, Cfg, Target, Terminator};
 use crate::dataflow::{Analysis, Results, solve};
 use crate::lattice::{Flat, IdxSet, Reachable, index};
-use crate::ops::{ACC, Arith, Cond, Op, Ops, Place, Value};
+use crate::ops::{ACC, Arith, Cond, Op, Ops, Place, Slot, Value};
 
 /// The value of each register, by slot, on the paths that can run.
 pub struct Constants {
@@ -91,6 +93,18 @@ fn read(registers: &[Flat<i64>], value: Value) -> Flat<i64> {
     }
 }
 
+/// What each register holds at one point of every run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegisterValues(Vec<Flat<i64>>);
+
+impl Index<Slot> for RegisterValues {
+    type Output = Flat<i64>;
+
+    fn index(&self, slot: Slot) -> &Flat<i64> {
+        &self.0[index(slot)]
+    }
+}
+
 /// A conditional jump that always goes one way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Decision {
@@ -112,6 +126,8 @@ pub struct Flow {
     decided: ArenaMap<BlockId, Decision>,
     /// The instructions a run reaches that always fault, and why.
     faults: Vec<(InstructionId, FaultKind)>,
+    /// What each register holds where each block starts.
+    start: ArenaMap<BlockId, Registers>,
 }
 
 impl Flow {
@@ -156,7 +172,8 @@ impl Flow {
                 faults.push((id, fault));
             }
         });
-        Self { reachable, leaves, decided, faults }
+        let start = cfg.blocks().map(|(block, _)| (block, results.start(block).clone())).collect();
+        Self { reachable, leaves, decided, faults, start }
     }
 
     /// Whether a run can enter `block`.
@@ -190,6 +207,26 @@ impl Flow {
     /// Whether a run that enters `block` can end there without a fault.
     pub fn halts_in(&self, cfg: &Cfg, block: BlockId) -> bool {
         self.leaves.contains(block) && cfg[block].terminator.halts(self.decided(block))
+    }
+
+    /// What each register holds just before `instruction` runs. `None` when
+    /// no run gets there.
+    pub fn registers_before(
+        &self,
+        cfg: &Cfg,
+        ops: &Ops,
+        instruction: InstructionId,
+    ) -> Option<RegisterValues> {
+        let constants = Constants::new(ops);
+        let block = cfg.block_of(instruction);
+        let mut state = self.start[block].clone();
+        for id in cfg[block].instructions.clone().take_while(|&id| id != instruction) {
+            constants.apply(ops[id], &mut state);
+        }
+        match state {
+            Reachable::Yes(values) => Some(RegisterValues(values)),
+            Reachable::No => None,
+        }
     }
 
     /// The instructions a run reaches that always fault, in source order.

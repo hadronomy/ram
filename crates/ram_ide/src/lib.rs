@@ -27,6 +27,7 @@ use ram_diagnostics::Diagnostic;
 mod analysis;
 mod completion;
 mod highlight;
+mod hover;
 mod navigation;
 mod rename;
 mod symbols;
@@ -36,6 +37,7 @@ pub use line_index::{TextRange, TextSize};
 pub use crate::analysis::{Analysis, Cancellable, FilePosition};
 pub use crate::completion::{CompletionItem, CompletionKind};
 pub use crate::highlight::{Highlight, HighlightTag};
+pub use crate::hover::HoverResult;
 pub use crate::navigation::{NavigationTarget, Reference, ReferenceKind};
 pub use crate::rename::{RenameError, SourceChange, TextEdit};
 

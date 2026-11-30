@@ -224,3 +224,16 @@ pub(crate) fn document_symbols(
         .collect::<Vec<_>>();
     Ok(Some(symbols.into()))
 }
+
+pub(crate) fn hover(snapshot: &Snapshot, params: lsp::HoverParams) -> Result<Option<lsp::Hover>> {
+    let position = snapshot.file_position(&params.text_document_position_params)?;
+    let Some(hover) = snapshot.analysis.hover(position)? else { return Ok(None) };
+    let line_index = snapshot.line_index(position.file)?;
+    Ok(Some(lsp::Hover {
+        contents: lsp::Contents::MarkupContent(lsp::MarkupContent {
+            kind: lsp::MarkupKind::Markdown,
+            value: hover.markdown,
+        }),
+        range: Some(to_proto::range(line_index, hover.range)),
+    }))
+}
