@@ -15,3 +15,7 @@ alias t := test
 # Run tests
 test:
   cargo nextest r --all-features
+
+# Format with the nightly that CI checks against
+fmt:
+  cargo +nightly-2026-09-22 fmt --all

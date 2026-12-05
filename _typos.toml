@@ -1,0 +1,3 @@
+[default.extend-words]
+# `ab` and `ba` name a ∨ b and b ∨ a in the lattice tests.
+ba = "ba"

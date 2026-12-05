@@ -1,0 +1,6 @@
+[profile.ci]
+# Show every failure from one run, not only the first.
+fail-fast = false
+# No test needs a minute. One that runs past it is stuck in a loop, and the
+# job must end it and name it, not wait for the runner's six-hour limit.
+slow-timeout = { period = "15s", terminate-after = 4 }
