@@ -8,6 +8,7 @@
 //! rest of the workspace needs.
 
 pub mod ast;
+mod deferred;
 mod parse;
 mod ptr;
 

@@ -8,6 +8,7 @@ use cstree::traversal::WalkEvent;
 use ram_parser::{Event, Lexed};
 
 use crate::ast::{self, AstNode};
+use crate::deferred::Deferred;
 use crate::{SyntaxKind, SyntaxNode, TextRange, TextSize};
 
 /// Parses RAM assembly text.
@@ -15,6 +16,9 @@ pub fn parse(text: &str) -> Parse {
     let lexed = Lexed::new(text);
     let events = ram_parser::parse(&lexed);
     let (root, mut errors) = build_tree(&lexed, events);
+    // Wrapped as soon as it exists, so whatever drops the tree from here on,
+    // a finished parse or an unwinding one, frees it on the drop thread.
+    let root = Deferred::new(root);
     let file = ast::SourceFile::cast(&root).expect("the root is always SOURCE_FILE");
     validate(file, &mut errors);
     errors.sort_by_key(|error| error.range.start());
@@ -26,9 +30,14 @@ pub fn parse(text: &str) -> Parse {
 /// Parsing never fails. Text the grammar cannot place goes into an `ERROR`
 /// node, so the tree always holds the whole text, byte for byte. Cloning is
 /// cheap: the tree and the errors are shared.
+///
+/// Dropping is cheap too, because the tree is freed on a background thread.
+/// A large tree is slow to free: cstree keeps every node a traversal has
+/// created, and 24 000 lines take about 15 ms. Salsa frees an old parse on
+/// the thread that sets the new text, which in the server is the main loop.
 #[derive(Debug, Clone)]
 pub struct Parse {
-    root: SyntaxNode,
+    root: Deferred<SyntaxNode>,
     errors: Arc<[SyntaxError]>,
 }
 
@@ -57,7 +66,9 @@ impl Parse {
                     let indent = "  ".repeat(depth);
                     let (kind, range) = (element.kind(), element.text_range());
                     match element.as_token() {
-                        Some(token) => writeln!(out, "{indent}{kind:?}@{range:?} {:?}", token.text()),
+                        Some(token) => {
+                            writeln!(out, "{indent}{kind:?}@{range:?} {:?}", token.text())
+                        }
                         None => writeln!(out, "{indent}{kind:?}@{range:?}"),
                     }
                     .expect("writing to a String cannot fail");
@@ -96,13 +107,8 @@ impl std::error::Error for SyntaxError {}
 /// node starts. So the whitespace and comment at the end of a line belong to
 /// that line's item, and a line holding only a comment sits in the root.
 fn build_tree(lexed: &Lexed<'_>, mut events: Vec<Event>) -> (SyntaxNode, Vec<SyntaxError>) {
-    let mut builder = Builder {
-        lexed,
-        next: 0,
-        depth: 0,
-        tree: GreenNodeBuilder::new(),
-        errors: Vec::new(),
-    };
+    let mut builder =
+        Builder { lexed, next: 0, depth: 0, tree: GreenNodeBuilder::new(), errors: Vec::new() };
     let mut kinds = Vec::new();
     for i in 0..events.len() {
         match std::mem::replace(&mut events[i], Event::Tombstone) {
