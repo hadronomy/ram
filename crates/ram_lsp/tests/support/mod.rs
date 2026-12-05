@@ -135,6 +135,21 @@ impl TestServer {
         }
     }
 
+    /// The documents whose diagnostics arrived but were not read yet.
+    pub fn unread_diagnostics(&self) -> Vec<lsp::Uri> {
+        let method = <lsp::PublishDiagnosticsNotification as lsp::Notification>::METHOD.as_str();
+        self.notifications
+            .borrow()
+            .iter()
+            .filter(|not| not.method == method)
+            .map(|not| {
+                serde_json::from_value::<lsp::PublishDiagnosticsParams>(not.params.clone())
+                    .unwrap()
+                    .uri
+            })
+            .collect()
+    }
+
     fn receive(&self) -> Message {
         self.client.receiver.recv_timeout(TIMEOUT).expect("the server answers within 30 s")
     }

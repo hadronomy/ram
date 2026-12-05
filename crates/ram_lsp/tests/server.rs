@@ -176,6 +176,23 @@ fn a_cancelled_request_gets_exactly_one_answer() {
     assert_eq!(server.next_response().id, after);
 }
 
+/// The server has at most 4 workers, so checks of 4 large documents keep
+/// busy every worker that takes them.
+#[test]
+fn a_request_answers_while_checks_fill_the_workers() {
+    let server = TestServer::new();
+    let large: Vec<_> = (0..4).map(|i| server.open(&format!("large{i}.ram"), &big())).collect();
+    let small = server.open("small.ram", "start: HALT\n");
+    let id = server.send::<lsp::DocumentSymbolRequest>(lsp::DocumentSymbolParams {
+        text_document: document(&small),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    });
+    assert!(server.response(&id).response_result.is_ok());
+    let checked = server.unread_diagnostics();
+    assert!(large.iter().all(|uri| !checked.contains(uri)), "checked first: {checked:?}");
+}
+
 #[test]
 fn an_unknown_request_is_refused() {
     let server = TestServer::new();

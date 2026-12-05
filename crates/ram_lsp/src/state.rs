@@ -18,6 +18,21 @@ use crate::line_index::{LineIndex, PositionEncoding};
 /// workers, so it need not be `'static`.
 pub(crate) type Job<'s> = Box<dyn FnOnce() + Send + 's>;
 
+/// How soon a job must run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Priority {
+    /// A request the editor waits for, often while the user types.
+    Interactive,
+    /// Work nobody waits for, such as diagnostics.
+    Background,
+}
+
+/// The queues the workers take jobs from, one per [`Priority`].
+pub(crate) struct Jobs<'s> {
+    pub(crate) interactive: Sender<Job<'s>>,
+    pub(crate) background: Sender<Job<'s>>,
+}
+
 /// What a worker sends back to the main loop.
 pub(crate) enum Task {
     Response(Response),
@@ -43,7 +58,7 @@ pub(crate) struct State<'s> {
     queue: ReqQueue<CancellationToken, ()>,
     client: Sender<Message>,
     tasks: Sender<Task>,
-    jobs: Sender<Job<'s>>,
+    jobs: Jobs<'s>,
 }
 
 impl<'s> State<'s> {
@@ -51,7 +66,7 @@ impl<'s> State<'s> {
         encoding: PositionEncoding,
         client: Sender<Message>,
         tasks: Sender<Task>,
-        jobs: Sender<Job<'s>>,
+        jobs: Jobs<'s>,
     ) -> Self {
         Self {
             db: RootDatabase::default(),
@@ -73,9 +88,14 @@ impl<'s> State<'s> {
         }
     }
 
-    /// Runs `job` on a worker.
-    pub(crate) fn spawn(&self, job: impl FnOnce() + Send + 's) {
-        self.jobs.send(Box::new(job)).expect("the workers outlive the state");
+    /// Runs `job` on a worker, before every background job if it is
+    /// interactive.
+    pub(crate) fn spawn(&self, priority: Priority, job: impl FnOnce() + Send + 's) {
+        let queue = match priority {
+            Priority::Interactive => &self.jobs.interactive,
+            Priority::Background => &self.jobs.background,
+        };
+        queue.send(Box::new(job)).expect("the workers outlive the state");
     }
 
     /// A sender for workers to report back on.

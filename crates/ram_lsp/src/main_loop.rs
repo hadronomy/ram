@@ -3,14 +3,14 @@
 use std::num::NonZero;
 use std::thread;
 
-use crossbeam_channel::{Receiver, select, unbounded};
+use crossbeam_channel::{Receiver, select, select_biased, unbounded};
 use lsp_server::{Connection, Message, Notification, Request};
 use lsp_types as lsp;
 
 use crate::dispatch::{NotificationDispatcher, RequestDispatcher};
 use crate::error::ServerError;
 use crate::line_index::PositionEncoding;
-use crate::state::{Job, State, Task};
+use crate::state::{Job, Jobs, State, Task};
 use crate::{ext, handlers};
 
 /// Serves `connection` until the client asks the server to exit.
@@ -22,18 +22,40 @@ pub(crate) fn main_loop(
     // Every worker is joined when the scope ends, so none outlives the state
     // it reads.
     thread::scope(|scope| {
-        let (jobs, inbox) = unbounded::<Job<'_>>();
+        let (interactive, interactive_jobs) = unbounded::<Job<'_>>();
+        let (background, background_jobs) = unbounded::<Job<'_>>();
         let workers = thread::available_parallelism().map_or(2, NonZero::get).clamp(2, 4);
         for i in 0..workers {
-            let inbox = inbox.clone();
+            let interactive = interactive_jobs.clone();
+            // The first worker never takes background work, so a request
+            // waits at most for the requests before it, never for a check.
+            let background = (i > 0).then(|| background_jobs.clone());
             thread::Builder::new()
                 .name(format!("ram-worker-{i}"))
-                .spawn_scoped(scope, move || inbox.iter().for_each(|job| job()))?;
+                .spawn_scoped(scope, move || work(&interactive, background.as_ref()))?;
         }
+        let jobs = Jobs { interactive, background };
         let mut state = State::new(encoding, connection.sender.clone(), tasks, jobs);
-        // Dropping the state drops the job sender, so the workers' loops end.
+        // Dropping the state drops the job senders, so the workers' loops end.
         run(&mut state, connection, &finished)
     })
+}
+
+/// Runs jobs until the main loop ends. A worker that takes both kinds takes
+/// an interactive job whenever one waits.
+fn work(interactive: &Receiver<Job<'_>>, background: Option<&Receiver<Job<'_>>>) {
+    loop {
+        let job = match background {
+            None => interactive.recv(),
+            Some(background) => select_biased! {
+                recv(interactive) -> job => job,
+                recv(background) -> job => job,
+            },
+        };
+        // The main loop has ended, and nobody wants the work still queued.
+        let Ok(job) = job else { return };
+        job();
+    }
 }
 
 fn run(

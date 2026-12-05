@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use tracing::{error, warn};
 
 use crate::error::Result;
-use crate::state::{Snapshot, State, Task};
+use crate::state::{Priority, Snapshot, State, Task};
 
 pub(crate) struct RequestDispatcher<'a, 's> {
     pub(crate) req: Option<Request>,
@@ -50,7 +50,7 @@ impl RequestDispatcher<'_, '_> {
         let snapshot = self.state.snapshot();
         self.state.register(id.clone(), snapshot.analysis.cancellation_token());
         let tasks = self.state.tasks();
-        self.state.spawn(move || {
+        self.state.spawn(Priority::Interactive, move || {
             let response = match handler(&snapshot, params) {
                 Ok(result) => Response::new_ok(id, result),
                 Err(err) => err.into_response(id),

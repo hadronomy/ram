@@ -14,7 +14,7 @@ use lsp_types::{self as lsp, Uri};
 use ram_ide::ReferenceKind;
 
 use crate::error::Result;
-use crate::state::{Snapshot, State, Task};
+use crate::state::{Priority, Snapshot, State, Task};
 use crate::{from_proto, to_proto};
 
 pub(crate) fn did_open(
@@ -67,7 +67,7 @@ pub(crate) fn cancel(state: &mut State<'_>, params: lsp::CancelParams) -> Result
 fn publish_diagnostics(state: &State<'_>, uri: Uri) {
     let snapshot = state.snapshot();
     let tasks = state.tasks();
-    state.spawn(move || {
+    state.spawn(Priority::Background, move || {
         let diagnostics = check(&snapshot, uri);
         drop(snapshot);
         // A cancelled check has nothing to say: the edit that cancelled it
