@@ -11,11 +11,7 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
-miette    = { workspace = true }
-thiserror = { workspace = true }
-
 hir        = { workspace = true }
-ram_error  = { workspace = true }
 ram_syntax = { workspace = true }
 
 [lints]

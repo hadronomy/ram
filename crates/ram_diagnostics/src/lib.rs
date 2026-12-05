@@ -32,8 +32,8 @@
 
 use std::ops::Range;
 
-/// A diagnostic type used during compilation.
-/// This is compatible with ariadne's Report type and can be converted to ram_error::SingleParserError.
+/// A problem in a file, with the ranges it is about. Plain data: the editor
+/// and the command line tool each draw it their own way.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
     /// The error message.
@@ -61,16 +61,6 @@ pub enum DiagnosticKind {
     Advice,
     /// A custom diagnostic kind with a specific name.
     Custom(&'static str),
-}
-
-impl From<DiagnosticKind> for miette::Severity {
-    fn from(kind: DiagnosticKind) -> Self {
-        match kind {
-            DiagnosticKind::Custom(_) | DiagnosticKind::Error => miette::Severity::Error,
-            DiagnosticKind::Warning => miette::Severity::Warning,
-            DiagnosticKind::Advice => miette::Severity::Advice,
-        }
-    }
 }
 
 impl Diagnostic {
@@ -310,41 +300,4 @@ impl DiagnosticBuilder {
     pub fn build_advice(self) -> Diagnostic {
         self.with_kind(DiagnosticKind::Advice).build()
     }
-}
-
-/// Convert internal Diagnostic to ram_error types.
-///
-/// This function converts our internal Diagnostic to the ram_error types
-/// that can be used with miette for nice error reporting.
-pub fn convert_errors(source: &str, errors: Vec<Diagnostic>) -> ram_error::Report {
-    use miette::LabeledSpan;
-    use ram_error::{Report, SingleReport};
-
-    // Convert each Diagnostic to a SingleParserError
-    let single_errors = errors
-        .into_iter()
-        .map(|e| {
-            // Convert labeled spans to miette LabeledSpans
-            let labels = e
-                .labeled_spans
-                .iter()
-                .map(|(span, label)| {
-                    LabeledSpan::new(Some(label.clone()), span.start, span.end - span.start)
-                })
-                .collect::<Vec<_>>();
-
-            // Create a SingleParserError with appropriate message based on diagnostic kind
-            let message = match e.kind {
-                DiagnosticKind::Error => format!("Error: {}", e.message),
-                DiagnosticKind::Warning => format!("Warning: {}", e.message),
-                DiagnosticKind::Advice => format!("Advice: {}", e.message),
-                DiagnosticKind::Custom(name) => format!("{}: {}", name, e.message),
-            };
-
-            SingleReport { message, labels, severity: Some(e.kind.into()), code: e.code }
-        })
-        .collect();
-
-    // Create a ParserError with all the SingleParserErrors
-    Report { src: miette::NamedSource::new("input.ram", source.to_string()), errors: single_errors }
 }

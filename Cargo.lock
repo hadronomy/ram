@@ -1843,18 +1843,7 @@ name = "ram_diagnostics"
 version = "0.1.0-alpha.14"
 dependencies = [
  "hir",
- "miette",
- "ram_error",
  "ram_syntax",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "ram_error"
-version = "0.1.0-alpha.14"
-dependencies = [
- "miette",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1958,7 +1947,6 @@ dependencies = [
  "owo-colors",
  "ram_core",
  "ram_diagnostics",
- "ram_error",
  "ram_ide",
  "ram_lsp",
  "ram_syntax",

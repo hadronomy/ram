@@ -62,7 +62,6 @@ hir             = { path = "crates/hir" }
 hir_analysis    = { path = "crates/hir_analysis" }
 ram_core        = { path = "crates/ram_core" }
 ram_diagnostics = { path = "crates/ram_diagnostics" }
-ram_error       = { path = "crates/ram_error" }
 ram_ide         = { path = "crates/ram_ide" }
 ram_lsp         = { path = "crates/ram_lsp" }
 ram_parser      = { path = "crates/ram_parser" }

@@ -40,7 +40,7 @@ fn report(path: &Path, text: String) -> String {
     let file = File::new(&db, path.to_owned(), text);
     let diagnostics = file.diagnostics(&db);
     if !diagnostics.is_empty() {
-        let report = ram_diagnostics::convert_errors(file.text(&db), diagnostics.to_vec());
+        let report = ramlang::error::convert_errors(file.text(&db), diagnostics.to_vec());
         let handler =
             GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor()).with_width(100);
         handler.render_report(&mut out, &report).unwrap();

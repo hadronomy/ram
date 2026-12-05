@@ -10,6 +10,8 @@ use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
 use ram_vm::{Machine, Tape};
 
+use crate::error::convert_errors;
+
 /// Run a RAM program from a file path
 pub fn run_program(
     program_path: &Path,
@@ -25,7 +27,7 @@ pub fn run_program(
     // A program runs only when nothing is wrong with it.
     let diagnostics = file.diagnostics(&db);
     if !diagnostics.is_empty() {
-        let report = ram_diagnostics::convert_errors(&program_text, diagnostics.to_vec());
+        let report = convert_errors(&program_text, diagnostics.to_vec());
         eprintln!("{:?}", miette::Error::new(report));
         return Err(miette!("Program validation failed with {} errors", diagnostics.len()));
     }

@@ -6,7 +6,6 @@ use anstream::println;
 use clap::{CommandFactory, Parser};
 use human_panic::{Metadata, setup_panic};
 use miette::*;
-use ram_error::Error;
 use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
 use serde::Serialize;
@@ -15,6 +14,7 @@ use tracing::debug;
 
 use crate::cli::{Cli, Command, VersionFormat};
 use crate::color::ColorChoice;
+use crate::error::{Error, convert_errors};
 use crate::tracing_setup::TracingControls;
 pub use crate::tracing_setup::{init_tracing, init_tracing_from_cli};
 pub use crate::version::*;
@@ -132,7 +132,7 @@ fn handle_command_iner(
             // Report any errors
             let diagnostics = file.diagnostics(&db);
             if !diagnostics.is_empty() {
-                let report = ram_diagnostics::convert_errors(&src, diagnostics.to_vec());
+                let report = convert_errors(&src, diagnostics.to_vec());
                 eprintln!("{:?}", miette::Error::new(report));
             }
 
