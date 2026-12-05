@@ -7,7 +7,8 @@ use salsa::Cancelled;
 /// Why a handler gave no result.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Error {
-    /// An edit cancelled the snapshot, or the client cancelled the request.
+    /// An edit cancelled the snapshot, the client cancelled the request, or
+    /// a query it waited on panicked on another thread.
     #[error(transparent)]
     Cancelled(#[from] Cancelled),
 
@@ -30,7 +31,19 @@ impl Error {
     /// sent for one.
     pub(crate) fn into_response(self, id: RequestId) -> Response {
         let code = match self {
-            Self::Cancelled(_) => ErrorCode::ContentModified,
+            // The client sends the request again after an edit, and the
+            // answer then comes from the new text.
+            Self::Cancelled(Cancelled::Local | Cancelled::PendingWrite) => {
+                ErrorCode::ContentModified
+            }
+            // A query the request waited on panicked on another thread. The
+            // same text panics again, so a retry would loop. A cancel kind
+            // that salsa adds later lands here too, because an error the user
+            // sees is better than a retry that never ends.
+            Self::Cancelled(_) => {
+                let message = "a query this request needs panicked on another thread".to_owned();
+                return Response::new_err(id, ErrorCode::InternalError as i32, message);
+            }
             Self::NotOpen(_) | Self::BadPosition(_) => ErrorCode::InvalidParams,
             Self::Rename(_) => ErrorCode::RequestFailed,
         };
@@ -49,4 +62,24 @@ pub enum ServerError {
 
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+#[cfg(test)]
+mod tests {
+    use lsp_server::{ErrorCode, RequestId};
+    use salsa::Cancelled;
+
+    use super::Error;
+
+    fn code(cancelled: Cancelled) -> i32 {
+        let response = Error::Cancelled(cancelled).into_response(RequestId::from(1));
+        response.response_result.expect_err("an error response").code
+    }
+
+    #[test]
+    fn only_a_cancel_an_edit_can_fix_asks_the_client_to_retry() {
+        assert_eq!(code(Cancelled::PendingWrite), ErrorCode::ContentModified as i32);
+        assert_eq!(code(Cancelled::Local), ErrorCode::ContentModified as i32);
+        assert_eq!(code(Cancelled::PropagatedPanic), ErrorCode::InternalError as i32);
+    }
 }
