@@ -6,8 +6,7 @@
 
 use crate::SyntaxKind::{
     DIRECT, EOF, ERROR, IDENT, IMMEDIATE, INDEX, INDEXED, INDIRECT, INSTRUCTION, LABEL_DEF,
-    LITERAL, MOD_DECL, NAME, NAME_REF, NEWLINE, NUMBER, SOURCE_FILE, STATEMENT, USE_DECL,
-    USE_PATH,
+    LITERAL, MOD_DECL, NAME, NAME_REF, NEWLINE, NUMBER, SOURCE_FILE, STATEMENT, USE_DECL, USE_PATH,
 };
 use crate::T;
 use crate::parser::{CompletedMarker, Parser, TokenSet};
@@ -15,10 +14,15 @@ use crate::parser::{CompletedMarker, Parser, TokenSet};
 const OPERAND_FIRST: TokenSet = TokenSet::new(&[T![=], T![*], T!['['], NUMBER, IDENT]);
 
 /// `SourceFile = Item*`
-pub(crate) fn source_file(p: &mut Parser) {
+pub(crate) fn source_file(p: &mut Parser, checkpoint: &mut dyn FnMut()) {
     let m = p.start();
+    let mut items = 0_usize;
     while !p.at(EOF) {
+        if items.is_multiple_of(1024) {
+            checkpoint();
+        }
         item(p);
+        items += 1;
     }
     m.complete(p, SOURCE_FILE);
 }

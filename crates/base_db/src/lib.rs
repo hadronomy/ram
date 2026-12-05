@@ -29,6 +29,16 @@ pub trait Db: salsa::Database {
     fn instruction_set(&self) -> &InstructionSet;
 }
 
+/// Stops the query this thread is in if a write waits for it.
+///
+/// Salsa looks for a waiting write only when a query starts, so a query
+/// that runs long calls this in its loops to stop sooner. The unwind
+/// carries [`salsa::Cancelled`] up to whoever started the outermost query.
+/// Outside a query it does nothing.
+pub fn checkpoint() {
+    salsa::with_attached_database(salsa::Database::unwind_if_revision_cancelled);
+}
+
 #[salsa::tracked]
 impl File {
     /// The syntax tree of the file. Parsing never fails.
@@ -37,7 +47,7 @@ impl File {
     /// that could only fail.
     #[salsa::tracked(returns(ref), no_eq)]
     pub fn parse(self, db: &dyn Db) -> Parse {
-        ram_syntax::parse(self.text(db))
+        ram_syntax::parse_with(self.text(db), &mut checkpoint)
     }
 }
 

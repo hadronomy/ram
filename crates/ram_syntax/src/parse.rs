@@ -13,14 +13,22 @@ use crate::{SyntaxKind, SyntaxNode, TextRange, TextSize};
 
 /// Parses RAM assembly text.
 pub fn parse(text: &str) -> Parse {
+    parse_with(text, &mut || {})
+}
+
+/// Parses like [`parse`], and calls `checkpoint` every so often on the way.
+/// A checkpoint that unwinds stops the parse, and that is how a caller
+/// cancels it. The checkpoints are at most a few milliseconds apart on a
+/// large file.
+pub fn parse_with(text: &str, checkpoint: &mut dyn FnMut()) -> Parse {
     let lexed = Lexed::new(text);
-    let events = ram_parser::parse(&lexed);
-    let (root, mut errors) = build_tree(&lexed, events);
+    let events = ram_parser::parse(&lexed, checkpoint);
+    let (root, mut errors) = build_tree(&lexed, events, checkpoint);
     // Wrapped as soon as it exists, so whatever drops the tree from here on,
     // a finished parse or an unwinding one, frees it on the drop thread.
     let root = Deferred::new(root);
     let file = ast::SourceFile::cast(&root).expect("the root is always SOURCE_FILE");
-    validate(file, &mut errors);
+    validate(file, &mut errors, checkpoint);
     errors.sort_by_key(|error| error.range.start());
     Parse { root, errors: errors.into() }
 }
@@ -106,11 +114,18 @@ impl std::error::Error for SyntaxError {}
 /// Trivia goes into the node that is open when it appears, before the next
 /// node starts. So the whitespace and comment at the end of a line belong to
 /// that line's item, and a line holding only a comment sits in the root.
-fn build_tree(lexed: &Lexed<'_>, mut events: Vec<Event>) -> (SyntaxNode, Vec<SyntaxError>) {
+fn build_tree(
+    lexed: &Lexed<'_>,
+    mut events: Vec<Event>,
+    checkpoint: &mut dyn FnMut(),
+) -> (SyntaxNode, Vec<SyntaxError>) {
     let mut builder =
         Builder { lexed, next: 0, depth: 0, tree: GreenNodeBuilder::new(), errors: Vec::new() };
     let mut kinds = Vec::new();
     for i in 0..events.len() {
+        if i.is_multiple_of(4096) {
+            checkpoint();
+        }
         match std::mem::replace(&mut events[i], Event::Tombstone) {
             Event::Start { kind, forward_parent } => {
                 kinds.push(kind);
@@ -198,8 +213,18 @@ impl Builder<'_, '_> {
 }
 
 /// Checks that need the finished tree.
-fn validate(file: ast::SourceFile<'_>, errors: &mut Vec<SyntaxError>) {
-    for literal in file.descendants::<ast::Literal>() {
+///
+/// Walking the tree creates its nodes, so this is slower per step than the
+/// rest of the parse, and checks more often.
+fn validate(
+    file: ast::SourceFile<'_>,
+    errors: &mut Vec<SyntaxError>,
+    checkpoint: &mut dyn FnMut(),
+) {
+    for (i, literal) in file.descendants::<ast::Literal>().enumerate() {
+        if i.is_multiple_of(256) {
+            checkpoint();
+        }
         if literal.value().is_none() {
             errors.push(SyntaxError {
                 message: "this number does not fit in 64 bits".into(),

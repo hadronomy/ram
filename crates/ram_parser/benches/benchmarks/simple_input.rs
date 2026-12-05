@@ -17,7 +17,7 @@ fn parse(c: &mut Criterion) {
             let source = std::fs::read_to_string(&path).unwrap();
             group.throughput(Throughput::Bytes(source.len() as u64));
             group.bench_with_input(BenchmarkId::from_parameter(name), &source, |b, source| {
-                b.iter(|| ram_parser::parse(&ram_parser::Lexed::new(source)));
+                b.iter(|| ram_parser::parse(&ram_parser::Lexed::new(source), &mut || {}));
             });
         }
     }

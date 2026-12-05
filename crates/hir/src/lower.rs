@@ -52,7 +52,10 @@ impl<'a> Lowerer<'a> {
     /// Each label names the instruction on its line, or the next one below.
     fn lower_statements(&mut self, file: ast::SourceFile<'a>) {
         let mut pending: Vec<LabelId> = Vec::new();
-        for statement in file.statements() {
+        for (i, statement) in file.statements().enumerate() {
+            if i.is_multiple_of(1024) {
+                base_db::checkpoint();
+            }
             if let Some(label) = statement.label_def()
                 && let Some(name) = label.name()
                 && let Some(&id) = self.labels.get(name.text())

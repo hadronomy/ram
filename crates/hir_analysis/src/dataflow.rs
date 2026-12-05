@@ -130,7 +130,12 @@ pub fn solve<A: Analysis>(analysis: &A, cfg: &Cfg, ops: &Ops) -> Results<A> {
     let mut dirty = FixedBitSet::with_capacity(order.len());
     dirty.insert_range(..);
     let mut state = bottom;
+    let mut visits = 0_usize;
     while let Some(r) = dirty.minimum() {
+        if visits.is_multiple_of(256) {
+            base_db::checkpoint();
+        }
+        visits += 1;
         dirty.remove(r);
         let block = order[r];
         state.clone_from(&start[block]);

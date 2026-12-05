@@ -16,7 +16,7 @@ pub use cstree::text::{TextRange, TextSize};
 pub use cstree::util::NodeOrToken;
 pub use ram_parser::{SyntaxKind, T};
 
-pub use crate::parse::{Parse, SyntaxError, parse};
+pub use crate::parse::{Parse, SyntaxError, parse, parse_with};
 pub use crate::ptr::AstPtr;
 
 pub type SyntaxNode = cstree::syntax::ResolvedNode<SyntaxKind>;

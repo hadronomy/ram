@@ -145,12 +145,18 @@ fn name(register: Register) -> String {
 /// Every lint of a body, in source order.
 pub fn lints(body: &Body, ops: &Ops, cfg: &Cfg, flow: &Flow) -> Vec<Lint> {
     let mut lints = Vec::new();
+    // Together the checks take a few milliseconds on a large file, so look
+    // for a waiting write between them too. The two that solve a dataflow
+    // problem also look inside the solver.
     invalid(body, ops, &mut lints);
     unreachable(cfg, flow, &mut lints);
     decided_jumps(ops, cfg, flow, &mut lints);
+    base_db::checkpoint();
     endless_loops(cfg, flow, &mut lints);
+    base_db::checkpoint();
     reads_before_writes(ops, cfg, flow, &mut lints);
     dead_stores(ops, cfg, flow, &mut lints);
+    base_db::checkpoint();
     faults(ops, flow, &mut lints);
     // Stable, so at one instruction the order above holds.
     lints.sort_by_key(|lint| index(lint.at.first()));

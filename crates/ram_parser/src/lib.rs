@@ -15,8 +15,11 @@ pub use crate::lexed::Lexed;
 pub use crate::syntax_kind::SyntaxKind;
 
 /// Parses the tokens of a whole source file.
-pub fn parse(lexed: &Lexed<'_>) -> Vec<Event> {
+///
+/// The parser calls `checkpoint` every so many items. A checkpoint that
+/// unwinds stops the parse, and that is how a caller cancels it.
+pub fn parse(lexed: &Lexed<'_>, checkpoint: &mut dyn FnMut()) -> Vec<Event> {
     let mut p = parser::Parser::new(lexed);
-    grammar::source_file(&mut p);
+    grammar::source_file(&mut p, checkpoint);
     p.finish()
 }
