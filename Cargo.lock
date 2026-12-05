@@ -590,20 +590,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "dashmap"
-version = "6.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6361d5c062261c78a176addb82d4c821ae42bed6089de0e12603cd25de2059c"
-dependencies = [
- "cfg-if",
- "crossbeam-utils",
- "hashbrown 0.14.5",
- "lock_api 0.4.14",
- "once_cell",
- "parking_lot_core 0.9.12",
-]
-
-[[package]]
 name = "datatest-stable"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -838,7 +824,6 @@ dependencies = [
  "log",
  "regex-automata",
  "regex-syntax 0.8.12",
- "serde",
 ]
 
 [[package]]
@@ -1942,12 +1927,7 @@ dependencies = [
 name = "ram_plugin_wasm"
 version = "0.1.0-alpha.14"
 dependencies = [
- "dashmap",
- "js-sys",
- "proptest",
  "thiserror 2.0.21",
- "tracing",
- "wasm-bindgen",
  "wit-bindgen",
 ]
 
@@ -1987,19 +1967,15 @@ dependencies = [
  "datatest-stable",
  "expect-test",
  "flate2",
- "globset",
  "hir",
  "human-panic",
  "jiff 1.0.3",
  "miette",
- "num-traits",
  "open",
  "owo-colors",
- "ram_core",
  "ram_diagnostics",
  "ram_ide",
  "ram_lsp",
- "ram_syntax",
  "ram_vm",
  "serde",
  "serde_derive",
@@ -2007,13 +1983,11 @@ dependencies = [
  "shadow-rs",
  "syntect",
  "taplo",
- "tempfile",
  "textwrap",
  "thiserror 2.0.21",
  "toml",
  "tracing",
  "tracing-subscriber",
- "walkdir",
 ]
 
 [[package]]

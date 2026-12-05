@@ -20,11 +20,9 @@ serde   = ["dep:serde", "serde_json", "serde_derive"]
 [dependencies]
 anstream           = { workspace = true }
 clap               = { workspace = true }
-globset            = { workspace = true, features = ["serde"] }
 human-panic        = { workspace = true }
 jiff               = { workspace = true }
 miette             = { workspace = true, features = ["fancy", "syntect-highlighter"] }
-num-traits         = { workspace = true }
 owo-colors         = { workspace = true }
 serde              = { workspace = true, optional = true }
 serde_derive       = { workspace = true, optional = true }
@@ -32,24 +30,20 @@ serde_json         = { workspace = true, optional = true }
 shadow-rs          = { workspace = true, default-features = false }
 syntect            = { workspace = true }
 taplo              = { workspace = true }
-tempfile           = { workspace = true }
 textwrap           = { workspace = true }
 thiserror          = { workspace = true }
 toml               = { workspace = true }
 tracing            = { workspace = true }
 tracing-subscriber = { workspace = true }
-walkdir            = { workspace = true }
 
 
 base64          = { workspace = true }
 flate2          = { workspace = true }
 hir             = { workspace = true }
 open            = { workspace = true }
-ram_core        = { workspace = true }
 ram_diagnostics = { workspace = true }
 ram_ide         = { workspace = true }
 ram_lsp         = { workspace = true }
-ram_syntax      = { workspace = true }
 ram_vm          = { workspace = true }
 
 [dev-dependencies]
