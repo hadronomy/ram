@@ -1978,7 +1978,6 @@ dependencies = [
  "ram_lsp",
  "ram_vm",
  "serde",
- "serde_derive",
  "serde_json",
  "shadow-rs",
  "syntect",

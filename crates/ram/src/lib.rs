@@ -184,16 +184,8 @@ fn handle_command_iner(
                     writeln!(out, "{}", version_display).into_diagnostic()?;
                 }
                 VersionFormat::Json => {
-                    #[cfg(feature = "serde")]
-                    {
-                        let json = serde_json::to_string_pretty(&Version::new()).unwrap();
-                        writeln!(out, "{json}").into_diagnostic()?;
-                    }
-                    #[cfg(not(feature = "serde"))]
-                    {
-                        writeln!(out, "JSON output is not supported in this build")
-                            .into_diagnostic()?;
-                    }
+                    let json = serde_json::to_string_pretty(&Version::new()).unwrap();
+                    writeln!(out, "{json}").into_diagnostic()?;
                 }
                 VersionFormat::Toml => writeln!(out, "{}", version).into_diagnostic()?,
             }

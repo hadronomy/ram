@@ -13,10 +13,6 @@ version.workspace      = true
 
 default-run = "ram"
 
-[features]
-default = ["serde"]
-serde   = ["dep:serde", "serde_json", "serde_derive"]
-
 [dependencies]
 anstream           = { workspace = true }
 clap               = { workspace = true }
@@ -24,9 +20,8 @@ human-panic        = { workspace = true }
 jiff               = { workspace = true }
 miette             = { workspace = true, features = ["fancy", "syntect-highlighter"] }
 owo-colors         = { workspace = true }
-serde              = { workspace = true, optional = true }
-serde_derive       = { workspace = true, optional = true }
-serde_json         = { workspace = true, optional = true }
+serde              = { workspace = true, features = ["derive"] }
+serde_json         = { workspace = true }
 shadow-rs          = { workspace = true, default-features = false }
 syntect            = { workspace = true }
 taplo              = { workspace = true }
@@ -54,8 +49,7 @@ expect-test     = { workspace = true }
 shadow-rs = { workspace = true }
 
 [[bin]]
-name              = "ram"
-required-features = ["serde"]
+name = "ram"
 
 [[test]]
 harness = false
