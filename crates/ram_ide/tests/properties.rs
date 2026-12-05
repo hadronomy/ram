@@ -2,15 +2,19 @@
 //!
 //! The editor sends every half-typed line through these features, so they
 //! must answer for any text: no panic, and no range outside the text or
-//! inside a character. A failure shrinks to a short program; turn it into an
-//! example test in the module it fails in.
+//! inside a character. And a database that saw a run of edits must answer
+//! like a new one that saw only the last text; salsa reuses old results, and
+//! a query that reads something salsa does not track keeps a stale one.
+//!
+//! A failure shrinks to a short program; turn it into an example test in the
+//! module it fails in.
 
 use std::fmt::Write as _;
 
 use proptest::prelude::*;
-use proptest::sample::select;
+use proptest::sample::{Index, select};
 use ram_ide::prelude::*;
-use ram_ide::{FilePosition, RootDatabase, TextRange, TextSize};
+use ram_ide::{Analysis, FilePosition, RootDatabase, TextRange, TextSize};
 
 const LABELS: &[&str] = &["loop", "end", "x", "a1", "Loop", "é"];
 
@@ -87,6 +91,87 @@ fn program() -> impl Strategy<Value = String> {
     })
 }
 
+/// One change to the text, the way a user makes it.
+#[derive(Debug, Clone)]
+enum Edit {
+    /// A whole new line, before an existing line or at the end.
+    InsertLine(Index, String),
+    DeleteLine(Index),
+    /// A few characters typed at any offset.
+    Type(Index, &'static str),
+    /// One character deleted.
+    Erase(Index),
+}
+
+/// What a user types mid-line, including what splits or joins lines.
+const TYPED: &[&str] = &[" ", "\n", "=", ":", "*", "[", "1", "x", "#", "LOAD "];
+
+fn edit() -> impl Strategy<Value = Edit> {
+    prop_oneof![
+        (any::<Index>(), line()).prop_map(|(at, line)| Edit::InsertLine(at, line)),
+        any::<Index>().prop_map(Edit::DeleteLine),
+        (any::<Index>(), select(TYPED)).prop_map(|(at, typed)| Edit::Type(at, typed)),
+        any::<Index>().prop_map(Edit::Erase),
+    ]
+}
+
+impl Edit {
+    fn apply(&self, text: &mut String) {
+        let line_starts: Vec<usize> =
+            [0].into_iter().chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect();
+        let boundaries: Vec<usize> =
+            text.char_indices().map(|(at, _)| at).chain([text.len()]).collect();
+        match self {
+            Self::InsertLine(at, line) => {
+                text.insert_str(*at.get(&line_starts), &format!("{line}\n"));
+            }
+            Self::DeleteLine(at) => {
+                let start = *at.get(&line_starts);
+                let end = text[start..].find('\n').map_or(text.len(), |end| start + end + 1);
+                text.replace_range(start..end, "");
+            }
+            Self::Type(at, typed) => text.insert_str(*at.get(&boundaries), typed),
+            Self::Erase(at) => {
+                let start = *at.get(&boundaries);
+                if let Some(erased) = text[start..].chars().next() {
+                    text.replace_range(start..start + erased.len_utf8(), "");
+                }
+            }
+        }
+    }
+}
+
+/// Everything the features say about `file`, as text, with the hover,
+/// definition, references and completions at every fifth offset.
+fn observe(analysis: &Analysis, file: File, text: &str) -> Result<String, TestCaseError> {
+    let mut out = String::new();
+    writeln!(out, "{:?}", analysis.diagnostics(file)?).unwrap();
+    writeln!(out, "{:?}", analysis.highlight(file, None)?).unwrap();
+    for symbol in analysis.symbols(file)? {
+        writeln!(out, "symbol {} {:?} {:?}", symbol.name, symbol.full_range, symbol.focus_range)
+            .unwrap();
+    }
+    writeln!(out, "{}", analysis.control_flow_graph(file)?).unwrap();
+    let offsets = text.char_indices().map(|(at, _)| at).chain([text.len()]).step_by(5);
+    for offset in offsets {
+        let position = FilePosition { file, offset: TextSize::try_from(offset).unwrap() };
+        if let Some(hover) = analysis.hover(position)? {
+            writeln!(out, "{offset}: hover {:?} {}", hover.range, hover.markdown).unwrap();
+        }
+        if let Some(target) = analysis.definition(position)? {
+            writeln!(out, "{offset}: definition {:?}", target.focus_range).unwrap();
+        }
+        for reference in analysis.references(position)? {
+            writeln!(out, "{offset}: reference {:?} {:?}", reference.range, reference.kind)
+                .unwrap();
+        }
+        let labels: Vec<_> =
+            analysis.completions(position)?.into_iter().map(|item| item.label).collect();
+        writeln!(out, "{offset}: completions {labels:?}").unwrap();
+    }
+    Ok(out)
+}
+
 /// Fails unless `range` lies in `text` and starts and ends between
 /// characters, where the editor's line index can convert it.
 fn check_range(text: &str, range: TextRange, what: &str) -> Result<(), TestCaseError> {
@@ -148,6 +233,32 @@ proptest! {
                     check_range(&text, edit.range, "a rename edit")?;
                 }
             }
+        }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
+
+    #[test]
+    fn an_edited_database_answers_like_a_new_one(
+        text in program(),
+        edits in prop::collection::vec(edit(), 1..20),
+    ) {
+        let mut db = RootDatabase::default();
+        let file = File::new(&db, "a.ram".into(), text.clone());
+        let mut text = text;
+        // Read everything first, so the edits below have results to reuse.
+        observe(&db.analysis(), file, &text)?;
+        for edit in &edits {
+            edit.apply(&mut text);
+            file.set_text(&mut db).to(text.clone());
+            let edited = observe(&db.analysis(), file, &text)?;
+
+            let fresh_db = RootDatabase::default();
+            let fresh_file = File::new(&fresh_db, "a.ram".into(), text.clone());
+            let fresh = observe(&fresh_db.analysis(), fresh_file, &text)?;
+            prop_assert_eq!(edited, fresh, "after {:?}, the text is {:?}", edit, text);
         }
     }
 }
