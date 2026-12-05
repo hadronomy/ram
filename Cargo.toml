@@ -131,3 +131,15 @@ debug = true
 [profile.dist]
 inherits = "release"
 lto      = "thin"
+
+# Tests run about a third faster: the property tests spend their time in
+# salsa and cstree, and less debug info means smaller test binaries to load.
+# Backtraces keep file and line.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package.salsa]
+opt-level = 3
+
+[profile.dev.package.cstree]
+opt-level = 3
