@@ -53,7 +53,8 @@ ram_syntax      = { workspace = true }
 ram_vm          = { workspace = true }
 
 [dev-dependencies]
-expect-test = { workspace = true }
+datatest-stable = { workspace = true }
+expect-test     = { workspace = true }
 
 [build-dependencies]
 shadow-rs = { workspace = true }
@@ -61,3 +62,7 @@ shadow-rs = { workspace = true }
 [[bin]]
 name              = "ram"
 required-features = ["serde"]
+
+[[test]]
+harness = false
+name    = "examples"

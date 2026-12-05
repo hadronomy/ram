@@ -53,8 +53,9 @@ toml         = "1.2.3"
 
 
 # Dev
-expect-test = "1.5.1"
-proptest    = "1.12.0"
+datatest-stable = "0.3.3"
+expect-test     = "1.5.1"
+proptest        = "1.12.0"
 
 # Workspace crates
 base_db         = { path = "crates/base_db" }
