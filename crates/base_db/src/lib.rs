@@ -5,14 +5,10 @@
 //! those reads changed. [`File::parse`] is the first query; the crates above
 //! add theirs as `FileExt` traits on [`File`].
 
-pub mod input;
-
 use std::path::PathBuf;
 
 use ram_core::InstructionSet;
 use ram_syntax::Parse;
-
-pub use crate::input::FileId;
 
 /// A source file. Setting its text starts a new revision.
 #[salsa::input(debug)]
