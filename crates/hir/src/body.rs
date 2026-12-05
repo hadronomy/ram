@@ -5,17 +5,27 @@ use std::ops::Index;
 
 use la_arena::{Arena, Idx};
 use ram_core::Operand;
+use smol_str::{SmolStr, StrExt as _};
 
 pub type InstructionId = Idx<Instruction>;
 pub type LabelId = Idx<Label>;
 
 /// A name as the program wrote it: a label or a mnemonic.
+///
+/// A name of up to 23 bytes lives inline, and that covers every mnemonic and
+/// nearly every label. So lowering allocates nothing for names, and a body
+/// frees nothing for them when it drops.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Name(Box<str>);
+pub struct Name(SmolStr);
 
 impl Name {
     pub fn new(text: &str) -> Self {
-        Self(text.into())
+        Self(SmolStr::new(text))
+    }
+
+    /// The name in ASCII upper case, as mnemonics are kept.
+    pub fn uppercase(text: &str) -> Self {
+        Self(text.to_ascii_uppercase_smolstr())
     }
 
     pub fn as_str(&self) -> &str {

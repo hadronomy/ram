@@ -17,6 +17,7 @@ miette.workspace     = true
 ram_core.workspace   = true
 ram_syntax.workspace = true
 salsa.workspace      = true
+smol_str.workspace   = true
 thiserror.workspace  = true
 
 [dev-dependencies]

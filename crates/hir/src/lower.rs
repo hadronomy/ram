@@ -63,10 +63,10 @@ impl<'a> Lowerer<'a> {
             let Some(instruction) = statement.instruction() else { continue };
             let operand = instruction.operand().map(|operand| self.lower_operand(operand));
             let mnemonic = instruction.mnemonic().map_or_default(AstToken::text);
-            let id = self.body.instructions.alloc(Instruction {
-                mnemonic: Name::new(&mnemonic.to_ascii_uppercase()),
-                operand,
-            });
+            let id = self
+                .body
+                .instructions
+                .alloc(Instruction { mnemonic: Name::uppercase(mnemonic), operand });
             self.source_map.instructions.insert(id, AstPtr::new(instruction));
             for label in pending.drain(..) {
                 self.body.labels[label].target = Some(id);
