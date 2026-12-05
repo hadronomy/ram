@@ -38,9 +38,8 @@ impl fmt::Display for Pc {
 }
 
 /// Why a run stopped before reaching `HALT`, and where.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{kind}")]
-#[diagnostic(forward(kind))]
 pub struct Fault {
     /// The instruction that failed.
     pub pc: Pc,
@@ -49,30 +48,47 @@ pub struct Fault {
 
 /// What went wrong in a [`Fault`]. Plugin instructions return this too, since
 /// they do not know where in the program they run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum FaultKind {
     #[error("division by zero")]
-    #[diagnostic(code(ram::vm::division_by_zero), help("check the divisor with JZERO first"))]
     DivisionByZero,
 
     #[error("the result does not fit in a 64-bit integer")]
-    #[diagnostic(code(ram::vm::overflow))]
     Overflow,
 
     #[error("heap address {0} is out of range")]
-    #[diagnostic(code(ram::vm::bad_address), help("heap addresses run from 0 to 2^30 - 1"))]
     BadAddress(i64),
 
     #[error("the program read more input than it was given")]
-    #[diagnostic(code(ram::vm::input_exhausted))]
     InputExhausted,
 
     #[error("the program ran {0} steps without halting")]
-    #[diagnostic(code(ram::vm::step_limit))]
     StepLimit(u64),
 
     /// A plugin instruction refused its input, for a reason it states.
     #[error("{0}")]
-    #[diagnostic(code(ram::vm::plugin))]
     Plugin(&'static str),
+}
+
+impl FaultKind {
+    /// A stable name for the fault, such as `ram::vm::overflow`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::DivisionByZero => "ram::vm::division_by_zero",
+            Self::Overflow => "ram::vm::overflow",
+            Self::BadAddress(_) => "ram::vm::bad_address",
+            Self::InputExhausted => "ram::vm::input_exhausted",
+            Self::StepLimit(_) => "ram::vm::step_limit",
+            Self::Plugin(_) => "ram::vm::plugin",
+        }
+    }
+
+    /// What to do about the fault, if there is a usual fix.
+    pub fn help(&self) -> Option<&'static str> {
+        match self {
+            Self::DivisionByZero => Some("check the divisor with JZERO first"),
+            Self::BadAddress(_) => Some("heap addresses run from 0 to 2^30 - 1"),
+            Self::Overflow | Self::InputExhausted | Self::StepLimit(_) | Self::Plugin(_) => None,
+        }
+    }
 }

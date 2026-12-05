@@ -7,12 +7,11 @@
 use std::fmt::Write as _;
 
 use expect_test::{Expect, expect};
-use miette::Diagnostic as _;
 use ram_core::InstructionSet;
 
 use crate::cfg::Cfg;
 use crate::flow::Flow;
-use crate::lints::lints;
+use crate::lints::{Level, lints};
 use crate::ops::Ops;
 
 /// One line per lint: the lines it covers, its level, message and help.
@@ -27,13 +26,12 @@ fn check(text: &str, expect: &Expect) {
         let range = lint.range(&source_map);
         let (first, last) = (line(range.start().into()), line(usize::from(range.end())));
         let lines = if first == last { format!("{first}") } else { format!("{first}-{last}") };
-        let level = match lint.kind.severity() {
-            Some(miette::Severity::Advice) => "advice",
-            Some(miette::Severity::Warning) => "warning",
-            Some(miette::Severity::Error) | None => "error",
+        let level = match lint.kind.level() {
+            Level::Advice => "advice",
+            Level::Warning => "warning",
+            Level::Error => "error",
         };
-        let help = lint.kind.help().map_or_default(|help| help.to_string());
-        writeln!(out, "{lines}: {level}: {} ({help})", lint.kind).unwrap();
+        writeln!(out, "{lines}: {level}: {} ({})", lint.kind, lint.kind.help()).unwrap();
     }
     expect.assert_eq(&out);
 }

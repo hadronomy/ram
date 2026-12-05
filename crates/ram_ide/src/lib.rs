@@ -20,6 +20,7 @@ use std::sync::Arc;
 use base_db::{Db, File};
 use hir::FileExt as _;
 use hir_analysis::FileExt as _;
+use hir_analysis::lints::Level;
 use line_index::LineIndex;
 use ram_core::InstructionSet;
 use ram_diagnostics::Diagnostic;
@@ -116,11 +117,15 @@ impl FileExt for File {
             self.parse(db).errors().iter().map(Diagnostic::from),
             source_map.diagnostics().iter().map(Diagnostic::from),
         )
-        .chain(
-            self.lints(db)
-                .iter()
-                .map(|lint| Diagnostic::from_report(&lint.kind, lint.range(source_map).into())),
-        )
+        .chain(self.lints(db).iter().map(|lint| {
+            let (message, help) = (lint.kind.to_string(), lint.kind.help());
+            let span = lint.range(source_map).into();
+            match lint.kind.level() {
+                Level::Error => Diagnostic::error(message, help, span),
+                Level::Warning => Diagnostic::warning(message, help, span),
+                Level::Advice => Diagnostic::advice(message, help, span),
+            }
+        }))
         .collect()
     }
 

@@ -13,7 +13,6 @@ version.workspace      = true
 [dependencies]
 fixedbitset = { workspace = true }
 la-arena    = { workspace = true }
-miette      = { workspace = true }
 salsa       = { workspace = true }
 thiserror   = { workspace = true }
 

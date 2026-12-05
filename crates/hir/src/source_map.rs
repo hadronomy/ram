@@ -46,37 +46,53 @@ impl Index<LabelId> for BodySourceMap {
 ///
 /// Syntax errors are not here: the parse reports them, and the parts they
 /// break lower to [`Broken`](crate::Broken) without a second report.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BodyDiagnostic {
     #[error("register {number} does not exist")]
-    #[diagnostic(code(ram::operand::no_such_register), help("registers run from 0 to 65535"))]
     NotARegister { number: i64, at: AstPtr<ast::Operand<'static>> },
 
     #[error("`{name}` is not a number")]
-    #[diagnostic(code(ram::operand::not_a_number))]
     NotANumber { name: Name, at: AstPtr<ast::Operand<'static>> },
 
     #[error("this operand form is not supported")]
-    #[diagnostic(code(ram::operand::unsupported), help("write `=5`, `5`, `*5`, `2[3]` or a label"))]
     Unsupported { at: AstPtr<ast::Operand<'static>> },
 
     #[error("undefined label `{name}`")]
-    #[diagnostic(
-        code(ram::label::undefined),
-        help("define it with `{name}:` before an instruction")
-    )]
     UndefinedLabel { name: Name, at: AstPtr<ast::Operand<'static>> },
 
     #[error("label `{name}` is already defined")]
-    #[diagnostic(code(ram::label::duplicate), help("rename one of the two labels"))]
     DuplicateLabel { name: Name, at: AstPtr<ast::LabelDef<'static>> },
 
     #[error("an index must be a number")]
-    #[diagnostic(code(ram::operand::index_not_a_number))]
     IndexNotANumber { at: AstPtr<ast::Index<'static>> },
 }
 
 impl BodyDiagnostic {
+    /// A stable name for the problem, such as `ram::label::undefined`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::NotARegister { .. } => "ram::operand::no_such_register",
+            Self::NotANumber { .. } => "ram::operand::not_a_number",
+            Self::Unsupported { .. } => "ram::operand::unsupported",
+            Self::UndefinedLabel { .. } => "ram::label::undefined",
+            Self::DuplicateLabel { .. } => "ram::label::duplicate",
+            Self::IndexNotANumber { .. } => "ram::operand::index_not_a_number",
+        }
+    }
+
+    /// What to do about the problem, if there is a usual fix.
+    pub fn help(&self) -> Option<String> {
+        match self {
+            Self::NotARegister { .. } => Some("registers run from 0 to 65535".to_owned()),
+            Self::Unsupported { .. } => Some("write `=5`, `5`, `*5`, `2[3]` or a label".to_owned()),
+            Self::UndefinedLabel { name, .. } => {
+                Some(format!("define it with `{name}:` before an instruction"))
+            }
+            Self::DuplicateLabel { .. } => Some("rename one of the two labels".to_owned()),
+            Self::NotANumber { .. } | Self::IndexNotANumber { .. } => None,
+        }
+    }
+
     /// Where the problem is in the text.
     pub fn range(&self) -> TextRange {
         match self {

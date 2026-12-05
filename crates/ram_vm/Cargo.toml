@@ -14,7 +14,6 @@ version.workspace      = true
 base_db.workspace   = true
 hir.workspace       = true
 la-arena.workspace  = true
-miette.workspace    = true
 ram_core.workspace  = true
 salsa.workspace     = true
 thiserror.workspace = true

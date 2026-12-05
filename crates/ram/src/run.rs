@@ -5,9 +5,7 @@ use std::ops::Range;
 use std::path::Path;
 
 use hir::{BodySourceMap, InstructionId};
-use miette::{
-    Diagnostic, IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette,
-};
+use miette::{IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette};
 use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
 use ram_vm::{Machine, Tape};
@@ -56,7 +54,17 @@ pub fn run_program(
     let program = match file.program(&db) {
         Ok(program) => program,
         Err(error) => {
-            eprintln!("{:?}", at_instruction(error, source_map, Some(error.instruction), source()));
+            let report = at_instruction(
+                Problem {
+                    message: error.to_string(),
+                    code: error.kind.code(),
+                    help: error.kind.help(),
+                },
+                source_map,
+                Some(error.instruction),
+                source(),
+            );
+            eprintln!("{report:?}");
             return Err(miette!("the program does not compile"));
         }
     };
@@ -68,25 +76,34 @@ pub fn run_program(
     if let Err(fault) = outcome {
         // The op at `pc` is the body's instruction at the same index.
         let instruction = file.body(&db).instructions().nth(fault.pc.index()).map(|(id, _)| id);
-        eprintln!("{:?}", at_instruction(&fault, source_map, instruction, source()));
+        let problem = Problem {
+            message: fault.to_string(),
+            code: fault.kind.code(),
+            help: fault.kind.help(),
+        };
+        eprintln!("{:?}", at_instruction(problem, source_map, instruction, source()));
         return Err(miette!("the program stopped with a fault"));
     }
     Ok(())
 }
 
-/// Reports `error` with the source line of the instruction it is about.
+/// A compile error or a fault, as the report shows it.
+struct Problem {
+    message: String,
+    code: &'static str,
+    help: Option<&'static str>,
+}
+
+/// Reports `problem` with the source line of the instruction it is about.
 fn at_instruction(
-    error: &dyn Diagnostic,
+    problem: Problem,
     source_map: &BodySourceMap,
     instruction: Option<InstructionId>,
     source: NamedSource<String>,
 ) -> Report {
-    let mut diagnostic = MietteDiagnostic::new(error.to_string());
-    if let Some(code) = error.code() {
-        diagnostic = diagnostic.with_code(code.to_string());
-    }
-    if let Some(help) = error.help() {
-        diagnostic = diagnostic.with_help(help.to_string());
+    let mut diagnostic = MietteDiagnostic::new(problem.message).with_code(problem.code);
+    if let Some(help) = problem.help {
+        diagnostic = diagnostic.with_help(help);
     }
     if let Some(instruction) = instruction {
         let span: Range<usize> = source_map[instruction].range().into();

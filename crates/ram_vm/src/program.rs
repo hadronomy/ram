@@ -208,25 +208,40 @@ fn highest_register(op: &Op) -> usize {
 }
 
 /// An instruction that cannot be compiled, and which one it is.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{kind}")]
-#[diagnostic(forward(kind))]
 pub struct CompileError {
     pub instruction: InstructionId,
     pub kind: CompileErrorKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CompileErrorKind {
     #[error("unknown instruction `{0}`")]
-    #[diagnostic(code(ram::compile::unknown_instruction))]
     UnknownInstruction(String),
 
     #[error("this operand has errors")]
-    #[diagnostic(code(ram::compile::broken_operand), help("fix the errors reported for it first"))]
     BrokenOperand,
 
     #[error(transparent)]
-    #[diagnostic(transparent)]
     Operand(#[from] OperandError),
+}
+
+impl CompileErrorKind {
+    /// A stable name for the error, such as `ram::compile::broken_operand`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownInstruction(_) => "ram::compile::unknown_instruction",
+            Self::BrokenOperand => "ram::compile::broken_operand",
+            Self::Operand(error) => error.code(),
+        }
+    }
+
+    /// What to do about the error, if there is a usual fix.
+    pub fn help(&self) -> Option<&'static str> {
+        match self {
+            Self::BrokenOperand => Some("fix the errors reported for it first"),
+            Self::UnknownInstruction(_) | Self::Operand(_) => None,
+        }
+    }
 }

@@ -53,88 +53,111 @@ impl Lint {
     }
 }
 
-/// What a lint found. The messages, levels and help texts live on the
-/// variants, so each has one place in the source.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+/// What a lint found. Each variant's message is on the variant, and its
+/// code, level and help text are in the `match` arms below.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum LintKind {
     #[error("unknown instruction `{name}`")]
-    #[diagnostic(
-        code(ram::lint::unknown_instruction),
-        help("use one of the instructions the language defines")
-    )]
     UnknownInstruction { name: Name },
 
     #[error("{error}")]
-    #[diagnostic(code(ram::lint::wrong_operand), help("{accepted}"))]
     WrongOperand { error: OperandError, accepted: Accepted },
 
     #[error("unreachable code")]
-    #[diagnostic(
-        code(ram::lint::unreachable),
-        severity(Warning),
-        help("no run of the program reaches these instructions")
-    )]
     Unreachable,
 
     #[error("this {mnemonic} always jumps")]
-    #[diagnostic(
-        code(ram::lint::jump_always_taken),
-        severity(Advice),
-        help("the accumulator always holds {acc} here")
-    )]
     JumpAlwaysTaken { mnemonic: Mnemonic, acc: i64 },
 
     #[error("this {mnemonic} never jumps")]
-    #[diagnostic(
-        code(ram::lint::jump_never_taken),
-        severity(Advice),
-        help("the accumulator always holds {acc} here")
-    )]
     JumpNeverTaken { mnemonic: Mnemonic, acc: i64 },
 
     #[error("this loop never reaches HALT")]
-    #[diagnostic(
-        code(ram::lint::endless_loop),
-        severity(Warning),
-        help(
-            "no path out of the loop reaches HALT or the end of the program, so only a fault can stop the run"
-        )
-    )]
     EndlessLoop,
 
     #[error("{} is read before any instruction writes it", name(*.register))]
-    #[diagnostic(
-        code(ram::lint::read_before_write),
-        severity(Warning),
-        help("every register starts at 0, so this reads 0")
-    )]
     ReadBeforeWrite { register: Register },
 
     #[error("the value stored in {} is never read", name(*.register))]
-    #[diagnostic(
-        code(ram::lint::dead_store),
-        severity(Advice),
-        help("every path writes the register again, or stops, before anything reads it")
-    )]
     DeadStore { register: Register },
 
     #[error("this {mnemonic} always divides by zero")]
-    #[diagnostic(
-        code(ram::lint::always_divides_by_zero),
-        severity(Warning),
-        help("every run that gets here stops with a fault")
-    )]
     AlwaysDividesByZero { mnemonic: Mnemonic },
 
     #[error("this {mnemonic} always overflows")]
-    #[diagnostic(
-        code(ram::lint::always_overflows),
-        severity(Warning),
-        help(
-            "the result does not fit in a 64-bit integer, so every run that gets here stops with a fault"
-        )
-    )]
     AlwaysOverflows { mnemonic: Mnemonic },
+}
+
+/// How serious a lint is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    /// The program cannot compile.
+    Error,
+    /// The program compiles, but a run goes wrong or does needless work.
+    Warning,
+    /// A fact about the program that may surprise its author.
+    Advice,
+}
+
+impl LintKind {
+    /// A stable name for the lint, such as `ram::lint::dead_store`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownInstruction { .. } => "ram::lint::unknown_instruction",
+            Self::WrongOperand { .. } => "ram::lint::wrong_operand",
+            Self::Unreachable => "ram::lint::unreachable",
+            Self::JumpAlwaysTaken { .. } => "ram::lint::jump_always_taken",
+            Self::JumpNeverTaken { .. } => "ram::lint::jump_never_taken",
+            Self::EndlessLoop => "ram::lint::endless_loop",
+            Self::ReadBeforeWrite { .. } => "ram::lint::read_before_write",
+            Self::DeadStore { .. } => "ram::lint::dead_store",
+            Self::AlwaysDividesByZero { .. } => "ram::lint::always_divides_by_zero",
+            Self::AlwaysOverflows { .. } => "ram::lint::always_overflows",
+        }
+    }
+
+    pub fn level(&self) -> Level {
+        match self {
+            Self::UnknownInstruction { .. } | Self::WrongOperand { .. } => Level::Error,
+            Self::Unreachable
+            | Self::EndlessLoop
+            | Self::ReadBeforeWrite { .. }
+            | Self::AlwaysDividesByZero { .. }
+            | Self::AlwaysOverflows { .. } => Level::Warning,
+            Self::JumpAlwaysTaken { .. } | Self::JumpNeverTaken { .. } | Self::DeadStore { .. } => {
+                Level::Advice
+            }
+        }
+    }
+
+    /// What the lint means for the program, or what to do about it.
+    pub fn help(&self) -> String {
+        match self {
+            Self::UnknownInstruction { .. } => {
+                "use one of the instructions the language defines".to_owned()
+            }
+            Self::WrongOperand { accepted, .. } => accepted.to_string(),
+            Self::Unreachable => "no run of the program reaches these instructions".to_owned(),
+            Self::JumpAlwaysTaken { acc, .. } | Self::JumpNeverTaken { acc, .. } => {
+                format!("the accumulator always holds {acc} here")
+            }
+            Self::EndlessLoop => "no path out of the loop reaches HALT or the end of the \
+                program, so only a fault can stop the run"
+                .to_owned(),
+            Self::ReadBeforeWrite { .. } => {
+                "every register starts at 0, so this reads 0".to_owned()
+            }
+            Self::DeadStore { .. } => "every path writes the register again, or stops, \
+                before anything reads it"
+                .to_owned(),
+            Self::AlwaysDividesByZero { .. } => {
+                "every run that gets here stops with a fault".to_owned()
+            }
+            Self::AlwaysOverflows { .. } => "the result does not fit in a 64-bit integer, so \
+                every run that gets here stops with a fault"
+                .to_owned(),
+        }
+    }
 }
 
 /// How messages name a register.

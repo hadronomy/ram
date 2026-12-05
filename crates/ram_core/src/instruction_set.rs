@@ -103,23 +103,31 @@ impl Opcode<'_> {
 }
 
 /// An operand that does not fit its instruction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum OperandError {
     #[error("{opcode} needs an operand")]
-    #[diagnostic(code(ram::operand::missing))]
     Missing { opcode: &'static str },
 
     #[error("{opcode} takes no operand")]
-    #[diagnostic(code(ram::operand::unexpected))]
     Unexpected { opcode: &'static str },
 
     #[error("{opcode} does not take {kind} operands")]
-    #[diagnostic(code(ram::operand::wrong_kind))]
     WrongKind { opcode: &'static str, kind: OperandKind },
 }
 
+impl OperandError {
+    /// A stable name for the error, such as `ram::operand::missing`.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Missing { .. } => "ram::operand::missing",
+            Self::Unexpected { .. } => "ram::operand::unexpected",
+            Self::WrongKind { .. } => "ram::operand::wrong_kind",
+        }
+    }
+}
+
 /// A plugin that [`InstructionSet::with_plugin`] refused.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error, miette::Diagnostic)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum PluginError {
     #[error("plugin `{plugin}` adds {name}, which the instruction set already has")]
     Duplicate { plugin: &'static str, name: &'static str },

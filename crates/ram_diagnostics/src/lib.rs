@@ -159,21 +159,8 @@ impl From<&ram_syntax::SyntaxError> for Diagnostic {
 /// help text.
 impl From<&hir::BodyDiagnostic> for Diagnostic {
     fn from(diagnostic: &hir::BodyDiagnostic) -> Self {
-        Self::from_report(diagnostic, diagnostic.range().into())
-    }
-}
-
-impl Diagnostic {
-    /// A miette diagnostic at `span`, with its message, help text and
-    /// severity. One without a severity is an error, as miette treats it.
-    pub fn from_report(report: &dyn miette::Diagnostic, span: Range<usize>) -> Self {
-        let help = report.help().map_or_default(|help| help.to_string());
-        let message = report.to_string();
-        match report.severity() {
-            None | Some(miette::Severity::Error) => Self::error(message, help, span),
-            Some(miette::Severity::Warning) => Self::warning(message, help, span),
-            Some(miette::Severity::Advice) => Self::advice(message, help, span),
-        }
+        let help = diagnostic.help().unwrap_or_default();
+        Self::error(diagnostic.to_string(), help, diagnostic.range().into())
     }
 }
 

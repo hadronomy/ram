@@ -862,7 +862,6 @@ dependencies = [
  "base_db",
  "expect-test",
  "la-arena",
- "miette",
  "ram_core",
  "ram_syntax",
  "salsa",
@@ -879,7 +878,6 @@ dependencies = [
  "fixedbitset",
  "hir",
  "la-arena",
- "miette",
  "ram_core",
  "ram_syntax",
  "ram_vm",
@@ -1837,7 +1835,6 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 name = "ram_core"
 version = "0.1.0-alpha.14"
 dependencies = [
- "miette",
  "thiserror 2.0.21",
 ]
 
@@ -1936,7 +1933,6 @@ dependencies = [
  "codspeed-criterion-compat",
  "hir",
  "la-arena",
- "miette",
  "ram_core",
  "ram_syntax",
  "salsa",

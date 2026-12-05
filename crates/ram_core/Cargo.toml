@@ -15,7 +15,6 @@ default  = []
 examples = []
 
 [dependencies]
-miette.workspace    = true
 thiserror.workspace = true
 
 [lints]
