@@ -119,9 +119,10 @@ mod tests {
 
     #[test]
     fn comments_run_to_the_end_of_the_line() {
-        assert_eq!(kinds("LOAD 1 # Load value\n"), [
-            IDENT, WHITESPACE, NUMBER, WHITESPACE, COMMENT, NEWLINE
-        ]);
+        assert_eq!(
+            kinds("LOAD 1 # Load value\n"),
+            [IDENT, WHITESPACE, NUMBER, WHITESPACE, COMMENT, NEWLINE]
+        );
         assert_eq!(kinds("#* doc"), [COMMENT]);
     }
 

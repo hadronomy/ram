@@ -72,7 +72,8 @@ pub enum SyntaxKind {
 ",
     );
     for token in model.tokens.iter().filter(|token| token.kind.ends_with("_KW")) {
-        writeln!(out, "            {:?} => Some(Self::{}),", token.text.unwrap(), token.kind).unwrap();
+        writeln!(out, "            {:?} => Some(Self::{}),", token.text.unwrap(), token.kind)
+            .unwrap();
     }
     out.push_str(
         "            _ => None,

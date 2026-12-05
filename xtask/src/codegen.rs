@@ -36,16 +36,19 @@ struct File {
 
 fn generate() -> io::Result<Vec<File>> {
     let source = fs::read_to_string(root().join(GRAMMAR))?;
-    let grammar = source
-        .parse()
-        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, format!("{GRAMMAR}: {error}")))?;
+    let grammar = source.parse().map_err(|error| {
+        io::Error::new(io::ErrorKind::InvalidData, format!("{GRAMMAR}: {error}"))
+    })?;
     let model = model::lower(&grammar, &source);
     Ok(vec![
         File {
             path: root().join("crates/ram_parser/src/syntax_kind/generated.rs"),
             text: kinds::generate(&model),
         },
-        File { path: root().join("crates/ram_syntax/src/ast/generated.rs"), text: ast::generate(&model) },
+        File {
+            path: root().join("crates/ram_syntax/src/ast/generated.rs"),
+            text: ast::generate(&model),
+        },
     ])
 }
 

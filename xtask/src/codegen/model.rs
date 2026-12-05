@@ -84,16 +84,27 @@ pub(crate) fn lower(grammar: &Grammar, source: &str) -> Model {
         let mut fields = Vec::new();
         lower_rule(grammar, &tokens, &data.rule, None, false, &mut fields);
         let mut traits = Vec::new();
-        if let Some(index) = fields.iter().position(
-            |field| matches!(field, Field::Node { ty, many: false, .. } if ty == "Name"),
-        ) {
+        if let Some(index) = fields
+            .iter()
+            .position(|field| matches!(field, Field::Node { ty, many: false, .. } if ty == "Name"))
+        {
             fields.remove(index);
             traits.push("HasName");
         }
 
         let mut doc = doc;
-        doc.extend(["```text".to_owned(), format!("{} = {}", data.name, show(grammar, &data.rule, false)), "```".to_owned()]);
-        nodes.push(Node { kind: screaming_snake(&data.name), name: data.name.clone(), doc, fields, traits });
+        doc.extend([
+            "```text".to_owned(),
+            format!("{} = {}", data.name, show(grammar, &data.rule, false)),
+            "```".to_owned(),
+        ]);
+        nodes.push(Node {
+            kind: screaming_snake(&data.name),
+            name: data.name.clone(),
+            doc,
+            fields,
+            traits,
+        });
     }
     for item in &enums {
         for variant in &item.variants {
@@ -108,11 +119,18 @@ pub(crate) fn lower(grammar: &Grammar, source: &str) -> Model {
 }
 
 fn token_kinds() -> Vec<TokenKind> {
-    let punct = PUNCT.iter().map(|&(text, kind)| TokenKind { kind: kind.to_owned(), text: Some(text), ast: None });
-    let keywords = KEYWORDS
-        .iter()
-        .map(|&text| TokenKind { kind: format!("{}_KW", text.to_uppercase()), text: Some(text), ast: None });
-    let text = TEXT_TOKENS.iter().map(|&(kind, ast)| TokenKind { kind: kind.to_owned(), text: None, ast });
+    let punct = PUNCT.iter().map(|&(text, kind)| TokenKind {
+        kind: kind.to_owned(),
+        text: Some(text),
+        ast: None,
+    });
+    let keywords = KEYWORDS.iter().map(|&text| TokenKind {
+        kind: format!("{}_KW", text.to_uppercase()),
+        text: Some(text),
+        ast: None,
+    });
+    let text =
+        TEXT_TOKENS.iter().map(|&(kind, ast)| TokenKind { kind: kind.to_owned(), text: None, ast });
     punct.chain(keywords).chain(text).collect()
 }
 
@@ -137,7 +155,9 @@ fn lower_rule(
     fields: &mut Vec<Field>,
 ) {
     match rule {
-        Rule::Labeled { label, rule } => lower_rule(grammar, tokens, rule, Some(label), many, fields),
+        Rule::Labeled { label, rule } => {
+            lower_rule(grammar, tokens, rule, Some(label), many, fields);
+        }
         Rule::Node(node) => {
             let ty = grammar[*node].name.clone();
             // A node that appears twice in one rule cannot be told apart by
@@ -152,12 +172,16 @@ fn lower_rule(
                 }
                 return;
             }
-            let method = label.map_or_else(|| snake(&ty) + if many { "s" } else { "" }, str::to_owned);
+            let method =
+                label.map_or_else(|| snake(&ty) + if many { "s" } else { "" }, str::to_owned);
             fields.push(Field::Node { method, ty, many });
         }
         Rule::Token(token) => {
             let token = token_kind(tokens, &grammar[*token].name);
-            if fields.iter().any(|field| matches!(field, Field::Token { kind, .. } if *kind == token.kind)) {
+            if fields
+                .iter()
+                .any(|field| matches!(field, Field::Token { kind, .. } if *kind == token.kind))
+            {
                 return;
             }
             let method = match (label, token.ast) {
@@ -180,8 +204,12 @@ fn lower_rule(
 fn token_kind<'t>(tokens: &'t [TokenKind], name: &str) -> &'t TokenKind {
     tokens
         .iter()
-        .find(|token| token.text == Some(name) || token.text.is_none() && token.kind == name.to_uppercase())
-        .unwrap_or_else(|| panic!("ram.ungram uses the token '{name}', which the token table does not define"))
+        .find(|token| {
+            token.text == Some(name) || token.text.is_none() && token.kind == name.to_uppercase()
+        })
+        .unwrap_or_else(|| {
+            panic!("ram.ungram uses the token '{name}', which the token table does not define")
+        })
 }
 
 /// The rule as the grammar writes it, for documentation.
@@ -191,11 +219,13 @@ fn show(grammar: &Grammar, rule: &Rule, nested: bool) -> String {
         Rule::Node(node) => grammar[*node].name.clone(),
         Rule::Token(token) => format!("'{}'", grammar[*token].name),
         Rule::Seq(rules) => {
-            let text = rules.iter().map(|rule| show(grammar, rule, true)).collect::<Vec<_>>().join(" ");
+            let text =
+                rules.iter().map(|rule| show(grammar, rule, true)).collect::<Vec<_>>().join(" ");
             if nested { format!("({text})") } else { text }
         }
         Rule::Alt(rules) => {
-            let text = rules.iter().map(|rule| show(grammar, rule, true)).collect::<Vec<_>>().join(" | ");
+            let text =
+                rules.iter().map(|rule| show(grammar, rule, true)).collect::<Vec<_>>().join(" | ");
             if nested { format!("({text})") } else { text }
         }
         Rule::Opt(rule) => format!("{}?", show(grammar, rule, true)),

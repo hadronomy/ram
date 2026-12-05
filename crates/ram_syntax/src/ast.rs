@@ -138,6 +138,9 @@ mod support {
     }
 
     pub(super) fn token_of_kind(parent: &SyntaxNode, kind: SyntaxKind) -> Option<&SyntaxToken> {
-        parent.children_with_tokens().filter_map(NodeOrToken::into_token).find(|it| it.kind() == kind)
+        parent
+            .children_with_tokens()
+            .filter_map(NodeOrToken::into_token)
+            .find(|it| it.kind() == kind)
     }
 }

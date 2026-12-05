@@ -108,7 +108,8 @@ fn node_enum(out: &mut String, model: &Model, item: &Enum) {
     let name = &item.name;
     out.push('\n');
     doc(out, &item.doc);
-    writeln!(out, "#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub enum {name}<'a> {{").unwrap();
+    writeln!(out, "#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub enum {name}<'a> {{")
+        .unwrap();
     for variant in &item.variants {
         writeln!(out, "    {variant}({variant}<'a>),").unwrap();
     }
@@ -126,8 +127,11 @@ impl<'a> From<{variant}<'a>> for {name}<'a> {{
         .unwrap();
     }
 
-    let kinds: Vec<String> =
-        item.variants.iter().map(|variant| format!("SyntaxKind::{}", model.node(variant).kind)).collect();
+    let kinds: Vec<String> = item
+        .variants
+        .iter()
+        .map(|variant| format!("SyntaxKind::{}", model.node(variant).kind))
+        .collect();
     writeln!(
         out,
         "
