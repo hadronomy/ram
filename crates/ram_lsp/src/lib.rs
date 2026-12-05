@@ -4,7 +4,8 @@
 //! client sent them. Requests run on worker threads, each with a snapshot of
 //! the database. An edit cancels every snapshot, and a request whose snapshot
 //! was cancelled answers `ContentModified`. `$/cancelRequest` cancels one
-//! request alone.
+//! request alone. A request whose handler panics answers `InternalError`, and
+//! its worker goes on to the next job.
 //!
 //! `ram_ide` holds the features, on byte offsets. This crate converts the
 //! protocol to and from them, in `from_proto` and `to_proto`.

@@ -1,13 +1,15 @@
 //! The loop that owns the state, and the workers it feeds.
 
 use std::num::NonZero;
+use std::panic::{self, AssertUnwindSafe};
 use std::thread;
 
 use crossbeam_channel::{Receiver, select, select_biased, unbounded};
 use lsp_server::{Connection, Message, Notification, Request};
 use lsp_types as lsp;
+use tracing::error;
 
-use crate::dispatch::{NotificationDispatcher, RequestDispatcher};
+use crate::dispatch::{NotificationDispatcher, RequestDispatcher, panic_message};
 use crate::error::ServerError;
 use crate::line_index::PositionEncoding;
 use crate::state::{Job, Jobs, State, Task};
@@ -54,7 +56,13 @@ fn work(interactive: &Receiver<Job<'_>>, background: Option<&Receiver<Job<'_>>>)
         };
         // The main loop has ended, and nobody wants the work still queued.
         let Ok(job) = job else { return };
-        job();
+        // A panic is a bug in one check, so the worker lives on to take the
+        // next job. Without this, every panic would leave one worker fewer
+        // until nothing answers. A job owns or borrows only read-only state,
+        // so nothing it leaves half-done is seen again.
+        if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(job)) {
+            error!(message = panic_message(&*payload), "a job panicked");
+        }
     }
 }
 
@@ -110,4 +118,34 @@ fn notification(state: &mut State<'_>, not: Notification) {
         .on::<lsp::DidCloseTextDocumentNotification>(handlers::did_close)
         .on::<lsp::CancelNotification>(handlers::cancel)
         .finish();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+    use std::time::Duration;
+
+    use crossbeam_channel::unbounded;
+
+    use super::work;
+    use crate::state::Job;
+
+    #[test]
+    fn a_worker_lives_on_after_a_job_panics() {
+        let (jobs, queue) = unbounded::<Job<'_>>();
+        let (done, finished) = unbounded();
+        thread::scope(|scope| {
+            for _ in 0..2 {
+                let queue = queue.clone();
+                scope.spawn(move || work(&queue, None));
+            }
+            for _ in 0..8 {
+                jobs.send(Box::new(|| panic!("a bug in a check"))).unwrap();
+            }
+            jobs.send(Box::new(move || done.send(()).unwrap())).unwrap();
+            let ran = finished.recv_timeout(Duration::from_secs(5));
+            drop(jobs);
+            assert!(ran.is_ok(), "no worker was left to run the last job");
+        });
+    }
 }
