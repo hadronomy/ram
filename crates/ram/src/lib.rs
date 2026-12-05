@@ -1,3 +1,5 @@
+#![expect(clippy::print_stdout, reason = "a command line tool writes its results to stdout")]
+
 use std::ffi::OsString;
 use std::io::Write;
 use std::process::ExitCode;
@@ -5,7 +7,7 @@ use std::process::ExitCode;
 use anstream::println;
 use clap::{CommandFactory, Parser};
 use human_panic::{Metadata, setup_panic};
-use miette::*;
+use miette::{ErrReport, IntoDiagnostic, Result, WrapErr};
 use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
 use serde::Serialize;
@@ -68,10 +70,9 @@ where
                 // Create a default CLI and run the version command
                 let default_cli = Cli::parse_from(["ram", "version"]);
                 return handle_command(default_cli, &tracing_controls);
-            } else {
-                // For all other errors, just exit with the error
-                err.exit();
             }
+            // For all other errors, just exit with the error
+            err.exit();
         }
     };
 
@@ -97,18 +98,18 @@ fn handle_command(cli: Cli, tracing_controls: &TracingControls) -> Result<ExitCo
 
     if cli.top_level.version.is_some() {
         return handle_command_iner(
-            cli.top_level.global_args,
-            Box::new(Command::Version { output_format: VersionFormat::Text }),
+            &cli.top_level.global_args,
+            Command::Version { output_format: VersionFormat::Text },
             tracing_controls,
         );
     }
 
-    handle_command_iner(cli.top_level.global_args, cli.command, tracing_controls)
+    handle_command_iner(&cli.top_level.global_args, *cli.command, tracing_controls)
 }
 
 fn handle_command_iner(
-    global_args: Box<cli::GlobalArgs>,
-    command: Box<Command>,
+    global_args: &cli::GlobalArgs,
+    command: Command,
     tracing_controls: &TracingControls,
 ) -> std::result::Result<ExitCode, ErrReport> {
     use std::io::Write;
@@ -116,7 +117,7 @@ fn handle_command_iner(
     // Create a color config from user preference
     let color_config = color::ColorConfig::new(global_args.color.unwrap_or(ColorChoice::Auto));
 
-    match *command {
+    match command {
         // execute help
         Command::Help(_) => {
             Cli::command().print_help().into_diagnostic()?;
@@ -125,7 +126,7 @@ fn handle_command_iner(
         Command::Validate { program, ast, reprint, show_cfg, show_hir } => {
             let src = std::fs::read_to_string(program.clone())
                 .into_diagnostic()
-                .wrap_err(format!("Failed to read file: {}", program))?;
+                .wrap_err(format!("Failed to read file: {program}"))?;
             let db = RootDatabase::default();
             let file = File::new(&db, program.clone().into(), src.clone());
 
@@ -158,7 +159,7 @@ fn handle_command_iner(
         Command::Run { program, input, memory: _ } => {
             let program_path = std::path::Path::new(&program);
             run::run_program(program_path, input, None)
-                .map(|_| ExitCode::SUCCESS)
+                .map(|()| ExitCode::SUCCESS)
                 .map_err(Error::RunError)
         }
         Command::Server => {
@@ -166,7 +167,7 @@ fn handle_command_iner(
             ram_lsp::run()
                 .into_diagnostic()
                 .wrap_err("Failed to run LSP server")
-                .map(|_| ExitCode::SUCCESS)
+                .map(|()| ExitCode::SUCCESS)
                 .map_err(Error::LspError)
         }
         Command::Version { output_format } => {
@@ -181,13 +182,13 @@ fn handle_command_iner(
                 VersionFormat::Text => {
                     // Create a version instance that respects color settings
                     let version_display = Version::new().with_colorization(should_colorize);
-                    writeln!(out, "{}", version_display).into_diagnostic()?;
+                    writeln!(out, "{version_display}").into_diagnostic()?;
                 }
                 VersionFormat::Json => {
                     let json = serde_json::to_string_pretty(&Version::new()).unwrap();
                     writeln!(out, "{json}").into_diagnostic()?;
                 }
-                VersionFormat::Toml => writeln!(out, "{}", version).into_diagnostic()?,
+                VersionFormat::Toml => writeln!(out, "{version}").into_diagnostic()?,
             }
             Ok::<_, Error>(ExitCode::SUCCESS)
         }
@@ -206,6 +207,8 @@ fn open_mermaid(mermaid_str: impl Into<String>) -> Result<(), ErrReport> {
         x: f64,
         y: f64,
     }
+    // mermaid.live reads its editor state in this shape.
+    #[expect(clippy::struct_excessive_bools, reason = "the fields are mermaid.live's")]
     #[derive(Serialize)]
     #[serde(rename_all = "camelCase")]
     struct Payload {
@@ -237,7 +240,7 @@ fn open_mermaid(mermaid_str: impl Into<String>) -> Result<(), ErrReport> {
     encoder.write_all(&json_bytes).into_diagnostic()?;
     let compressed = encoder.finish().into_diagnostic()?;
     let encoded = general_purpose::STANDARD.encode(compressed);
-    let url = format!("https://mermaid.live/edit#pako:{}", encoded);
+    let url = format!("https://mermaid.live/edit#pako:{encoded}");
     debug!("Opening URL: {}", url);
     open::that(url).into_diagnostic()?;
     Ok(())

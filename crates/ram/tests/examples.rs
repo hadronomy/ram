@@ -2,6 +2,11 @@
 //! `inputs/`, one test per example. Run with `UPDATE_EXPECT=1` to accept a
 //! change.
 
+#![expect(
+    clippy::unnecessary_wraps,
+    reason = "datatest-stable wants a `Result` back from each test"
+)]
+
 use std::fmt::Write;
 use std::path::Path;
 
@@ -53,7 +58,7 @@ fn report(path: &Path, text: String) -> String {
             match outcome {
                 Ok(halted) => writeln!(out, "halted after {} steps", halted.steps).unwrap(),
                 Err(fault) => {
-                    writeln!(out, "fault at pc {}: {}", fault.pc.index(), fault.kind).unwrap()
+                    writeln!(out, "fault at pc {}: {}", fault.pc.index(), fault.kind).unwrap();
                 }
             }
         }

@@ -8,7 +8,6 @@ use taplo::formatter::Options;
 use taplo::rowan::{NodeOrToken, WalkEvent};
 
 use crate::build;
-use crate::color::ColorChoice;
 
 /// Global VERSION instance that can be accessed from anywhere
 pub static VERSION: LazyLock<Version<'static>> = LazyLock::new(Version::default);
@@ -16,7 +15,7 @@ pub static VERSION: LazyLock<Version<'static>> = LazyLock::new(Version::default)
 #[derive(Debug, Clone, Serialize)]
 pub struct Version<'a> {
     #[serde(rename = "version")]
-    pkg_version: &'a str,
+    package: &'a str,
     branch: &'a str,
     commit_hash: &'a str,
     build_time: &'a str,
@@ -25,41 +24,41 @@ pub struct Version<'a> {
     #[serde(skip)]
     styles: Styles,
     #[serde(skip)]
-    color_choice: ColorChoice,
+    colorize: bool,
 }
 
 impl Version<'_> {
-    /// Creates a new Version instance with default (non-colored) styling
+    /// Creates a new Version instance, with colors on
     pub fn new() -> Self {
         #[allow(clippy::const_is_empty)]
-        let pkg_version = if build::TAG.is_empty() {
+        let package = if build::TAG.is_empty() {
             formatcp!("{}-dev", build::PKG_VERSION)
         } else {
             build::PKG_VERSION
         };
 
         #[allow(clippy::const_is_empty)]
-        let commit_hash = if !build::GIT_CLEAN {
-            formatcp!("{}+", build::SHORT_COMMIT)
-        } else {
+        let commit_hash = if build::GIT_CLEAN {
             build::SHORT_COMMIT
+        } else {
+            formatcp!("{}+", build::SHORT_COMMIT)
         };
 
         Self {
-            pkg_version,
+            package,
             branch: build::BRANCH,
             commit_hash,
             build_time: build::BUILD_TIME,
             build_env: build::RUST_VERSION,
             build_channel: build::RUST_CHANNEL,
             styles: Styles::default(),
-            color_choice: ColorChoice::Auto,
+            colorize: true,
         }
     }
 
     /// Returns the package version string
     pub fn pkg_version(&self) -> &str {
-        self.pkg_version
+        self.package
     }
 
     /// Returns the git branch
@@ -87,25 +86,9 @@ impl Version<'_> {
         self.build_channel
     }
 
-    /// Set the color choice for this version
-    pub fn with_color_choice(mut self, choice: ColorChoice) -> Self {
-        self.color_choice = choice;
-        self
-    }
-
+    #[must_use]
     pub fn with_colorization(&self, should_colorize: bool) -> Self {
-        let mut clone = self.clone();
-        clone.color_choice = if should_colorize { ColorChoice::Always } else { ColorChoice::Never };
-        clone
-    }
-
-    /// Private helper to determine if we should colorize based on the context
-    fn should_colorize(&self) -> bool {
-        match self.color_choice {
-            ColorChoice::Always => true,
-            ColorChoice::Never => false,
-            ColorChoice::Auto => true, // FIXME: Implement auto-detection
-        }
+        Self { colorize: should_colorize, ..self.clone() }
     }
 }
 
@@ -119,8 +102,8 @@ impl fmt::Display for Version<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let toml = toml::to_string(&self).map_err(|_| fmt::Error)?;
 
-        if !self.should_colorize() {
-            return write!(f, "{}", toml);
+        if !self.colorize {
+            return write!(f, "{toml}");
         }
 
         let formatted =
@@ -152,7 +135,7 @@ impl fmt::Display for Version<'_> {
             }
         }
 
-        write!(f, "{}", output)
+        write!(f, "{output}")
     }
 }
 

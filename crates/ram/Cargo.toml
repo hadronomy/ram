@@ -54,3 +54,6 @@ name = "ram"
 [[test]]
 harness = false
 name    = "examples"
+
+[lints]
+workspace = true
