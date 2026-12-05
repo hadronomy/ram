@@ -167,6 +167,33 @@ fn only_the_loop_a_run_cannot_leave_is_reported() {
 }
 
 #[test]
+fn a_loop_that_falls_off_the_end_ends() {
+    // Leaving the loop reaches the end of the program, which halts.
+    check(
+        "        READ 1
+         loop:   LOAD 1
+                 JGTZ loop
+        ",
+        &expect![""],
+    );
+}
+
+#[test]
+fn a_loop_through_two_blocks_with_no_way_out() {
+    check(
+        "        READ 1
+         a:      LOAD 1
+                 JUMP b
+         b:      WRITE 1
+                 JUMP a
+        ",
+        &expect![[r#"
+            2: warning: this loop never reaches HALT (no path out of the loop reaches HALT or the end of the program, so only a fault can stop the run)
+        "#]],
+    );
+}
+
+#[test]
 fn a_register_read_before_any_write() {
     check(
         "        LOAD 3
@@ -279,6 +306,43 @@ fn arithmetic_that_always_faults() {
         &expect![[r#"
             2: warning: this MUL always overflows (the result does not fit in a 64-bit integer, so every run that gets here stops with a fault)
             3: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+}
+
+#[test]
+fn a_fault_at_the_start_of_a_block_ends_that_block() {
+    // The fault is the first instruction of its block, right at the end of
+    // the block before it, which it must not be counted in.
+    check(
+        "        READ 1
+                 LOAD 1
+                 JGTZ b
+                 WRITE 1
+         b:      DIV =0
+                 WRITE 0
+                 HALT
+        ",
+        &expect![[r#"
+            5: warning: this DIV always divides by zero (every run that gets here stops with a fault)
+            6-7: warning: unreachable code (no run of the program reaches these instructions)
+        "#]],
+    );
+}
+
+#[test]
+fn constant_division_folds() {
+    check(
+        "        LOAD =6
+                 DIV =3
+                 SUB =2
+                 JZERO done
+                 WRITE 0
+         done:   HALT
+        ",
+        &expect![[r#"
+            4: advice: this JZERO always jumps (the accumulator always holds 0 here)
+            5: warning: unreachable code (no run of the program reaches these instructions)
         "#]],
     );
 }

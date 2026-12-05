@@ -1,0 +1,14 @@
+# cargo-mutants: https://mutants.rs. Run it with `cargo mutants -p <crate>`;
+# `--in-place` reuses the build cache and is many times faster.
+
+test_tool = "nextest"
+
+# Mutants no test can catch, because nothing the code does depends on them.
+exclude_re = [
+    # Every forward analysis overrides `branch`, and solve never calls it for
+    # a backward one, so the default never runs.
+    "replace Analysis::branch -> Option<bool> with",
+    # The counter only spaces out the checks for a pending edit. Checking
+    # more often changes no result.
+    "replace \\+= with \\*= in solve",
+]

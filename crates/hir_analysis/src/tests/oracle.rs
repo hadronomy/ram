@@ -74,7 +74,7 @@ fn check(name: &str, text: &str) -> bool {
     let constants = Constants::new(&ops);
     let results = solve(&constants, &cfg, &ops);
 
-    let mut before = vec![Reachable::No; ops.len()];
+    let mut before = vec![Reachable::No; ops.iter().count()];
     results.visit(&constants, &cfg, &ops, |id, state| before[index(id)] = state.clone());
     let mut unreachable = HashSet::new();
     let mut zero_reads = Vec::new();

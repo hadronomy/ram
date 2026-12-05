@@ -207,13 +207,12 @@ fn invalid(body: &Body, ops: &Ops, lints: &mut Vec<Lint>) {
 /// instruction that always faults.
 fn unreachable(cfg: &Cfg, flow: &Flow, lints: &mut Vec<Lint>) {
     // Faults come in source order, like the blocks, so one pass finds the
-    // first fault of each block.
+    // fault of each block. A block has at most one: a fault ends its path, so
+    // the flow sees nothing after it.
     let mut faults = flow.faults().iter().map(|&(id, _)| id).peekable();
     let mut dead = Vec::new();
     for (block, data) in cfg.blocks() {
-        let end = data.instructions.end();
-        let fault = faults.next_if(|&fault| fault < end);
-        while faults.next_if(|&fault| fault < end).is_some() {}
+        let fault = faults.next_if(|&fault| fault < data.instructions.end());
         let reached = flow.reaches(block);
         dead.extend(
             data.instructions.clone().map(|id| !reached || fault.is_some_and(|fault| id > fault)),

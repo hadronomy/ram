@@ -137,12 +137,8 @@ impl Cfg {
         self.blocks.iter().next().map(|(id, _)| id)
     }
 
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.blocks.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.blocks.is_empty()
     }
 
     /// The blocks in source order.

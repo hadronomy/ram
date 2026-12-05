@@ -225,14 +225,6 @@ impl Ops {
     pub fn iter(&self) -> impl Iterator<Item = (InstructionId, Op)> + use<'_> {
         self.ops.iter().enumerate().map(|(i, &op)| (idx(i), op))
     }
-
-    pub fn len(&self) -> usize {
-        self.ops.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
-    }
 }
 
 impl Index<InstructionId> for Ops {
@@ -377,5 +369,13 @@ mod tests {
         assert_eq!(help(Mnemonic::Halt), "HALT takes no operand");
         assert_eq!(help(Mnemonic::Jump), "JUMP takes a label operand");
         assert_eq!(help(Mnemonic::Store), "STORE takes a direct, indirect or indexed operand");
+    }
+
+    #[test]
+    fn arithmetic_faults_as_the_machine_does() {
+        assert_eq!(Arith::Div.apply(7, 2), Ok(3));
+        assert_eq!(Arith::Div.apply(7, 0), Err(FaultKind::DivisionByZero));
+        assert_eq!(Arith::Div.apply(i64::MIN, -1), Err(FaultKind::Overflow));
+        assert_eq!(Arith::Add.apply(i64::MAX, 1), Err(FaultKind::Overflow));
     }
 }

@@ -226,6 +226,7 @@ mod tests {
             set
         };
         check_laws(&[set(&[]), set(&[0]), set(&[1, 3]), set(&[0, 1, 2, 3])]);
+        assert_eq!(format!("{:?}", set(&[1, 3])), "{1, 3}");
         let mut all = set(&[]);
         all.insert_all();
         assert_eq!(all.iter().map(index).collect::<Vec<_>>(), [0, 1, 2, 3]);
