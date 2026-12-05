@@ -1,7 +1,11 @@
-//! What a check costs, from text to a compiled program and its diagnostics.
+//! What a check costs, from text to a compiled program and its diagnostics,
+//! and how long an edit waits for a check that is running.
 
 use std::fmt::Write;
 use std::hint::black_box;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use codspeed_criterion_compat::{BatchSize, Criterion, criterion_group, criterion_main};
 use ram_ide::RootDatabase;
@@ -80,5 +84,58 @@ fn check(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, check);
+/// How long an edit waits for a check that is running. The edit cancels the
+/// check, so it waits until the check reaches its next checkpoint and drops
+/// its snapshot, and then for the write itself.
+///
+/// Only the write is timed, so this uses `iter_custom`, which CodSpeed's
+/// simulation skips: it counts instructions, and waiting costs none. Run it
+/// with `mbx bench -p ram_ide -- edit`.
+fn edit_during_check(c: &mut Criterion) {
+    let large = program(3000);
+    // A new constant changes the body, so every check is a full one.
+    let changed = large.replacen("LOAD =0", "LOAD =1", 1);
+    let (mut db, file) = fresh(&large);
+    let _ = file.diagnostics(&db);
+    let mut changed_now = false;
+    // A fixed sequence of moments, spread over the 25 ms a full check of
+    // 24 000 lines takes in a release build.
+    let mut seed = 7_u64;
+    let mut moment = move || {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        Duration::from_micros((seed >> 33) % 25_000)
+    };
+
+    // Criterion plans with the time returned, not the time spent: each
+    // iteration also sleeps about 12 ms, so the times are kept short.
+    let mut group = c.benchmark_group("edit");
+    group.sample_size(30).warm_up_time(Duration::from_millis(200));
+    group.measurement_time(Duration::from_secs(2));
+    group.bench_function("edit 24 000 lines while they are checked", |b| {
+        b.iter_custom(|iters| {
+            let mut waited = Duration::ZERO;
+            for _ in 0..iters {
+                let snapshot = db.analysis();
+                let (started, start) = mpsc::channel();
+                let check = thread::spawn(move || {
+                    started.send(()).unwrap();
+                    snapshot.diagnostics(file).is_ok()
+                });
+                start.recv().unwrap();
+                thread::sleep(moment());
+
+                changed_now = !changed_now;
+                let text = if changed_now { changed.clone() } else { large.clone() };
+                let edit = Instant::now();
+                file.set_text(&mut db).to(text);
+                waited += edit.elapsed();
+                check.join().unwrap();
+            }
+            waited
+        });
+    });
+    group.finish();
+}
+
+criterion_group!(benches, check, edit_during_check);
 criterion_main!(benches);
