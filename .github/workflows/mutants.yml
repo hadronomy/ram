@@ -1,0 +1,44 @@
+name: Mutants
+
+# A full run takes hours, so it runs once a week and not on every push. A
+# missed mutant is code that the tests do not check; the job fails and
+# `mutants.out/missed.txt` in the uploaded results lists each one.
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  mutants:
+    name: Mutants ${{ matrix.shard }}/8
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: taiki-e/checkout-action@b13d20b7cda4e2f325ef19895128f7ff735c0b3d # v1.3.1
+
+      - name: Setup Rust
+        uses: $/.github/actions/setup-rust
+        with:
+          cache-key: mutants
+          tools: cargo-mutants@27.1.0,cargo-nextest@0.9.143
+
+      # In place, each mutant builds on the cache of the one before it. The
+      # checkout is thrown away after the job, so nothing needs the original.
+      - name: Test each mutant
+        run: cargo mutants --in-place --test-workspace=true --shard ${{ matrix.shard }}/8
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: mutants.out
