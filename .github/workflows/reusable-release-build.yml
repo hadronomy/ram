@@ -74,22 +74,22 @@ jobs:
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: taiki-e/checkout-action@b13d20b7cda4e2f325ef19895128f7ff735c0b3d # v1.3.1
+      - uses: taiki-e/checkout-action@v1.4.2
 
       - name: Setup Rust
-        uses: ./.github/actions/setup-rust
+        uses: $/.github/actions/setup-rust
         with:
           cache-key: release-build
 
       - name: Rustup Adds Target
         run: rustup +nightly target add ${{ matrix.target }}
 
-      - uses: goto-bus-stop/setup-zig@abea47f85e598557f500fa1fd2ab7464fcb39406 # v2.2.1
+      - uses: mlugg/setup-zig@v2.2.1
         if: ${{ contains(matrix.target, 'musl') }}
         with:
           version: 0.13.0
 
-      - uses: taiki-e/install-action@ab3728c7ba6948b9b429627f4d55a68842b27f18 # v2.50.3
+      - uses: taiki-e/install-action@v2.90.11
         if: ${{ contains(matrix.target, 'musl') }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -102,14 +102,14 @@ jobs:
         if: ${{ matrix.os == 'macos-latest' }}
 
       - name: Setup Node
-        uses: ./.github/actions/setup-node
+        uses: $/.github/actions/setup-node
 
       - name: Build Binding
         run: ${{ matrix.build }}
         shell: bash
 
       - name: Upload Binding Artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           if-no-files-found: error
           name: binary-${{ matrix.target }}
@@ -124,10 +124,10 @@ jobs:
     env:
       RELEASING: 'true'
     steps:
-      - uses: taiki-e/checkout-action@b13d20b7cda4e2f325ef19895128f7ff735c0b3d # v1.3.1
+      - uses: taiki-e/checkout-action@v1.4.2
 
       - name: Setup Node
-        uses: ./.github/actions/setup-node
+        uses: $/.github/actions/setup-node
 
       - name: Build Node binding
         # This binary is only used to build the node package itself. It's won't be published.
@@ -135,7 +135,7 @@ jobs:
 
       - name: Determine Version
         if: ${{ inputs.version != 'noop' }}
-        run: node --import @oxc-node/core/register ./scripts/misc/bump-version.js ${RAM_VERSION}
+        run: node --import @oxc-node/core/register ./scripts/misc/bump-version.js "${RAM_VERSION}"
         env:
           RAM_VERSION: ${{ inputs.version }}
 
@@ -144,7 +144,7 @@ jobs:
         run: pnpm --filter @ramlang/cli build
 
       - name: Upload Node Artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           if-no-files-found: error
           name: node-artifact
@@ -152,7 +152,7 @@ jobs:
             packages/ram/dist/**
 
       - name: Upload `ram-version.txt`
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           if-no-files-found: warn
           name: ram-version
