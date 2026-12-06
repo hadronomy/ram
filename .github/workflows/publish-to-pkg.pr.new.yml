@@ -26,6 +26,10 @@ jobs:
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'trigger: preview')))
     name: Build bindings and node packages
     uses: $/.github/workflows/reusable-release-build.yml
+    # A called workflow gets no more than its caller grants, and its build
+    # jobs need to read the repository.
+    permissions:
+      contents: read
     with:
       version: 'commit'
 
