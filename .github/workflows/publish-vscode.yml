@@ -33,13 +33,14 @@ jobs:
           name: vsix
           path: editors/vscode/ram.vsix
 
-  publish:
-    name: Publish
+  # Each registry has its own job, so a failure on one does not hold back the
+  # other. Both registries trust this repository, this workflow file and this
+  # environment. The jobs hold an OIDC token, so they run no code from the
+  # repository: they only upload the file the package job built.
+  marketplace:
+    name: Publish to the Marketplace
     needs: package
     runs-on: ubuntu-latest
-    # The Marketplace trusts this repository, this workflow file and this
-    # environment. The job holds the OIDC token, so it runs no code from the
-    # repository: it only uploads the file the package job built.
     environment: release
     permissions:
       id-token: write
@@ -61,3 +62,27 @@ jobs:
 
       - name: Publish to the Marketplace
         run: pnpm dlx @vscode/vsce@4.1.1 publish --oidc --packagePath ram.vsix --skip-duplicate
+
+  open-vsx:
+    name: Publish to Open VSX
+    needs: package
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12.26.0
+
+      - name: Publish to Open VSX
+        run: pnpm dlx ovsx@1.4.0 publish --trusted-publishing --packagePath ram.vsix --skip-duplicate
