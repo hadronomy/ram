@@ -1,26 +1,108 @@
-SOURCE_FILE@0..50
-  MOD_DECL@0..13
-    MOD_KW@0..3 "mod"
+SOURCE_FILE@0..123
+  USE_DECL@0..27
+    USE_KW@0..3 "use"
     WHITESPACE@3..4 " "
-    NAME@4..12
-      IDENT@4..12 "mymodule"
-    NEWLINE@12..13 "\n"
-  USE_DECL@13..29
-    USE_KW@13..16 "use"
-    WHITESPACE@16..17 " "
-    USE_PATH@17..28
-      NAME_REF@17..25
-        IDENT@17..25 "mymodule"
-      COLON2@25..27 "::"
-      STAR@27..28 "*"
-    NEWLINE@28..29 "\n"
-  USE_DECL@29..50
-    USE_KW@29..32 "use"
-    WHITESPACE@32..33 " "
-    USE_PATH@33..49
-      NAME_REF@33..41
-        IDENT@33..41 "mymodule"
-      COLON2@41..43 "::"
-      NAME_REF@43..49
-        IDENT@43..49 "symbol"
-    NEWLINE@49..50 "\n"
+    USE_TREE@4..26
+      PATH@4..6
+        NAME_REF@4..6
+          IDENT@4..6 "io"
+      COLON2@6..8 "::"
+      USE_TREE_LIST@8..26
+        L_CURLY@8..9 "{"
+        USE_TREE@9..14
+          PATH@9..14
+            NAME_REF@9..14
+              IDENT@9..14 "count"
+        COMMA@14..15 ","
+        WHITESPACE@15..16 " "
+        USE_TREE@16..25
+          PATH@16..25
+            NAME_REF@16..25
+              IDENT@16..25 "print_all"
+        R_CURLY@25..26 "}"
+    NEWLINE@26..27 "\n"
+  USE_DECL@27..45
+    USE_KW@27..30 "use"
+    WHITESPACE@30..31 " "
+    USE_TREE@31..44
+      PATH@31..44
+        NAME_REF@31..37
+          IDENT@31..37 "layout"
+        COLON2@37..39 "::"
+        NAME_REF@39..44
+          IDENT@39..44 "ARRAY"
+    NEWLINE@44..45 "\n"
+  USE_DECL@45..69
+    VISIBILITY@45..48
+      PUB_KW@45..48 "pub"
+    WHITESPACE@48..49 " "
+    USE_KW@49..52 "use"
+    WHITESPACE@52..53 " "
+    USE_TREE@53..68
+      PATH@53..68
+        NAME_REF@53..57
+          IDENT@53..57 "sort"
+        COLON2@57..59 "::"
+        NAME_REF@59..68
+          IDENT@59..68 "insertion"
+    NEWLINE@68..69 "\n"
+  USE_DECL@69..81
+    USE_KW@69..72 "use"
+    WHITESPACE@72..73 " "
+    USE_TREE@73..80
+      PATH@73..77
+        NAME_REF@73..77
+          IDENT@73..77 "util"
+      COLON2@77..79 "::"
+      STAR@79..80 "*"
+    NEWLINE@80..81 "\n"
+  USE_DECL@81..109
+    USE_KW@81..84 "use"
+    WHITESPACE@84..85 " "
+    USE_TREE@85..108
+      PATH@85..89
+        NAME_REF@85..89
+          IDENT@85..89 "deep"
+      COLON2@89..91 "::"
+      USE_TREE_LIST@91..108
+        L_CURLY@91..92 "{"
+        USE_TREE@92..101
+          PATH@92..93
+            NAME_REF@92..93
+              IDENT@92..93 "a"
+          COLON2@93..95 "::"
+          USE_TREE_LIST@95..101
+            L_CURLY@95..96 "{"
+            USE_TREE@96..97
+              PATH@96..97
+                NAME_REF@96..97
+                  IDENT@96..97 "b"
+            COMMA@97..98 ","
+            WHITESPACE@98..99 " "
+            USE_TREE@99..100
+              PATH@99..100
+                NAME_REF@99..100
+                  IDENT@99..100 "c"
+            R_CURLY@100..101 "}"
+        COMMA@101..102 ","
+        WHITESPACE@102..103 " "
+        USE_TREE@103..107
+          PATH@103..104
+            NAME_REF@103..104
+              IDENT@103..104 "d"
+          COLON2@104..106 "::"
+          STAR@106..107 "*"
+        R_CURLY@107..108 "}"
+    NEWLINE@108..109 "\n"
+  USE_DECL@109..123
+    USE_KW@109..112 "use"
+    WHITESPACE@112..113 " "
+    USE_TREE@113..122
+      PATH@113..118
+        NAME_REF@113..118
+          IDENT@113..118 "empty"
+      COLON2@118..120 "::"
+      USE_TREE_LIST@120..122
+        L_CURLY@120..121 "{"
+        R_CURLY@121..122 "}"
+    NEWLINE@122..123 "\n"

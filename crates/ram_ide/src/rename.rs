@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn refuses_names_the_parser_would_not_read_as_one_label() {
-        for bad in ["", "two words", "1st", "mod", "a:b", "x\ny"] {
+        for bad in ["", "two words", "1st", "pub", "reg", "a:b", "x\ny"] {
             assert_eq!(
                 renamed("lo$0op: HALT\n", bad),
                 Err(RenameError::InvalidName(bad.to_owned()))

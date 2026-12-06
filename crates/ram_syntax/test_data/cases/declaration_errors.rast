@@ -1,0 +1,133 @@
+SOURCE_FILE@0..118
+  USE_DECL@0..4
+    USE_KW@0..3 "use"
+    NEWLINE@3..4 "\n"
+  USE_DECL@4..13
+    USE_KW@4..7 "use"
+    WHITESPACE@7..8 " "
+    USE_TREE@8..12
+      PATH@8..10
+        NAME_REF@8..10
+          IDENT@8..10 "io"
+      COLON2@10..12 "::"
+    NEWLINE@12..13 "\n"
+  USE_DECL@13..27
+    USE_KW@13..16 "use"
+    WHITESPACE@16..17 " "
+    USE_TREE@17..23
+      PATH@17..19
+        NAME_REF@17..19
+          IDENT@17..19 "io"
+      COLON2@19..21 "::"
+      USE_TREE_LIST@21..23
+        L_CURLY@21..22 "{"
+        USE_TREE@22..23
+          PATH@22..23
+            NAME_REF@22..23
+              IDENT@22..23 "a"
+    WHITESPACE@23..24 " "
+    ERROR@24..26
+      IDENT@24..25 "b"
+      R_CURLY@25..26 "}"
+    NEWLINE@26..27 "\n"
+  USE_DECL@27..39
+    USE_KW@27..30 "use"
+    WHITESPACE@30..31 " "
+    USE_TREE@31..38
+      PATH@31..33
+        NAME_REF@31..33
+          IDENT@31..33 "io"
+      COLON2@33..35 "::"
+      USE_TREE_LIST@35..38
+        L_CURLY@35..36 "{"
+        USE_TREE@36..37
+          PATH@36..37
+            NAME_REF@36..37
+              IDENT@36..37 "a"
+        COMMA@37..38 ","
+    NEWLINE@38..39 "\n"
+  REG_DECL@39..43
+    REG_KW@39..42 "reg"
+    NEWLINE@42..43 "\n"
+  REG_DECL@43..50
+    REG_KW@43..46 "reg"
+    WHITESPACE@46..47 " "
+    REG_SPEC@47..48
+      NAME@47..48
+        IDENT@47..48 "i"
+    COMMA@48..49 ","
+    NEWLINE@49..50 "\n"
+  REG_DECL@50..60
+    REG_KW@50..53 "reg"
+    WHITESPACE@53..54 " "
+    REG_SPEC@54..57
+      NAME@54..55
+        IDENT@54..55 "i"
+      WHITESPACE@55..56 " "
+      EQ@56..57 "="
+    WHITESPACE@57..58 " "
+    ERROR@58..59
+      IDENT@58..59 "x"
+    NEWLINE@59..60 "\n"
+  CONST_DECL@60..66
+    CONST_KW@60..65 "const"
+    NEWLINE@65..66 "\n"
+  CONST_DECL@66..74
+    CONST_KW@66..71 "const"
+    WHITESPACE@71..72 " "
+    NAME@72..73
+      IDENT@72..73 "N"
+    NEWLINE@73..74 "\n"
+  CONST_DECL@74..84
+    CONST_KW@74..79 "const"
+    WHITESPACE@79..80 " "
+    NAME@80..81
+      IDENT@80..81 "N"
+    WHITESPACE@81..82 " "
+    EQ@82..83 "="
+    NEWLINE@83..84 "\n"
+  CONST_DECL@84..96
+    CONST_KW@84..89 "const"
+    WHITESPACE@89..90 " "
+    NAME@90..91
+      IDENT@90..91 "N"
+    WHITESPACE@91..92 " "
+    EQ@92..93 "="
+    WHITESPACE@93..94 " "
+    ERROR@94..95
+      IDENT@94..95 "x"
+    NEWLINE@95..96 "\n"
+  ERROR@96..99
+    PUB_KW@96..99 "pub"
+  NEWLINE@99..100 "\n"
+  STATEMENT@100..112
+    LABEL_DEF@100..108
+      VISIBILITY@100..103
+        PUB_KW@100..103 "pub"
+      WHITESPACE@103..104 " "
+      NAME@104..108
+        IDENT@104..108 "LOAD"
+    WHITESPACE@108..109 " "
+    ERROR@109..111
+      EQ@109..110 "="
+      NUMBER@110..111 "1"
+    NEWLINE@111..112 "\n"
+  ERROR@112..117
+    PUB_KW@112..115 "pub"
+    WHITESPACE@115..116 " "
+    NUMBER@116..117 "5"
+  NEWLINE@117..118 "\n"
+error 3..4: expected a module path
+error 12..13: expected a name, `*` or `{` after `::`
+error 24..25: expected `,` or `}`
+error 38..39: expected `,` or `}`
+error 42..43: expected a register name
+error 49..50: expected a register name
+error 58..59: expected a register number after `=`
+error 65..66: expected a constant name
+error 73..74: expected `=` after the constant's name
+error 83..84: expected a number after `=`
+error 94..95: expected a number after `=`
+error 96..99: expected an instruction, a label or a declaration
+error 109..110: expected `:` after the label
+error 112..115: expected an instruction, a label or a declaration

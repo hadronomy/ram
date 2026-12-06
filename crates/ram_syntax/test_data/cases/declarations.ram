@@ -1,0 +1,7 @@
+#* The registers the loop uses.
+reg i, j
+pub reg count, io = 7
+pub const ARRAY = 100
+const N = 0
+pub done: HALT
+pub entry:

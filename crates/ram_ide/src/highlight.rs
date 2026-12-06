@@ -1,7 +1,9 @@
 //! What each token is, for an editor to color.
 
+use std::iter;
+
 use ram_syntax::ast::{self, AstNode};
-use ram_syntax::{NodeOrToken, SyntaxKind, SyntaxToken, T, TextRange};
+use ram_syntax::{NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken, T, TextRange};
 
 /// The kinds of token an editor colors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -10,12 +12,12 @@ pub enum HighlightTag {
     Instruction,
     /// A label, where it is defined or used.
     Label,
-    /// A module name in `mod` or `use`.
+    /// A module name in a `use` path.
     Module,
-    /// `mod` and `use`.
+    /// `use`, `pub`, `reg` and `const`.
     Keyword,
     Number,
-    /// `:`, `::`, `=`, `*`, `[` and `]`.
+    /// `:`, `::`, `=`, `*`, `,` and the brackets.
     Operator,
     Comment,
 }
@@ -42,10 +44,9 @@ fn tag(token: &SyntaxToken) -> Option<HighlightTag> {
     Some(match token.kind() {
         SyntaxKind::IDENT => match parent.kind() {
             SyntaxKind::INSTRUCTION => HighlightTag::Instruction,
-            SyntaxKind::NAME if parent.parent()?.kind() == SyntaxKind::MOD_DECL => {
-                HighlightTag::Module
-            }
-            SyntaxKind::NAME_REF if parent.parent()?.kind() == SyntaxKind::USE_PATH => {
+            SyntaxKind::NAME_REF
+                if parent.parent()?.kind() == SyntaxKind::PATH && names_a_module(parent) =>
+            {
                 HighlightTag::Module
             }
             SyntaxKind::NAME | SyntaxKind::NAME_REF => HighlightTag::Label,
@@ -53,10 +54,27 @@ fn tag(token: &SyntaxToken) -> Option<HighlightTag> {
         },
         SyntaxKind::NUMBER => HighlightTag::Number,
         SyntaxKind::COMMENT => HighlightTag::Comment,
-        T![mod] | T![use] => HighlightTag::Keyword,
-        T![:] | T![::] | T![=] | T![*] | T!['['] | T![']'] => HighlightTag::Operator,
+        T![use] | T![pub] | T![reg] | T![const] => HighlightTag::Keyword,
+        T![:] | T![::] | T![=] | T![*] | T![,] | T!['['] | T![']'] | T!['{'] | T!['}'] => {
+            HighlightTag::Operator
+        }
         _ => return None,
     })
+}
+
+/// Whether a name in a `use` path is a module: a `::` follows it, in its path
+/// or after the whole path. The last name of `use io::count` may be any item,
+/// so it keeps the color of a plain name.
+fn names_a_module(name_ref: &SyntaxNode) -> bool {
+    let colons_after = |node: &SyntaxNode| {
+        iter::successors(node.next_sibling_or_token(), |it| match it {
+            NodeOrToken::Node(node) => node.next_sibling_or_token(),
+            NodeOrToken::Token(token) => token.next_sibling_or_token(),
+        })
+        .find(|it| it.kind() != SyntaxKind::WHITESPACE)
+        .is_some_and(|it| it.kind() == T![::])
+    };
+    colons_after(name_ref) || name_ref.parent().is_some_and(colons_after)
 }
 
 #[cfg(test)]
@@ -65,7 +83,7 @@ mod tests {
 
     #[test]
     fn tokens_are_tagged_by_their_place_in_the_tree() {
-        let text = "loop: LOAD =5 # c\n  JUMP loop\nmod math\n";
+        let text = "loop: LOAD =5 # c\n  JUMP loop\nuse math::sqrt\n";
         let parse = ram_syntax::parse(text);
         let tags: Vec<(&str, HighlightTag)> =
             highlight(parse.tree(), None).into_iter().map(|it| (&text[it.range], it.tag)).collect();
@@ -80,8 +98,10 @@ mod tests {
                 ("# c", HighlightTag::Comment),
                 ("JUMP", HighlightTag::Instruction),
                 ("loop", HighlightTag::Label),
-                ("mod", HighlightTag::Keyword),
+                ("use", HighlightTag::Keyword),
                 ("math", HighlightTag::Module),
+                ("::", HighlightTag::Operator),
+                ("sqrt", HighlightTag::Label),
             ]
         );
     }

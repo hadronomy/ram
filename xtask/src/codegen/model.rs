@@ -5,15 +5,18 @@ use ungrammar::{Grammar, Rule};
 /// Tokens with fixed text, written in the grammar as that text.
 const PUNCT: &[(&str, &str)] = &[
     (":", "COLON"),
+    (",", "COMMA"),
     ("::", "COLON2"),
     ("=", "EQ"),
     ("*", "STAR"),
     ("[", "L_BRACK"),
     ("]", "R_BRACK"),
+    ("{", "L_CURLY"),
+    ("}", "R_CURLY"),
 ];
 
 /// Keywords, written in the grammar as their text. Each kind is `<TEXT>_KW`.
-const KEYWORDS: &[&str] = &["mod", "use"];
+const KEYWORDS: &[&str] = &["use", "pub", "reg", "const"];
 
 /// Tokens whose text varies, written in the grammar as their kind in lower
 /// case. The second column names the typed token in `ast`, for the tokens

@@ -5,8 +5,9 @@
 //! match that rule, because the typed nodes are generated from it.
 
 use crate::SyntaxKind::{
-    DIRECT, EOF, ERROR, IDENT, IMMEDIATE, INDEX, INDEXED, INDIRECT, INSTRUCTION, LABEL_DEF,
-    LITERAL, MOD_DECL, NAME, NAME_REF, NEWLINE, NUMBER, SOURCE_FILE, STATEMENT, USE_DECL, USE_PATH,
+    CONST_DECL, DIRECT, EOF, ERROR, IDENT, IMMEDIATE, INDEX, INDEXED, INDIRECT, INSTRUCTION,
+    LABEL_DEF, LITERAL, NAME, NAME_REF, NEWLINE, NUMBER, PATH, REG_DECL, REG_SPEC, SOURCE_FILE,
+    STATEMENT, USE_DECL, USE_TREE, USE_TREE_LIST, VISIBILITY,
 };
 use crate::T;
 use crate::parser::{CompletedMarker, Parser, TokenSet};
@@ -27,12 +28,15 @@ pub(crate) fn source_file(p: &mut Parser, checkpoint: &mut dyn FnMut()) {
     m.complete(p, SOURCE_FILE);
 }
 
-/// `Item = Statement | ModDecl | UseDecl`, or a blank line.
+/// `Item = Statement | UseDecl | RegDecl | ConstDecl`, or a blank line.
 fn item(p: &mut Parser) {
-    match p.current() {
-        NEWLINE => p.bump(NEWLINE),
-        T![mod] => mod_decl(p),
+    // `pub` can start any item, so the token after it decides.
+    let start = if p.at(T![pub]) { p.nth(1) } else { p.current() };
+    match start {
+        NEWLINE if !p.at(T![pub]) => p.bump(NEWLINE),
         T![use] => use_decl(p),
+        T![reg] => reg_decl(p),
+        T![const] => const_decl(p),
         IDENT => statement(p),
         _ => {
             let m = p.start();
@@ -46,7 +50,7 @@ fn item(p: &mut Parser) {
 /// `Statement = LabelDef? Instruction?`
 fn statement(p: &mut Parser) {
     let m = p.start();
-    if p.nth_at(1, T![:]) {
+    if p.at(T![pub]) || p.nth_at(1, T![:]) {
         label_def(p);
     }
     if p.at(IDENT) {
@@ -56,12 +60,22 @@ fn statement(p: &mut Parser) {
     m.complete(p, STATEMENT);
 }
 
-/// `LabelDef = Name ':'`
+/// `LabelDef = Visibility? Name ':'`
 fn label_def(p: &mut Parser) {
     let m = p.start();
+    visibility(p);
     name(p);
-    p.bump(T![:]);
+    p.expect(T![:], "expected `:` after the label");
     m.complete(p, LABEL_DEF);
+}
+
+/// `Visibility = 'pub'`
+fn visibility(p: &mut Parser) {
+    if p.at(T![pub]) {
+        let m = p.start();
+        p.bump(T![pub]);
+        m.complete(p, VISIBILITY);
+    }
 }
 
 /// `Instruction = mnemonic:'ident' Operand?`
@@ -130,47 +144,117 @@ fn atom(p: &mut Parser) -> Option<CompletedMarker> {
     Some(m.complete(p, kind))
 }
 
-/// `ModDecl = 'mod' Name`
-fn mod_decl(p: &mut Parser) {
-    let m = p.start();
-    p.bump(T![mod]);
-    if p.at(IDENT) {
-        name(p);
-    } else {
-        p.error("expected a module name");
-    }
-    end_of_line(p);
-    m.complete(p, MOD_DECL);
-}
-
-/// `UseDecl = 'use' UsePath`
+/// `UseDecl = Visibility? 'use' UseTree`
 fn use_decl(p: &mut Parser) {
     let m = p.start();
+    visibility(p);
     p.bump(T![use]);
     if p.at(IDENT) {
-        use_path(p);
+        use_tree(p);
     } else {
-        p.error("expected a module name");
+        p.error("expected a module path");
     }
     end_of_line(p);
     m.complete(p, USE_DECL);
 }
 
-/// `UsePath = NameRef ('::' NameRef)* ('::' '*')?`
-fn use_path(p: &mut Parser) {
+/// `UseTree = Path ('::' ('*' | UseTreeList))?`
+fn use_tree(p: &mut Parser) {
     let m = p.start();
-    name_ref(p);
-    while p.eat(T![::]) {
-        if p.at(IDENT) {
-            name_ref(p);
-        } else {
-            if !p.eat(T![*]) {
-                p.error("expected a name or `*` after `::`");
-            }
+    path(p);
+    if p.eat(T![::]) {
+        if p.at(T!['{']) {
+            use_tree_list(p);
+        } else if !p.eat(T![*]) {
+            p.error("expected a name, `*` or `{` after `::`");
+        }
+    }
+    m.complete(p, USE_TREE);
+}
+
+/// `UseTreeList = '{' (UseTree (',' UseTree)*)? '}'`
+fn use_tree_list(p: &mut Parser) {
+    let m = p.start();
+    p.bump(T!['{']);
+    while p.at(IDENT) {
+        use_tree(p);
+        if !p.eat(T![,]) {
             break;
         }
     }
-    m.complete(p, USE_PATH);
+    p.expect(T!['}'], "expected `,` or `}`");
+    m.complete(p, USE_TREE_LIST);
+}
+
+/// `Path = NameRef ('::' NameRef)*`. A `::` that is not followed by a name
+/// belongs to the use tree around the path.
+fn path(p: &mut Parser) {
+    let m = p.start();
+    name_ref(p);
+    while p.at(T![::]) && p.nth_at(1, IDENT) {
+        p.bump(T![::]);
+        name_ref(p);
+    }
+    m.complete(p, PATH);
+}
+
+/// `RegDecl = Visibility? 'reg' RegSpec (',' RegSpec)*`
+fn reg_decl(p: &mut Parser) {
+    let m = p.start();
+    visibility(p);
+    p.bump(T![reg]);
+    loop {
+        if !p.at(IDENT) {
+            p.error("expected a register name");
+            break;
+        }
+        reg_spec(p);
+        if !p.eat(T![,]) {
+            break;
+        }
+    }
+    end_of_line(p);
+    m.complete(p, REG_DECL);
+}
+
+/// `RegSpec = Name ('=' Literal)?`
+fn reg_spec(p: &mut Parser) {
+    let m = p.start();
+    name(p);
+    if p.eat(T![=]) {
+        literal(p, "expected a register number after `=`");
+    }
+    m.complete(p, REG_SPEC);
+}
+
+/// `ConstDecl = Visibility? 'const' Name '=' Literal`
+fn const_decl(p: &mut Parser) {
+    let m = p.start();
+    visibility(p);
+    p.bump(T![const]);
+    if p.at(IDENT) {
+        name(p);
+        if p.eat(T![=]) {
+            literal(p, "expected a number after `=`");
+        } else {
+            p.error("expected `=` after the constant's name");
+        }
+    } else {
+        p.error("expected a constant name");
+    }
+    end_of_line(p);
+    m.complete(p, CONST_DECL);
+}
+
+/// `Literal = 'number'`, or an error with `message`.
+fn literal(p: &mut Parser, message: &'static str) {
+    if p.at(NUMBER) {
+        let m = p.start();
+        p.bump(NUMBER);
+        m.complete(p, LITERAL);
+    } else {
+        p.error(message);
+    }
 }
 
 /// `Name = 'ident'`

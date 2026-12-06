@@ -91,6 +91,9 @@ fn token(rest: &str) -> (SyntaxKind, usize) {
         '*' => T![*],
         '[' => T!['['],
         ']' => T![']'],
+        ',' => T![,],
+        '{' => T!['{'],
+        '}' => T!['}'],
         c if c.is_whitespace() => {
             return (WHITESPACE, prefix_len(rest, |c| c.is_whitespace() && c != '\n'));
         }
@@ -129,7 +132,8 @@ mod tests {
     #[test]
     fn keywords_and_double_colons() {
         assert_eq!(kinds("use m::*"), [T![use], WHITESPACE, IDENT, T![::], T![*]]);
-        assert_eq!(kinds("mod modx"), [T![mod], WHITESPACE, IDENT]);
+        assert_eq!(kinds("pub reg regs"), [T![pub], WHITESPACE, T![reg], WHITESPACE, IDENT]);
+        assert_eq!(kinds("{a,b}"), [T!['{'], IDENT, T![,], IDENT, T!['}']]);
     }
 
     #[test]

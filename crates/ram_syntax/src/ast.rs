@@ -78,7 +78,7 @@ pub trait Rebind: sealed::Sealed {
     type At<'a>: AstNode<'a>;
 }
 
-/// A node that defines a name: `loop:` or `mod math`.
+/// A node that defines a name: `loop:`, `reg i` or `const N = 4`.
 pub trait HasName<'a>: AstNode<'a> {
     fn name(self) -> Option<Name<'a>> {
         support::child(self.syntax())
@@ -113,8 +113,9 @@ pub trait HasDocComments<'a>: AstNode<'a> {
 }
 
 impl<'a> HasDocComments<'a> for Statement<'a> {}
-impl<'a> HasDocComments<'a> for ModDecl<'a> {}
 impl<'a> HasDocComments<'a> for UseDecl<'a> {}
+impl<'a> HasDocComments<'a> for RegDecl<'a> {}
+impl<'a> HasDocComments<'a> for ConstDecl<'a> {}
 impl<'a> HasDocComments<'a> for Item<'a> {}
 
 /// What the generated accessors are made of. Each scans the direct children of

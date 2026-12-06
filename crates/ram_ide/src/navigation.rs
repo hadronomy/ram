@@ -49,14 +49,14 @@ pub(crate) fn label_at(db: &dyn Db, position: FilePosition) -> Option<LabelId> {
 }
 
 /// Whether `token` is a label's name: at its definition, or in an operand.
-/// Module names in `mod` and `use` are names too, but not of labels.
+/// Names in `use` paths, `reg` and `const` are not labels of this file.
 fn is_label_name(token: &SyntaxToken) -> bool {
     let parent = token.parent();
     token.kind() == SyntaxKind::IDENT
         && matches!(parent.kind(), SyntaxKind::NAME | SyntaxKind::NAME_REF)
-        && parent
-            .parent()
-            .is_some_and(|it| !matches!(it.kind(), SyntaxKind::MOD_DECL | SyntaxKind::USE_PATH))
+        && parent.parent().is_some_and(|it| {
+            !matches!(it.kind(), SyntaxKind::PATH | SyntaxKind::REG_SPEC | SyntaxKind::CONST_DECL)
+        })
 }
 
 pub(crate) fn definition(db: &dyn Db, position: FilePosition) -> Option<NavigationTarget> {

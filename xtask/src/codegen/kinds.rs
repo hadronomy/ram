@@ -96,14 +96,16 @@ impl cstree::Syntax for SyntaxKind {
 }
 
 /// The kind of a punctuation or keyword token, written as its text:
-/// `T![:]`, `T!['[']`, `T![mod]`.
+/// `T![:]`, `T!['[']`, `T![use]`.
 #[macro_export]
 macro_rules! T {
 ",
     );
     for (kind, text) in &fixed {
         let pattern = match *text {
-            "[" | "]" => format!("'{text}'"),
+            // Delimiters must be quoted, or the macro's own brackets
+            // stop balancing.
+            "[" | "]" | "{" | "}" => format!("'{text}'"),
             _ => (*text).to_owned(),
         };
         writeln!(out, "    [{pattern}] => {{ $crate::SyntaxKind::{kind} }};").unwrap();

@@ -12,6 +12,8 @@ pub enum SyntaxKind {
     EOF,
     /// `:`
     COLON,
+    /// `,`
+    COMMA,
     /// `::`
     COLON2,
     /// `=`
@@ -22,10 +24,18 @@ pub enum SyntaxKind {
     L_BRACK,
     /// `]`
     R_BRACK,
-    /// `mod`
-    MOD_KW,
+    /// `{`
+    L_CURLY,
+    /// `}`
+    R_CURLY,
     /// `use`
     USE_KW,
+    /// `pub`
+    PUB_KW,
+    /// `reg`
+    REG_KW,
+    /// `const`
+    CONST_KW,
     IDENT,
     NUMBER,
     COMMENT,
@@ -34,10 +44,12 @@ pub enum SyntaxKind {
     ERROR,
     SOURCE_FILE,
     STATEMENT,
-    MOD_DECL,
     USE_DECL,
+    REG_DECL,
+    CONST_DECL,
     LABEL_DEF,
     INSTRUCTION,
+    VISIBILITY,
     NAME,
     IMMEDIATE,
     DIRECT,
@@ -46,20 +58,28 @@ pub enum SyntaxKind {
     NAME_REF,
     INDEXED,
     INDEX,
-    USE_PATH,
+    USE_TREE,
+    PATH,
+    USE_TREE_LIST,
+    REG_SPEC,
 }
 
 impl SyntaxKind {
-    const ALL: [Self; 30] = [
+    const ALL: [Self; 40] = [
         Self::EOF,
         Self::COLON,
+        Self::COMMA,
         Self::COLON2,
         Self::EQ,
         Self::STAR,
         Self::L_BRACK,
         Self::R_BRACK,
-        Self::MOD_KW,
+        Self::L_CURLY,
+        Self::R_CURLY,
         Self::USE_KW,
+        Self::PUB_KW,
+        Self::REG_KW,
+        Self::CONST_KW,
         Self::IDENT,
         Self::NUMBER,
         Self::COMMENT,
@@ -68,10 +88,12 @@ impl SyntaxKind {
         Self::ERROR,
         Self::SOURCE_FILE,
         Self::STATEMENT,
-        Self::MOD_DECL,
         Self::USE_DECL,
+        Self::REG_DECL,
+        Self::CONST_DECL,
         Self::LABEL_DEF,
         Self::INSTRUCTION,
+        Self::VISIBILITY,
         Self::NAME,
         Self::IMMEDIATE,
         Self::DIRECT,
@@ -80,33 +102,43 @@ impl SyntaxKind {
         Self::NAME_REF,
         Self::INDEXED,
         Self::INDEX,
-        Self::USE_PATH,
+        Self::USE_TREE,
+        Self::PATH,
+        Self::USE_TREE_LIST,
+        Self::REG_SPEC,
     ];
 
     /// The text of punctuation and keywords, which never varies.
     pub fn fixed_text(self) -> Option<&'static str> {
         match self {
             Self::COLON => Some(":"),
+            Self::COMMA => Some(","),
             Self::COLON2 => Some("::"),
             Self::EQ => Some("="),
             Self::STAR => Some("*"),
             Self::L_BRACK => Some("["),
             Self::R_BRACK => Some("]"),
-            Self::MOD_KW => Some("mod"),
+            Self::L_CURLY => Some("{"),
+            Self::R_CURLY => Some("}"),
             Self::USE_KW => Some("use"),
+            Self::PUB_KW => Some("pub"),
+            Self::REG_KW => Some("reg"),
+            Self::CONST_KW => Some("const"),
             _ => None,
         }
     }
 
     pub fn is_keyword(self) -> bool {
-        matches!(self, Self::MOD_KW | Self::USE_KW)
+        matches!(self, Self::USE_KW | Self::PUB_KW | Self::REG_KW | Self::CONST_KW)
     }
 
     /// The keyword spelled `text`, if there is one.
     pub fn from_keyword(text: &str) -> Option<Self> {
         match text {
-            "mod" => Some(Self::MOD_KW),
             "use" => Some(Self::USE_KW),
+            "pub" => Some(Self::PUB_KW),
+            "reg" => Some(Self::REG_KW),
+            "const" => Some(Self::CONST_KW),
             _ => None,
         }
     }
@@ -127,15 +159,20 @@ impl cstree::Syntax for SyntaxKind {
 }
 
 /// The kind of a punctuation or keyword token, written as its text:
-/// `T![:]`, `T!['[']`, `T![mod]`.
+/// `T![:]`, `T!['[']`, `T![use]`.
 #[macro_export]
 macro_rules! T {
     [:] => { $crate::SyntaxKind::COLON };
+    [,] => { $crate::SyntaxKind::COMMA };
     [::] => { $crate::SyntaxKind::COLON2 };
     [=] => { $crate::SyntaxKind::EQ };
     [*] => { $crate::SyntaxKind::STAR };
     ['['] => { $crate::SyntaxKind::L_BRACK };
     [']'] => { $crate::SyntaxKind::R_BRACK };
-    [mod] => { $crate::SyntaxKind::MOD_KW };
+    ['{'] => { $crate::SyntaxKind::L_CURLY };
+    ['}'] => { $crate::SyntaxKind::R_CURLY };
     [use] => { $crate::SyntaxKind::USE_KW };
+    [pub] => { $crate::SyntaxKind::PUB_KW };
+    [reg] => { $crate::SyntaxKind::REG_KW };
+    [const] => { $crate::SyntaxKind::CONST_KW };
 }

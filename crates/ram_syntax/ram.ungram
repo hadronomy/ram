@@ -18,16 +18,21 @@ SourceFile =
 // Each item is one line, and it owns the newline that ends it.
 Item =
   Statement
-| ModDecl
 | UseDecl
+| RegDecl
+| ConstDecl
 
 // A line with a label, an instruction, or both. A label alone on its line
 // names the next instruction.
 Statement =
   LabelDef? Instruction?
 
+// `pub` exports a label, so code in another module can jump to it.
 LabelDef =
-  Name ':'
+  Visibility? Name ':'
+
+Visibility =
+  'pub'
 
 Instruction =
   mnemonic:'ident' Operand?
@@ -77,12 +82,28 @@ Name =
 NameRef =
   'ident'
 
-ModDecl =
-  'mod' Name
-
+// `use sort::insertion`, `use io::{count, print_all}` or `use io::*`.
+// Paths always start at the package root.
 UseDecl =
-  'use' UsePath
+  Visibility? 'use' UseTree
 
-// `math::*` or `math::sqrt`.
-UsePath =
-  NameRef ('::' NameRef)* ('::' '*')?
+UseTree =
+  Path ('::' ('*' | UseTreeList))?
+
+UseTreeList =
+  '{' (UseTree (',' UseTree)*)? '}'
+
+Path =
+  NameRef ('::' NameRef)*
+
+// `reg i, j` names registers, and the linker gives them numbers.
+// `reg io = 7` pins a name to a number.
+RegDecl =
+  Visibility? 'reg' RegSpec (',' RegSpec)*
+
+RegSpec =
+  Name ('=' Literal)?
+
+// `const ARRAY = 100`: a number with a name, for `=ARRAY` and `ARRAY[i]`.
+ConstDecl =
+  Visibility? 'const' Name '=' Literal

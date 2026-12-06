@@ -93,61 +93,26 @@ impl fmt::Display for Statement<'_> {
     }
 }
 
+/// `use sort::insertion`, `use io::{count, print_all}` or `use io::*`.
+/// Paths always start at the package root.
+///
 /// ```text
-/// ModDecl = 'mod' Name
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(transparent)]
-pub struct ModDecl<'a>(&'a SyntaxNode);
-
-impl<'a> ModDecl<'a> {
-    pub fn mod_kw_token(self) -> Option<&'a SyntaxToken> {
-        support::token_of_kind(self.0, SyntaxKind::MOD_KW)
-    }
-}
-
-impl<'a> HasName<'a> for ModDecl<'a> {}
-
-impl<'a> AstNode<'a> for ModDecl<'a> {
-    fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SyntaxKind::MOD_DECL
-    }
-
-    fn cast(node: &'a SyntaxNode) -> Option<Self> {
-        Self::can_cast(node.kind()).then_some(Self(node))
-    }
-
-    fn syntax(self) -> &'a SyntaxNode {
-        self.0
-    }
-}
-
-impl sealed::Sealed for ModDecl<'_> {}
-
-impl Rebind for ModDecl<'_> {
-    type At<'a> = ModDecl<'a>;
-}
-
-/// The node's source text, trivia included.
-impl fmt::Display for ModDecl<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(self.syntax(), f)
-    }
-}
-
-/// ```text
-/// UseDecl = 'use' UsePath
+/// UseDecl = Visibility? 'use' UseTree
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct UseDecl<'a>(&'a SyntaxNode);
 
 impl<'a> UseDecl<'a> {
+    pub fn visibility(self) -> Option<Visibility<'a>> {
+        support::child(self.0)
+    }
+
     pub fn use_kw_token(self) -> Option<&'a SyntaxToken> {
         support::token_of_kind(self.0, SyntaxKind::USE_KW)
     }
 
-    pub fn use_path(self) -> Option<UsePath<'a>> {
+    pub fn use_tree(self) -> Option<UseTree<'a>> {
         support::child(self.0)
     }
 }
@@ -179,14 +144,131 @@ impl fmt::Display for UseDecl<'_> {
     }
 }
 
+/// `reg i, j` names registers, and the linker gives them numbers.
+/// `reg io = 7` pins a name to a number.
+///
 /// ```text
-/// LabelDef = Name ':'
+/// RegDecl = Visibility? 'reg' RegSpec (',' RegSpec)*
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct RegDecl<'a>(&'a SyntaxNode);
+
+impl<'a> RegDecl<'a> {
+    pub fn visibility(self) -> Option<Visibility<'a>> {
+        support::child(self.0)
+    }
+
+    pub fn reg_kw_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::REG_KW)
+    }
+
+    pub fn reg_specs(self) -> impl Iterator<Item = RegSpec<'a>> + use<'a> {
+        support::children(self.0)
+    }
+
+    pub fn comma_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::COMMA)
+    }
+}
+
+impl<'a> AstNode<'a> for RegDecl<'a> {
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SyntaxKind::REG_DECL
+    }
+
+    fn cast(node: &'a SyntaxNode) -> Option<Self> {
+        Self::can_cast(node.kind()).then_some(Self(node))
+    }
+
+    fn syntax(self) -> &'a SyntaxNode {
+        self.0
+    }
+}
+
+impl sealed::Sealed for RegDecl<'_> {}
+
+impl Rebind for RegDecl<'_> {
+    type At<'a> = RegDecl<'a>;
+}
+
+/// The node's source text, trivia included.
+impl fmt::Display for RegDecl<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.syntax(), f)
+    }
+}
+
+/// `const ARRAY = 100`: a number with a name, for `=ARRAY` and `ARRAY[i]`.
+///
+/// ```text
+/// ConstDecl = Visibility? 'const' Name '=' Literal
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct ConstDecl<'a>(&'a SyntaxNode);
+
+impl<'a> ConstDecl<'a> {
+    pub fn visibility(self) -> Option<Visibility<'a>> {
+        support::child(self.0)
+    }
+
+    pub fn const_kw_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::CONST_KW)
+    }
+
+    pub fn eq_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::EQ)
+    }
+
+    pub fn literal(self) -> Option<Literal<'a>> {
+        support::child(self.0)
+    }
+}
+
+impl<'a> HasName<'a> for ConstDecl<'a> {}
+
+impl<'a> AstNode<'a> for ConstDecl<'a> {
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SyntaxKind::CONST_DECL
+    }
+
+    fn cast(node: &'a SyntaxNode) -> Option<Self> {
+        Self::can_cast(node.kind()).then_some(Self(node))
+    }
+
+    fn syntax(self) -> &'a SyntaxNode {
+        self.0
+    }
+}
+
+impl sealed::Sealed for ConstDecl<'_> {}
+
+impl Rebind for ConstDecl<'_> {
+    type At<'a> = ConstDecl<'a>;
+}
+
+/// The node's source text, trivia included.
+impl fmt::Display for ConstDecl<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.syntax(), f)
+    }
+}
+
+/// `pub` exports a label, so code in another module can jump to it.
+///
+/// ```text
+/// LabelDef = Visibility? Name ':'
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
 pub struct LabelDef<'a>(&'a SyntaxNode);
 
 impl<'a> LabelDef<'a> {
+    pub fn visibility(self) -> Option<Visibility<'a>> {
+        support::child(self.0)
+    }
+
     pub fn colon_token(self) -> Option<&'a SyntaxToken> {
         support::token_of_kind(self.0, SyntaxKind::COLON)
     }
@@ -260,6 +342,46 @@ impl Rebind for Instruction<'_> {
 
 /// The node's source text, trivia included.
 impl fmt::Display for Instruction<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.syntax(), f)
+    }
+}
+
+/// ```text
+/// Visibility = 'pub'
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct Visibility<'a>(&'a SyntaxNode);
+
+impl<'a> Visibility<'a> {
+    pub fn pub_kw_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::PUB_KW)
+    }
+}
+
+impl<'a> AstNode<'a> for Visibility<'a> {
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SyntaxKind::VISIBILITY
+    }
+
+    fn cast(node: &'a SyntaxNode) -> Option<Self> {
+        Self::can_cast(node.kind()).then_some(Self(node))
+    }
+
+    fn syntax(self) -> &'a SyntaxNode {
+        self.0
+    }
+}
+
+impl sealed::Sealed for Visibility<'_> {}
+
+impl Rebind for Visibility<'_> {
+    type At<'a> = Visibility<'a>;
+}
+
+/// The node's source text, trivia included.
+impl fmt::Display for Visibility<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self.syntax(), f)
     }
@@ -617,18 +739,16 @@ impl fmt::Display for Index<'_> {
     }
 }
 
-/// `math::*` or `math::sqrt`.
-///
 /// ```text
-/// UsePath = NameRef ('::' NameRef)* ('::' '*')?
+/// UseTree = Path ('::' ('*' | UseTreeList))?
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(transparent)]
-pub struct UsePath<'a>(&'a SyntaxNode);
+pub struct UseTree<'a>(&'a SyntaxNode);
 
-impl<'a> UsePath<'a> {
-    pub fn name_refs(self) -> impl Iterator<Item = NameRef<'a>> + use<'a> {
-        support::children(self.0)
+impl<'a> UseTree<'a> {
+    pub fn path(self) -> Option<Path<'a>> {
+        support::child(self.0)
     }
 
     pub fn colon2_token(self) -> Option<&'a SyntaxToken> {
@@ -638,11 +758,15 @@ impl<'a> UsePath<'a> {
     pub fn star_token(self) -> Option<&'a SyntaxToken> {
         support::token_of_kind(self.0, SyntaxKind::STAR)
     }
+
+    pub fn use_tree_list(self) -> Option<UseTreeList<'a>> {
+        support::child(self.0)
+    }
 }
 
-impl<'a> AstNode<'a> for UsePath<'a> {
+impl<'a> AstNode<'a> for UseTree<'a> {
     fn can_cast(kind: SyntaxKind) -> bool {
-        kind == SyntaxKind::USE_PATH
+        kind == SyntaxKind::USE_TREE
     }
 
     fn cast(node: &'a SyntaxNode) -> Option<Self> {
@@ -654,14 +778,156 @@ impl<'a> AstNode<'a> for UsePath<'a> {
     }
 }
 
-impl sealed::Sealed for UsePath<'_> {}
+impl sealed::Sealed for UseTree<'_> {}
 
-impl Rebind for UsePath<'_> {
-    type At<'a> = UsePath<'a>;
+impl Rebind for UseTree<'_> {
+    type At<'a> = UseTree<'a>;
 }
 
 /// The node's source text, trivia included.
-impl fmt::Display for UsePath<'_> {
+impl fmt::Display for UseTree<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.syntax(), f)
+    }
+}
+
+/// ```text
+/// Path = NameRef ('::' NameRef)*
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct Path<'a>(&'a SyntaxNode);
+
+impl<'a> Path<'a> {
+    pub fn name_refs(self) -> impl Iterator<Item = NameRef<'a>> + use<'a> {
+        support::children(self.0)
+    }
+
+    pub fn colon2_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::COLON2)
+    }
+}
+
+impl<'a> AstNode<'a> for Path<'a> {
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SyntaxKind::PATH
+    }
+
+    fn cast(node: &'a SyntaxNode) -> Option<Self> {
+        Self::can_cast(node.kind()).then_some(Self(node))
+    }
+
+    fn syntax(self) -> &'a SyntaxNode {
+        self.0
+    }
+}
+
+impl sealed::Sealed for Path<'_> {}
+
+impl Rebind for Path<'_> {
+    type At<'a> = Path<'a>;
+}
+
+/// The node's source text, trivia included.
+impl fmt::Display for Path<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.syntax(), f)
+    }
+}
+
+/// ```text
+/// UseTreeList = '{' (UseTree (',' UseTree)*)? '}'
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct UseTreeList<'a>(&'a SyntaxNode);
+
+impl<'a> UseTreeList<'a> {
+    pub fn l_curly_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::L_CURLY)
+    }
+
+    pub fn use_trees(self) -> impl Iterator<Item = UseTree<'a>> + use<'a> {
+        support::children(self.0)
+    }
+
+    pub fn comma_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::COMMA)
+    }
+
+    pub fn r_curly_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::R_CURLY)
+    }
+}
+
+impl<'a> AstNode<'a> for UseTreeList<'a> {
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SyntaxKind::USE_TREE_LIST
+    }
+
+    fn cast(node: &'a SyntaxNode) -> Option<Self> {
+        Self::can_cast(node.kind()).then_some(Self(node))
+    }
+
+    fn syntax(self) -> &'a SyntaxNode {
+        self.0
+    }
+}
+
+impl sealed::Sealed for UseTreeList<'_> {}
+
+impl Rebind for UseTreeList<'_> {
+    type At<'a> = UseTreeList<'a>;
+}
+
+/// The node's source text, trivia included.
+impl fmt::Display for UseTreeList<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self.syntax(), f)
+    }
+}
+
+/// ```text
+/// RegSpec = Name ('=' Literal)?
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(transparent)]
+pub struct RegSpec<'a>(&'a SyntaxNode);
+
+impl<'a> RegSpec<'a> {
+    pub fn eq_token(self) -> Option<&'a SyntaxToken> {
+        support::token_of_kind(self.0, SyntaxKind::EQ)
+    }
+
+    pub fn literal(self) -> Option<Literal<'a>> {
+        support::child(self.0)
+    }
+}
+
+impl<'a> HasName<'a> for RegSpec<'a> {}
+
+impl<'a> AstNode<'a> for RegSpec<'a> {
+    fn can_cast(kind: SyntaxKind) -> bool {
+        kind == SyntaxKind::REG_SPEC
+    }
+
+    fn cast(node: &'a SyntaxNode) -> Option<Self> {
+        Self::can_cast(node.kind()).then_some(Self(node))
+    }
+
+    fn syntax(self) -> &'a SyntaxNode {
+        self.0
+    }
+}
+
+impl sealed::Sealed for RegSpec<'_> {}
+
+impl Rebind for RegSpec<'_> {
+    type At<'a> = RegSpec<'a>;
+}
+
+/// The node's source text, trivia included.
+impl fmt::Display for RegSpec<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(self.syntax(), f)
     }
@@ -672,19 +938,14 @@ impl fmt::Display for UsePath<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Item<'a> {
     Statement(Statement<'a>),
-    ModDecl(ModDecl<'a>),
     UseDecl(UseDecl<'a>),
+    RegDecl(RegDecl<'a>),
+    ConstDecl(ConstDecl<'a>),
 }
 
 impl<'a> From<Statement<'a>> for Item<'a> {
     fn from(node: Statement<'a>) -> Self {
         Self::Statement(node)
-    }
-}
-
-impl<'a> From<ModDecl<'a>> for Item<'a> {
-    fn from(node: ModDecl<'a>) -> Self {
-        Self::ModDecl(node)
     }
 }
 
@@ -694,16 +955,29 @@ impl<'a> From<UseDecl<'a>> for Item<'a> {
     }
 }
 
+impl<'a> From<RegDecl<'a>> for Item<'a> {
+    fn from(node: RegDecl<'a>) -> Self {
+        Self::RegDecl(node)
+    }
+}
+
+impl<'a> From<ConstDecl<'a>> for Item<'a> {
+    fn from(node: ConstDecl<'a>) -> Self {
+        Self::ConstDecl(node)
+    }
+}
+
 impl<'a> AstNode<'a> for Item<'a> {
     fn can_cast(kind: SyntaxKind) -> bool {
-        matches!(kind, SyntaxKind::STATEMENT | SyntaxKind::MOD_DECL | SyntaxKind::USE_DECL)
+        matches!(kind, SyntaxKind::STATEMENT | SyntaxKind::USE_DECL | SyntaxKind::REG_DECL | SyntaxKind::CONST_DECL)
     }
 
     fn cast(node: &'a SyntaxNode) -> Option<Self> {
         match node.kind() {
             SyntaxKind::STATEMENT => Some(Self::Statement(Statement(node))),
-            SyntaxKind::MOD_DECL => Some(Self::ModDecl(ModDecl(node))),
             SyntaxKind::USE_DECL => Some(Self::UseDecl(UseDecl(node))),
+            SyntaxKind::REG_DECL => Some(Self::RegDecl(RegDecl(node))),
+            SyntaxKind::CONST_DECL => Some(Self::ConstDecl(ConstDecl(node))),
             _ => None,
         }
     }
@@ -711,8 +985,9 @@ impl<'a> AstNode<'a> for Item<'a> {
     fn syntax(self) -> &'a SyntaxNode {
         match self {
             Self::Statement(it) => it.syntax(),
-            Self::ModDecl(it) => it.syntax(),
             Self::UseDecl(it) => it.syntax(),
+            Self::RegDecl(it) => it.syntax(),
+            Self::ConstDecl(it) => it.syntax(),
         }
     }
 }

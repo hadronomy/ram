@@ -1,0 +1,81 @@
+SOURCE_FILE@0..123
+  COMMENT@0..31 "#* The registers the loop uses."
+  NEWLINE@31..32 "\n"
+  REG_DECL@32..41
+    REG_KW@32..35 "reg"
+    WHITESPACE@35..36 " "
+    REG_SPEC@36..37
+      NAME@36..37
+        IDENT@36..37 "i"
+    COMMA@37..38 ","
+    WHITESPACE@38..39 " "
+    REG_SPEC@39..40
+      NAME@39..40
+        IDENT@39..40 "j"
+    NEWLINE@40..41 "\n"
+  REG_DECL@41..63
+    VISIBILITY@41..44
+      PUB_KW@41..44 "pub"
+    WHITESPACE@44..45 " "
+    REG_KW@45..48 "reg"
+    WHITESPACE@48..49 " "
+    REG_SPEC@49..54
+      NAME@49..54
+        IDENT@49..54 "count"
+    COMMA@54..55 ","
+    WHITESPACE@55..56 " "
+    REG_SPEC@56..62
+      NAME@56..58
+        IDENT@56..58 "io"
+      WHITESPACE@58..59 " "
+      EQ@59..60 "="
+      WHITESPACE@60..61 " "
+      LITERAL@61..62
+        NUMBER@61..62 "7"
+    NEWLINE@62..63 "\n"
+  CONST_DECL@63..85
+    VISIBILITY@63..66
+      PUB_KW@63..66 "pub"
+    WHITESPACE@66..67 " "
+    CONST_KW@67..72 "const"
+    WHITESPACE@72..73 " "
+    NAME@73..78
+      IDENT@73..78 "ARRAY"
+    WHITESPACE@78..79 " "
+    EQ@79..80 "="
+    WHITESPACE@80..81 " "
+    LITERAL@81..84
+      NUMBER@81..84 "100"
+    NEWLINE@84..85 "\n"
+  CONST_DECL@85..97
+    CONST_KW@85..90 "const"
+    WHITESPACE@90..91 " "
+    NAME@91..92
+      IDENT@91..92 "N"
+    WHITESPACE@92..93 " "
+    EQ@93..94 "="
+    WHITESPACE@94..95 " "
+    LITERAL@95..96
+      NUMBER@95..96 "0"
+    NEWLINE@96..97 "\n"
+  STATEMENT@97..112
+    LABEL_DEF@97..106
+      VISIBILITY@97..100
+        PUB_KW@97..100 "pub"
+      WHITESPACE@100..101 " "
+      NAME@101..105
+        IDENT@101..105 "done"
+      COLON@105..106 ":"
+    WHITESPACE@106..107 " "
+    INSTRUCTION@107..111
+      IDENT@107..111 "HALT"
+    NEWLINE@111..112 "\n"
+  STATEMENT@112..123
+    LABEL_DEF@112..122
+      VISIBILITY@112..115
+        PUB_KW@112..115 "pub"
+      WHITESPACE@115..116 " "
+      NAME@116..121
+        IDENT@116..121 "entry"
+      COLON@121..122 ":"
+    NEWLINE@122..123 "\n"
