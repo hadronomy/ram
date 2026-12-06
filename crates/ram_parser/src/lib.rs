@@ -23,3 +23,10 @@ pub fn parse(lexed: &Lexed<'_>, checkpoint: &mut dyn FnMut()) -> Vec<Event> {
     grammar::source_file(&mut p, checkpoint);
     p.finish()
 }
+
+/// Whether `text` lexes as exactly one name. Keywords, numbers and text with
+/// several tokens are not names.
+pub fn is_name(text: &str) -> bool {
+    let lexed = Lexed::new(text);
+    lexed.len() == 1 && lexed.kind(0) == SyntaxKind::IDENT
+}

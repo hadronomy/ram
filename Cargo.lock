@@ -169,6 +169,8 @@ dependencies = [
  "ram_core",
  "ram_syntax",
  "salsa",
+ "smol_str",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
