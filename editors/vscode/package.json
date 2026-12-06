@@ -98,11 +98,10 @@
     "update": "vscode-ext-gen --output src/generated/meta.ts",
     "lint": "eslint .",
     "vscode:prepublish": "nr build",
-    "publish": "vsce publish --no-dependencies",
-    "pack": "vsce package --no-dependencies",
+    "package": "vsce package --no-dependencies --out ram.vsix",
     "test": "vitest",
     "typecheck": "tsc --noEmit",
-    "release": "bumpp && nr publish"
+    "release": "bumpp --tag 'vscode-v%s' --commit 'chore(vscode): release v%s' --sign --no-push"
   },
   "dependencies": {
     "reactive-vscode": "^0.2.14",
@@ -115,7 +114,7 @@
     "@types/node": "^22.15.3",
     "@types/vscode": "^1.99.1",
     "@types/ws": "^8.18.1",
-    "@vscode/vsce": "^3.3.2",
+    "@vscode/vsce": "^4.1.1",
     "bumpp": "^10.1.0",
     "eslint": "^9.25.1",
     "esno": "^4.8.0",
