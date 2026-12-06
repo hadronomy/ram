@@ -112,7 +112,7 @@
   "devDependencies": {
     "@antfu/ni": "^24.3.0",
     "@hadronomy/eslint-config": "^4.1.2",
-    "@types/node": "^22.15.3",
+    "@types/node": "^26.6.11",
     "@types/vscode": "^1.99.1",
     "@types/ws": "^8.18.1",
     "@vscode/vsce": "^4.1.1",
