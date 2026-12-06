@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use salsa::{Durability, Setter as _};
 use smol_str::SmolStr;
 
-use crate::{Db, File};
+use crate::{DEFAULT_ENTRY, Db, File};
 
 /// A directory with a `ram.toml`, or one lone file.
 ///
@@ -64,6 +64,19 @@ fn sort_by_path(db: &dyn Db, files: &mut [File]) {
 
 #[salsa::tracked]
 impl Package {
+    /// The file where the program starts: the manifest's entry, or the lone
+    /// file. A broken manifest gives the default entry. `None` when no file
+    /// of the package is at that path.
+    #[salsa::tracked(returns(copy))]
+    pub fn entry(self, db: &dyn Db) -> Option<File> {
+        let Some(manifest) = self.manifest(db) else { return self.files(db).first().copied() };
+        let entry = match manifest.manifest(db) {
+            Ok(manifest) => self.root(db).join(&manifest.entry),
+            Err(_) => self.root(db).join(DEFAULT_ENTRY),
+        };
+        self.files(db).iter().copied().find(|file| *file.path(db) == entry)
+    }
+
     /// The module path of every file, in the order of [`Package::files`].
     #[salsa::tracked(returns(ref))]
     pub fn module_paths(self, db: &dyn Db) -> Vec<(File, Result<ModulePath, ModulePathError>)> {

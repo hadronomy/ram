@@ -8,6 +8,7 @@
 //! Nothing here reads the disk. Whoever owns the database reads files and
 //! sets the inputs, so every query sees one consistent snapshot.
 
+mod manifest;
 mod package;
 
 use std::path::PathBuf;
@@ -15,6 +16,7 @@ use std::path::PathBuf;
 use ram_core::InstructionSet;
 use ram_syntax::Parse;
 
+pub use crate::manifest::{DEFAULT_ENTRY, Manifest, ManifestError};
 pub use crate::package::{ModulePath, ModulePathError, Package};
 
 /// A source file. Setting its text starts a new revision.
@@ -134,11 +136,34 @@ mod tests {
     }
 
     #[test]
+    fn the_entry_comes_from_the_manifest() {
+        let mut db = TestDb::default();
+        let main = File::new(&db, "p/src/main.ram".into(), String::new());
+        let start = File::new(&db, "p/src/start.ram".into(), String::new());
+        let manifest = File::new(&db, "p/ram.toml".into(), "[package]\nname = \"p\"\n".into());
+        let package = Package::with_files(&db, "p".into(), Some(manifest), vec![main, start]);
+        assert_eq!(package.entry(&db), Some(main));
+
+        manifest
+            .set_text(&mut db)
+            .to("[package]\nname = \"p\"\nentry = \"src/start.ram\"\n".into());
+        assert_eq!(package.entry(&db), Some(start));
+
+        manifest.set_text(&mut db).to("[package]\nname = \"p\"\nentry = \"src/gone.ram\"\n".into());
+        assert_eq!(package.entry(&db), None);
+
+        // A broken manifest still runs the default entry.
+        manifest.set_text(&mut db).to("[package\n".into());
+        assert_eq!(package.entry(&db), Some(main));
+    }
+
+    #[test]
     fn a_lone_file_is_the_root_module() {
         let db = TestDb::default();
         let file = File::new(&db, "dir/my-program.ram".into(), String::new());
         let package = Package::lone(&db, file);
         assert_eq!(package.root(&db), Path::new("dir"));
         assert_eq!(package.module_paths(&db), &[(file, Ok(ModulePath::root()))]);
+        assert_eq!(package.entry(&db), Some(file));
     }
 }

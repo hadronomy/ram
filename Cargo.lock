@@ -166,11 +166,14 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 name = "base_db"
 version = "0.1.0-alpha.14"
 dependencies = [
+ "expect-test",
  "ram_core",
  "ram_syntax",
  "salsa",
+ "serde",
  "smol_str",
  "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]
