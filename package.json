@@ -1,5 +1,6 @@
 {
   "name": "ram",
+  "private": true,
   "packageManager": "pnpm@12.26.0",
   "author": "Pablo Hernández <hadronomy@gmail.com> (https://hadronomy.com)",
   "license": "MIT",
