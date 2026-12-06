@@ -5,3 +5,20 @@ packages:
   - packages/*
   - packages/ram/npm/*
   - scripts
+
+# Only these dependencies may run install scripts; pnpm refuses the rest.
+allowBuilds:
+  '@nx-dotnet/core': true
+  '@parcel/watcher': true
+  '@swc/core': true
+  '@vscode/vsce-sign': true
+  esbuild: true
+  keytar: true
+  nx: true
+  sharp: true
+  tree-sitter: true
+  unrs-resolver: true
+
+overrides:
+  '@types/react': 19.1.2
+  '@types/react-dom': 19.1.3

@@ -1,6 +1,6 @@
 {
   "name": "ram",
-  "packageManager": "pnpm@10.10.0",
+  "packageManager": "pnpm@12.26.0",
   "author": "Pablo Hernández <hadronomy@gmail.com> (https://hadronomy.com)",
   "license": "MIT",
   "keywords": [],
@@ -19,23 +19,5 @@
     "taze": "^19.0.4",
     "turbo": "^2.5.2",
     "typescript": "~5.8.3"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@nx-dotnet/core",
-      "@parcel/watcher",
-      "@swc/core",
-      "@vscode/vsce-sign",
-      "esbuild",
-      "keytar",
-      "nx",
-      "sharp",
-      "tree-sitter",
-      "unrs-resolver"
-    ],
-    "overrides": {
-      "@types/react": "19.1.2",
-      "@types/react-dom": "19.1.3"
-    }
   }
 }
