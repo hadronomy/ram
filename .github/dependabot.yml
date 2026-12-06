@@ -1,0 +1,46 @@
+version: 2
+
+# One grouped pull request per ecosystem each Monday. The cooldown holds back
+# any release younger than 7 days, so a release that turns out to be malicious
+# is usually pulled before it reaches the repository. Dependabot also rewrites
+# .github/workflows/actions.lock in the same pull request.
+#
+# mise.toml is not covered: Dependabot does not read it.
+
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
