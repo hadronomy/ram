@@ -5,7 +5,6 @@
   "license": "MIT",
   "keywords": [],
   "scripts": {
-    "ci:build-release-binary": "pnpm --filter @ramlang/cli build-binary --release",
     "ci:publish-vscode": "pnpm run --filter ram publish"
   },
   "devDependencies": {

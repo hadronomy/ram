@@ -46,7 +46,6 @@
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "build": "tsdown -c tsdown.config.ts",
-    "build-binary": "oxnode build-binary.ts",
     "artifacts": "oxnode organize-artifacts.ts",
     "generate-packages": "oxnode generate-npm-packages.ts",
     "dev": "pnpm build && node dist/cli/cli.js"
@@ -58,17 +57,16 @@
   "devDependencies": {
     "@oxc-node/cli": "^0.0.27",
     "@oxc-node/core": "^0.0.27",
-    "glob": "^11.0.2",
     "tsdown": "^0.10.2"
   },
   "optionalDependencies": {
-    "@ramlang/cli-darwin-x64": "workspace:*",
     "@ramlang/cli-darwin-arm64": "workspace:*",
-    "@ramlang/cli-linux-x64-gnu": "workspace:*",
-    "@ramlang/cli-linux-x64-musl": "workspace:*",
+    "@ramlang/cli-darwin-x64": "workspace:*",
     "@ramlang/cli-linux-arm64-gnu": "workspace:*",
     "@ramlang/cli-linux-arm64-musl": "workspace:*",
-    "@ramlang/cli-win32-x64": "workspace:*",
-    "@ramlang/cli-win32-arm64": "workspace:*"
+    "@ramlang/cli-linux-x64-gnu": "workspace:*",
+    "@ramlang/cli-linux-x64-musl": "workspace:*",
+    "@ramlang/cli-win32-arm64": "workspace:*",
+    "@ramlang/cli-win32-x64": "workspace:*"
   }
 }
