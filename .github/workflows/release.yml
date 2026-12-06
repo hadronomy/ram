@@ -1,0 +1,148 @@
+name: Release
+
+# One chain for a `v*` tag: check the version, build every target without
+# caches, publish to npm, then create the GitHub release. Each step needs the
+# one before it, so a failure stops the release where it happened.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A release that already started publishing must finish.
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: taiki-e/checkout-action@v1.4.2
+
+      - name: Tag matches Cargo.toml and package.json
+        run: |
+          cargo=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
+          npm=$(jq -r .version packages/ram/package.json)
+          if [ "v$cargo" != "$GITHUB_REF_NAME" ] || [ "v$npm" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::$GITHUB_REF_NAME, but Cargo.toml has $cargo and package.json has $npm. Cut releases with \`just release\`."
+            exit 1
+          fi
+
+  build:
+    name: Build
+    needs: check
+    uses: $/.github/workflows/reusable-release-build.yml
+    permissions:
+      contents: read
+    with:
+      # A cache that a pull request wrote must not reach a published binary.
+      cache: false
+
+  publish:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    # npm trusts this repository, this workflow file and this environment, and
+    # only `v*` tags may deploy to the environment.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: taiki-e/checkout-action@v1.4.2
+
+      - name: Setup Node
+        uses: $/.github/actions/setup-node
+        with:
+          cache: false
+
+      - name: Download binaries
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: packages/ram/artifacts
+          pattern: binary-*
+
+      - name: Put each binary in its package
+        run: pnpm --filter @ramlang/cli artifacts
+
+      - name: Download the Node package
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: packages/ram/dist
+          name: node-artifact
+
+      - name: Copy the license
+        run: |
+          for dir in packages/ram packages/ram/npm/cli-*; do
+            cp LICENSE "$dir/"
+          done
+
+      # pnpm swaps this job's OIDC token for a short-lived npm token and adds
+      # provenance. The platform packages go first, so the CLI never points at
+      # a version that is not there yet.
+      - name: Publish the platform packages
+        run: pnpm --filter './packages/ram/npm/*' publish --tag latest --no-git-checks
+
+      - name: Publish the CLI
+        run: pnpm --filter @ramlang/cli publish --tag latest --no-git-checks
+
+  github-release:
+    name: GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          # git cliff reads the commits since the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@v2.90.11
+        with:
+          tool: git-cliff@2.10.0
+
+      - name: Write the release notes
+        run: git cliff --latest --strip header > notes.md
+
+      - name: Download binaries
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: artifacts
+          pattern: binary-*
+
+      - name: Name each binary by its target
+        run: |
+          mkdir dist
+          for dir in artifacts/binary-*; do
+            target=${dir#artifacts/binary-}
+            for file in "$dir"/*; do
+              ext=${file##*/ram}
+              cp "$file" "dist/ram-$target$ext"
+            done
+          done
+          ls -l dist
+
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=()
+          if [[ "$TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md "${flags[@]}" dist/*

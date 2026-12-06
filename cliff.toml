@@ -1,17 +1,10 @@
-[workspace]
-# git_release_draft = true
-git_release_enable = false
-publish            = false
+# Release notes for each `v*` tag. The release workflow runs
+# `git cliff --latest --strip header` and puts the result on the GitHub release.
 
 [changelog]
 header = """# Changelog
 
 All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
 
 """
 
@@ -20,15 +13,13 @@ body = """
     - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
       {% if commit.breaking %}[**breaking**] {% endif %}\
       {{ commit.message | upper_first }} - \
-      ([{{ commit.id | truncate(length=7, end="") }}]({{ remote.link }}/commit/{{ commit.id }}))\
+      ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/hadronomy/ram/commit/{{ commit.id }}))\
 {% endmacro -%}
 
 {% if version %}\
-    {% if previous.version %}\
-        ## [{{ version | trim_start_matches(pat="v") }}]({{ release_link }})
-    {% else %}\
-        ## [{{ version | trim_start_matches(pat="v") }}]
-    {% endif %}\
+    ## [{{ version | trim_start_matches(pat="v") }}](https://github.com/hadronomy/ram/releases/tag/{{ version }})
+{% else %}\
+    ## [Unreleased]
 {% endif %}\
 
 {% for group, commits in commits
@@ -49,7 +40,12 @@ body = """
     {% endfor -%}
 {% endfor %}\n
 """
+trim = true
 
+[git]
+conventional_commits = true
+filter_unconventional = false
+tag_pattern = "v[0-9].*"
 commit_parsers = [
   { message = "(?i)^feat", group = "<!-- 0 -->🚀 Features" },
   { message = "(?i)^fix", group = "<!-- 1 -->🐛 Bug Fixes" },
@@ -90,12 +86,12 @@ commit_parsers = [
   { message = "(?i)^update", group = "<!-- 26 -->🔄 Update" },
   { message = "(?i)^pin", group = "<!-- 27 -->📌 Pin" },
   { message = "(?i)^unpin", group = "<!-- 28 -->📍 Unpin" },
-  { message = "(?i)^build|ci|cd", group = "<!-- 29 -->👷 CI/CD" },
+  { message = "(?i)^(build|ci|cd)", group = "<!-- 29 -->👷 CI/CD" },
   { message = ".*", group = "<!-- 30 -->📝 Other" },
   { message = "(?i)^merge", group = "<!-- 31 -->🔀 Merges" },
 ]
 
 link_parsers = [
-  { pattern = "#(\\d+)", href = "{{ remote.link }}/issues/$1" },
+  { pattern = "#(\\d+)", href = "https://github.com/hadronomy/ram/issues/$1" },
   { pattern = "RFC(\\d+)", text = "ietf-rfc$1", href = "https://datatracker.ietf.org/doc/html/rfc$1" },
 ]
