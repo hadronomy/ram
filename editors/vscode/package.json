@@ -1,5 +1,6 @@
 {
   "publisher": "hadronomy",
+  "license": "MIT",
   "name": "ram",
   "displayName": "ram",
   "version": "0.1.1",
