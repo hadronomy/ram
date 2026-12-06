@@ -60,8 +60,11 @@ jobs:
         with:
           version: 12.26.0
 
+      # vsce-sign only verifies signatures, so its install script does not
+      # need to run in a job that holds the OIDC token. Without the flag, pnpm
+      # stops to ask about it.
       - name: Publish to the Marketplace
-        run: pnpm dlx @vscode/vsce@4.1.1 publish --oidc --packagePath ram.vsix --skip-duplicate
+        run: pnpm dlx --allow-build='!@vscode/vsce-sign' @vscode/vsce@4.1.1 publish --oidc --packagePath ram.vsix --skip-duplicate
 
   open-vsx:
     name: Publish to Open VSX
@@ -85,4 +88,4 @@ jobs:
           version: 12.26.0
 
       - name: Publish to Open VSX
-        run: pnpm dlx ovsx@1.4.0 publish --trusted-publishing --packagePath ram.vsix --skip-duplicate
+        run: pnpm dlx --allow-build='!@vscode/vsce-sign' ovsx@1.4.0 publish --trusted-publishing --packagePath ram.vsix --skip-duplicate
