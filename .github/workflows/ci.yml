@@ -45,7 +45,14 @@ jobs:
         run: typos
 
       - name: Check workflows
-        run: zizmor --offline .github/workflows/ci.yml .github/workflows/mutants.yml
+        run: zizmor --offline .github
+
+      # Fails when a `uses:` has no entry in actions.lock, or when a locked tag
+      # now points at a different commit upstream.
+      - name: Check actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+        with:
+          args: --verify --fail-on-warning
 
       - name: Check dependencies
         run: |
