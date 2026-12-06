@@ -40,24 +40,26 @@ impl fmt::Display for Register {
 
 /// An operand as the program wrote it.
 ///
-/// Only labels change from stage to stage, so `L` is what a label is at the
-/// stage that holds the operand: a label id in the HIR, a program counter in
-/// the VM. The other forms are the same everywhere.
+/// Labels and registers change from stage to stage, so `L` and `R` are what
+/// they are at the stage that holds the operand. In one module, a label is a
+/// reference that may point into another module, and a register may still be
+/// a name. After linking, a label is an id in the package body or a program
+/// counter in the VM, and a register is a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Operand<L> {
+pub enum Operand<L, R = Register> {
     /// `=5`: the number itself.
     Immediate(i64),
     /// `3`: register 3.
-    Direct(Register),
+    Direct(R),
     /// `*3`: the heap cell whose address is in register 3.
-    Indirect(Register),
+    Indirect(R),
     /// `2[3]`: the heap cell at 2 plus the value in register 3.
-    Indexed { base: i64, index: Register },
+    Indexed { base: i64, index: R },
     /// `loop`: the instruction after the label `loop:`.
     Label(L),
 }
 
-impl<L> Operand<L> {
+impl<L, R> Operand<L, R> {
     pub const fn kind(&self) -> OperandKind {
         match self {
             Self::Immediate(_) => OperandKind::Immediate,
@@ -69,13 +71,25 @@ impl<L> Operand<L> {
     }
 
     /// The same operand, with its label turned into the next stage's label.
-    pub fn map_label<M>(self, f: impl FnOnce(L) -> M) -> Operand<M> {
+    pub fn map_label<M>(self, f: impl FnOnce(L) -> M) -> Operand<M, R> {
         match self {
             Self::Immediate(number) => Operand::Immediate(number),
             Self::Direct(register) => Operand::Direct(register),
             Self::Indirect(register) => Operand::Indirect(register),
             Self::Indexed { base, index } => Operand::Indexed { base, index },
             Self::Label(label) => Operand::Label(f(label)),
+        }
+    }
+
+    /// The same operand, with its register turned into the next stage's
+    /// register.
+    pub fn map_register<S>(self, f: impl FnOnce(R) -> S) -> Operand<L, S> {
+        match self {
+            Self::Immediate(number) => Operand::Immediate(number),
+            Self::Direct(register) => Operand::Direct(f(register)),
+            Self::Indirect(register) => Operand::Indirect(f(register)),
+            Self::Indexed { base, index } => Operand::Indexed { base, index: f(index) },
+            Self::Label(label) => Operand::Label(label),
         }
     }
 }
@@ -136,8 +150,31 @@ mod tests {
     #[test]
     fn mapping_a_label_keeps_every_other_form() {
         let r3 = Register::new(3);
-        assert_eq!(Operand::Label("end").map_label(str::len), Operand::Label(3));
+        assert_eq!(Operand::<_>::Label("end").map_label(str::len), Operand::Label(3));
         assert_eq!(Operand::<&str>::Indirect(r3).map_label(str::len), Operand::Indirect(r3));
+    }
+
+    #[test]
+    fn mapping_a_register_keeps_the_form() {
+        let named = [
+            Operand::<(), &str>::Direct("i"),
+            Operand::Indirect("i"),
+            Operand::Indexed { base: 2, index: "i" },
+            Operand::Immediate(7),
+            Operand::Label(()),
+        ];
+        let numbered = named.map(|operand| operand.map_register(|_| Register::new(4)));
+        let r4 = Register::new(4);
+        assert_eq!(
+            numbered,
+            [
+                Operand::Direct(r4),
+                Operand::Indirect(r4),
+                Operand::Indexed { base: 2, index: r4 },
+                Operand::Immediate(7),
+                Operand::Label(()),
+            ]
+        );
     }
 
     #[test]
