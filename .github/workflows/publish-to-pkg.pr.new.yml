@@ -12,24 +12,12 @@ on:
     branches:
       - main
 
-# If this is a push on main, we want to debounce the workflow
+# A newer push to main replaces a preview that is still building.
 concurrency:
-  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'debounce-main' || github.run_id }}
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'preview-main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 jobs:
-  debounce:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Conditionally wait for debounce (only on push to main)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        # The sleep time is 20 min currently. It should be 1.5 times bigger than time at 
-        # Wait 1 second for now
-        run: |
-          echo "Start debounce wait: $(date)"
-          sleep 1
-          echo "End debounce wait: $(date)"
-
   build:
     if: >
       github.repository == 'hadronomy/ram' &&
@@ -38,8 +26,6 @@ jobs:
       (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'trigger: preview')))
     name: Build bindings and node packages
     uses: ./.github/workflows/reusable-release-build.yml
-    needs:
-      - debounce
     with:
       version: 'commit'
 
@@ -52,7 +38,6 @@ jobs:
     name: Pkg Preview
     runs-on: ubuntu-latest
     needs:
-      - debounce
       - build
     steps:
       - uses: taiki-e/checkout-action@b13d20b7cda4e2f325ef19895128f7ff735c0b3d # v1.3.1
@@ -88,9 +73,7 @@ jobs:
 
       - name: Read `ram-version.txt`
         id: ram-version
-        uses: igorskyflyer/action-readfile@d38a0aef4a6ba5245f2a127705a8cdc8d5d5e702 # v1.0.0
-        with:
-          path: ram-version.txt
+        run: echo "content=$(cat ram-version.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Canary/Nightly Versioning
         run: node --import @oxc-node/core/register ./scripts/misc/bump-version.js ${RAM_VERSION}
