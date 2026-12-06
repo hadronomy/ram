@@ -22,7 +22,7 @@ jobs:
         uses: $/.github/actions/setup-rust
         with:
           cache-key: codspeed
-          tools: cargo-codspeed@6.1.0
+          tools: cargo:cargo-codspeed
 
       - name: Build the benchmark target(s)
         run: cargo codspeed build

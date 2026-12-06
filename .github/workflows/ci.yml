@@ -34,7 +34,7 @@ jobs:
           components: clippy
           cache-key: lint
           save-cache: ${{ github.ref_name == 'main' }}
-          tools: cargo-deny@0.22.2,cargo-shear@1.5.0,typos@1.35.4,zizmor@1.33.1
+          tools: cargo:cargo-deny cargo:cargo-shear cargo:typos-cli zizmor
 
       - name: Check formatting
         run: |
@@ -68,7 +68,7 @@ jobs:
         with:
           cache-key: test
           save-cache: ${{ github.ref_name == 'main' }}
-          tools: cargo-nextest@0.9.143
+          tools: cargo:cargo-nextest
 
       - name: Test
         run: cargo nextest run --workspace --locked --profile ci

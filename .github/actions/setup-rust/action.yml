@@ -12,7 +12,7 @@ inputs:
   tools:
     required: false
     type: string
-    description: comma separated Cargo tools
+    description: space separated tools from mise.toml, e.g. `cargo:cargo-nextest zizmor`
 
   restore-cache:
     default: true
@@ -39,7 +39,18 @@ runs:
       uses: oxc-project/setup-rust@12a52e3caf7bac9d8b9ca550a82c425ed6343aee # v1.0.18
       with:
         components: ${{ inputs.components }}
-        tools: ${{ inputs.tools }}
         restore-cache: ${{ inputs.restore-cache }}
         save-cache: ${{ inputs.save-cache }}
         cache-key: ${{ inputs.cache-key }}
+
+    # mise.toml holds the version of every tool, so CI and a local `mise
+    # install` cannot drift apart. The cargo backend asks cargo-binstall for a
+    # prebuilt binary before it compiles anything.
+    - name: Install tools
+      if: ${{ inputs.tools != '' }}
+      uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      with:
+        version: 2026.11.14
+        install_args: cargo-binstall ${{ inputs.tools }}
+        cache: ${{ inputs.restore-cache }}
+        cache_save: ${{ inputs.save-cache }}

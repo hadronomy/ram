@@ -1,10 +1,12 @@
 min_version = "2024.1.1"
 
 # Every tool at an exact version, so a run gives the same result on every
-# machine and in CI.
+# machine and in CI. CI installs from this list too: the `tools` input of
+# .github/actions/setup-rust names entries here, never versions.
 [tools]
 cargo-binstall         = "1.10.17"
 "cargo:bacon"          = "3.16.0"
+"cargo:cargo-codspeed" = "6.1.0"
 "cargo:cargo-deny"     = "0.22.2"
 "cargo:cargo-edit"     = "0.13.13"
 "cargo:cargo-feature"  = "0.7.0"
@@ -13,6 +15,7 @@ cargo-binstall         = "1.10.17"
 "cargo:cargo-nextest"  = "0.9.143"
 "cargo:cargo-shear"    = "1.5.0"
 "cargo:cargo-show"     = "0.6.0"
+"cargo:cargo-zigbuild" = "0.24.1"
 "cargo:cross"          = "0.2.5"
 "cargo:flamegraph"     = "0.6.8"
 "cargo:git-cliff"      = "2.10.0"

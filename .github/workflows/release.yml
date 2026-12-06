@@ -107,9 +107,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: taiki-e/install-action@v2.90.11
+      - uses: jdx/mise-action@v5.4.0
         with:
-          tool: git-cliff@2.10.0
+          version: 2026.11.14
+          install_args: cargo-binstall cargo:git-cliff
+          # A cache that a pull request wrote must not reach a release.
+          cache: false
 
       - name: Write the release notes
         run: git cliff --latest --strip header > notes.md
