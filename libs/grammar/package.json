@@ -41,16 +41,16 @@
   },
   "dependencies": {
     "bunchee": "^6.5.1",
-    "monaco-editor": "^0.52.2"
+    "monaco-editor": "^0.58.0"
   },
   "devDependencies": {
     "@types/tmp": "^0.2.6",
-    "antlr-ng": "^1.0.9",
+    "antlr-ng": "^1.0.10",
     "antlr4ng": "^3.0.16",
     "chalk": "^5.4.1",
     "commander": "^13.1.0",
     "esno": "^4.8.0",
-    "tmp": "^0.2.3"
+    "tmp": "^0.2.7"
   },
   "imports": {
     "#grammar": "./src/index.ts"
