@@ -22,6 +22,7 @@
 mod body;
 mod def_map;
 mod item_tree;
+mod linker;
 mod lower;
 mod module_body;
 mod queries;
@@ -38,6 +39,7 @@ pub use crate::def_map::{
 pub use crate::item_tree::{
     Import, ImportId, Item, ItemId, ItemKind, ItemSourceMap, ItemTree, Visibility, item_tree,
 };
+pub use crate::linker::{LinkDiagnostic, LinkMap, Origin, RegisterAssignment, Segment};
 pub use crate::lower::lower;
 pub use crate::module_body::Module;
 pub use crate::queries::{FileExt, PackageExt};

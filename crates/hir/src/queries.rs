@@ -7,6 +7,7 @@ use base_db::{Db, File, Package};
 use crate::body::{Body, ModuleBody};
 use crate::def_map::DefMap;
 use crate::item_tree::{ItemSourceMap, ItemTree};
+use crate::linker::LinkMap;
 use crate::module_body::Module;
 use crate::source_map::{BodySourceMap, ModuleSourceMap};
 
@@ -78,6 +79,13 @@ pub trait PackageExt: sealed::Sealed {
     /// Every module and every name in scope in each one. It reads only item
     /// trees, so an edit inside the code of a module does not build it again.
     fn def_map(self, db: &dyn Db) -> &DefMap;
+
+    /// The modules joined into one program, which the analyses and the VM
+    /// read. Equal across edits that only move code.
+    fn linked_body(self, db: &dyn Db) -> &Body;
+
+    /// Where each part of the linked body came from.
+    fn link_map(self, db: &dyn Db) -> &LinkMap;
 }
 
 #[salsa::tracked]
@@ -86,6 +94,24 @@ impl PackageExt for Package {
     fn def_map(self, db: &dyn Db) -> DefMap {
         crate::def_map::def_map(db, self)
     }
+
+    #[salsa::tracked(returns(deref))]
+    fn linked_body(self, db: &dyn Db) -> Arc<Body> {
+        Arc::clone(&link(db, self).0)
+    }
+
+    #[salsa::tracked(returns(deref))]
+    fn link_map(self, db: &dyn Db) -> Arc<LinkMap> {
+        Arc::clone(&link(db, self).1)
+    }
+}
+
+/// Links the package once for both queries above, split as
+/// [`body_with_source_map`] is.
+#[salsa::tracked(returns(ref))]
+fn link(db: &dyn Db, package: Package) -> (Arc<Body>, Arc<LinkMap>) {
+    let (body, map) = crate::linker::link(db, package);
+    (Arc::new(body), Arc::new(map))
 }
 
 impl Module {

@@ -1,0 +1,3 @@
+start: HALT
+segment (lone file) at 0 len 1
+reg program.ram r = 1

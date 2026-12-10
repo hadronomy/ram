@@ -1,0 +1,27 @@
+//- ram.toml
+[package]
+name = "layout"
+//- src/main.ram
+use b::{start, tail}
+use c::LIMIT
+use z::r
+pub reg i
+reg io = 9
+        load 5
+        store i
+        jgtz start
+        jump tail
+//- src/b.ram
+use main::i
+pub start:
+        load i
+        store 3
+pub tail:
+//- src/c.ram
+pub const LIMIT = 10
+//- src/z.ram
+pub reg r
+pub tick: load r
+        halt
+//- src/unused.ram
+loop: jump loop

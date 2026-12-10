@@ -1,0 +1,22 @@
+start:    LOAD =8
+          STORE 10
+          READ 100[10]
+          LOAD *11
+          ADD 3
+          JGTZ start
+          JUMP io::done
+          LOAD ?
+          STORE ?
+          LOAD ?
+          LOAD ?
+          JUMP ?
+          LOAD ?
+          HALT
+io::done: HALT
+segment main at 0 len 14
+segment io at 14 len 1
+segment layout at 15 len 0
+reg src/main.ram i = 10
+reg src/main.ram pinned = 9 (pinned)
+reg src/io.ram count = 11
+halt 13 added for src/main.ram

@@ -22,11 +22,16 @@ thiserror.workspace  = true
 [dev-dependencies]
 datatest-stable.workspace = true
 expect-test.workspace     = true
+proptest.workspace        = true
 test_fixture.workspace    = true
 
 [[test]]
 harness = false
 name    = "def_maps"
+
+[[test]]
+harness = false
+name    = "links"
 
 [[test]]
 harness = false

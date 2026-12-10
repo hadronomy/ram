@@ -1,0 +1,4 @@
+segment a at 0 len 0
+segment b at 0 len 0
+reg src/a.ram from_a = 1
+reg src/b.ram from_b = 2

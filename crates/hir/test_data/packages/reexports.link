@@ -1,0 +1,3 @@
+segment main at 0 len 0
+segment back at 0 len 0
+reg src/back.ram count = 1

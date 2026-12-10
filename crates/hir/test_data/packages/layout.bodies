@@ -1,0 +1,15 @@
+//- src/b.ram
+start: LOAD i@/src/main.ram
+       STORE 3
+tail:
+//- src/c.ram
+//- src/main.ram
+LOAD 5
+STORE i@/src/main.ram
+JGTZ start@/src/b.ram
+JUMP tail@/src/b.ram
+//- src/unused.ram
+loop: JUMP loop
+//- src/z.ram
+tick: LOAD r@/src/z.ram
+      HALT

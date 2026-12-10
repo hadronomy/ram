@@ -1,0 +1,11 @@
+               READ 2
+fill:          LOAD 2
+               JUMP io::print_all
+io::print_all: WRITE 100[3]
+io::stop:      HALT
+segment main at 0 len 3
+segment io at 3 len 2
+segment layout at 5 len 0
+reg src/main.ram i = 1
+reg src/io.ram count = 2
+reg src/io.ram k = 3

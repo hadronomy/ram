@@ -1,0 +1,17 @@
+          LOAD 5
+          STORE 10
+          JGTZ b::start
+          JUMP b::tail
+b::start: LOAD 10
+          STORE 3
+b::tail:  HALT
+z::tick:  LOAD 11
+          HALT
+segment main at 0 len 4
+segment b at 4 len 3
+segment c at 7 len 0
+segment z at 7 len 2
+reg src/main.ram i = 10
+reg src/main.ram io = 9 (pinned)
+reg src/z.ram r = 11
+halt 6 added for src/b.ram

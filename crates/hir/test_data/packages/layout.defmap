@@ -1,0 +1,18 @@
+src/b.ram = b
+  i: reg main::i (use)
+  pub start: label b::start
+  pub tail: label b::tail
+src/c.ram = c
+  pub LIMIT: const c::LIMIT
+src/main.ram = main (entry)
+  LIMIT: const c::LIMIT (use)
+  pub i: reg main::i
+  io: reg main::io
+  r: reg z::r (use)
+  start: label b::start (use)
+  tail: label b::tail (use)
+src/unused.ram = unused
+  loop: label unused::loop
+src/z.ram = z
+  pub r: reg z::r
+  pub tick: label z::tick

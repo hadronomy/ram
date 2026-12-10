@@ -1,0 +1,4 @@
+loop: HALT
+segment main at 0 len 1
+reg src/main.ram shared = 1
+reg src/main.ram loop = 2
