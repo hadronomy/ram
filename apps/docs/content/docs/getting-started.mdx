@@ -39,40 +39,51 @@ You should see the version number of the installed RAM CLI.
 
 ## Your First RAM Program
 
-Let's create a simple RAM program that adds two numbers. Create a file named `add.ram` with the following content:
+Let's create a program that adds two numbers. Create a file named `add.ram`
+with this text:
 
-```
-# Simple RAM program that adds two numbers
-LOAD 1    # Load value from address 1
-ADD 2     # Add value from address 2
-STORE 3   # Store result in address 3
-HALT      # Stop execution
+```ram
+# Reads two numbers and writes their sum.
+        read 1
+        read 2
+        load 1
+        add 2
+        write 0
+        halt
 ```
 
 ### Understanding the Program
 
-This program performs the following operations:
-
-1. `LOAD 1`: Loads the value stored at memory address 1 into the accumulator
-2. `ADD 2`: Adds the value stored at memory address 2 to the accumulator
-3. `STORE 3`: Stores the result (now in the accumulator) to memory address 3
-4. `HALT`: Stops the program execution
+1. `read 1` and `read 2` put the first two input numbers in registers 1 and 2.
+2. `load 1` copies register 1 into the accumulator, register 0.
+3. `add 2` adds register 2 to the accumulator.
+4. `write 0` writes the accumulator to the output.
+5. `halt` stops the program.
 
 ### Running the Program
 
-To run the program, use the `ram run` command:
+`--input` gives the numbers the program reads:
 
 ```bash
-ram run add.ram
+ram run add.ram --input "5 7"
+# Output: [12]
 ```
 
-By default, the memory locations are initialized to 0. To provide input values, you can use the `--memory` flag:
+Without `--input`, the program asks for them. `ram validate add.ram` reports
+problems without running the program.
+
+### A Package
+
+A program of several files is a package. `ram init` makes one:
 
 ```bash
-ram run add.ram --memory "1=5,2=7"
+ram init sums
+ram run sums --input "1 2 3 0"
+# Output: [6]
 ```
 
-This sets memory address 1 to 5 and memory address 2 to 7. After running the program, memory address 3 should contain 12 (the sum of 5 and 7).
+See [Modules](/docs/language/modules) for how files share labels, registers
+and constants.
 
 ## Next Steps
 

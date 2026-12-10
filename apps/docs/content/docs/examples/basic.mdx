@@ -5,58 +5,62 @@ description: Simple examples of RAM programs
 
 ## Addition
 
-This program adds two numbers stored in memory addresses 1 and 2, and stores the result in address 3:
+This program reads two numbers and writes their sum:
 
+```ram
+# Add two numbers.
+        read 1
+        read 2
+        load 1
+        add 2
+        write 0
+        halt
 ```
-# Add two numbers
-        LOAD 1      # Load the value from address 1
-        ADD 2       # Add the value from address 2
-        STORE 3     # Store the result in address 3
-        HALT        # Stop execution
-```
-
-To run this program with specific input values:
 
 ```bash
-ram run add.ram --memory "1=5,2=7"
+ram run add.ram --input "5 7"
+# Output: [12]
 ```
-
-After execution, memory address 3 will contain 12.
 
 ## Subtraction
 
-This program subtracts the number in address 2 from the number in address 1, and stores the result in address 3:
+This program writes the first number minus the second:
 
-```
-# Subtract two numbers
-        LOAD 1      # Load the value from address 1
-        SUB 2       # Subtract the value from address 2
-        STORE 3     # Store the result in address 3
-        HALT        # Stop execution
+```ram
+# Subtract two numbers.
+        read 1
+        read 2
+        load 1
+        sub 2
+        write 0
+        halt
 ```
 
 ## Multiplication
 
-This program multiplies two numbers stored in addresses 1 and 2, and stores the result in address 3:
-
-```
-# Multiply two numbers
-        LOAD 1      # Load the value from address 1
-        MUL 2       # Multiply by the value from address 2
-        STORE 3     # Store the result in address 3
-        HALT        # Stop execution
+```ram
+# Multiply two numbers.
+        read 1
+        read 2
+        load 1
+        mul 2
+        write 0
+        halt
 ```
 
 ## Division
 
-This program divides the number in address 1 by the number in address 2, and stores the result in address 3:
+This program writes the first number divided by the second, rounded toward
+zero. A divisor of 0 stops the run with a fault.
 
-```
-# Divide two numbers
-        LOAD 1      # Load the value from address 1
-        DIV 2       # Divide by the value from address 2
-        STORE 3     # Store the result in address 3
-        HALT        # Stop execution
+```ram
+# Divide two numbers.
+        read 1
+        read 2
+        load 1
+        div 2
+        write 0
+        halt
 ```
 
 ## Swap

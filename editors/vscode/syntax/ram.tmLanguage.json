@@ -4,6 +4,8 @@
   "fileTypes": ["ram"],
   "patterns": [
     { "include": "#comments" },
+    { "include": "#declarations" },
+    { "include": "#publicLabel" },
     { "include": "#labelWithInstruction" },
     { "include": "#labels" },
     { "include": "#lineWithInstruction" },
@@ -13,6 +15,26 @@
     "comments": {
       "name": "comment.line.number-sign.ram",
       "match": "#.*$"
+    },
+    "declarations": {
+      "begin": "^\\s*(?:(pub)\\s+)?(use|reg|const)\\b",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.ram" },
+        "2": { "name": "keyword.other.ram" }
+      },
+      "end": "(?=#)|$",
+      "patterns": [
+        { "name": "punctuation.separator.ram", "match": "::|,|\\{|\\}" },
+        { "name": "keyword.operator.ram", "match": "\\*|=" },
+        { "name": "constant.numeric.ram", "match": "\\b[0-9]+\\b" },
+        { "name": "variable.other.ram", "match": "\\b[a-zA-Z][a-zA-Z0-9_]*\\b" }
+      ]
+    },
+    "publicLabel": {
+      "match": "^\\s*(pub)\\s+(?=[a-zA-Z][a-zA-Z0-9_]*:)",
+      "captures": {
+        "1": { "name": "storage.modifier.ram" }
+      }
     },
     "labelWithInstruction": {
       "match": "\\b([a-zA-Z][a-zA-Z0-9_]*)(:)\\s+([a-zA-Z][a-zA-Z0-9_]*)\\b",

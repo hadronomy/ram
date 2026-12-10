@@ -85,14 +85,15 @@ ram --version
 
 ### Available Commands
 
-The RAM CLI provides several commands:
-
 ```bash
-# Run a RAM program
-ram run <program-file> [--input <values>] [--memory]
+# Create a package in a new directory
+ram init <name>
 
-# Validate a RAM program
-ram validate <program-file> [--ast] [--reprint] [--show-cfg] [--show-hir]
+# Run a package, or one file
+ram run [path] [--input <values>]
+
+# Report what is wrong with a package, or one file
+ram validate [path] [--ast] [--reprint] [--show-cfg] [--show-hir] [--link-map]
 
 # Start the Language Server Protocol (LSP) server
 ram server
@@ -104,37 +105,48 @@ ram help
 ram version
 ```
 
-### Running a Program
-
-To run a RAM program, use the `run` command:
-
-```bash
-# Run a program with input values
-ram run program.ram --input "5 7"
-
-# Run a program and display memory contents after execution
-ram run program.ram --memory
-```
+`path` is a `.ram` file, or a directory in a package. Without it, a command
+works on the package of the current directory.
 
 ### Example Program
 
-Here's a simple RAM program that adds two numbers:
+This program reads two numbers and writes their sum:
 
 ```
-# Simple RAM program that adds two numbers
-LOAD 1    # Load value from address 1
-ADD 2     # Add value from address 2
-STORE 3   # Store result in address 3
-HALT      # Stop execution
+# Adds two numbers.
+reg sum
+
+        read 1
+        read 2
+        load 1
+        add 2
+        store sum
+        write sum
+        halt
 ```
 
-Save this to a file (e.g., `add.ram`) and run it with:
+Save it as `add.ram` and run it:
 
 ```bash
 ram run add.ram --input "5 7"
+# Output: [12]
 ```
 
-The program will load the value 5 from address 1, add the value 7 from address 2, and store the result (12) in address 3.
+### Packages
+
+A program of several files is a package: a directory with a `ram.toml` and
+its modules under `src`. `ram init sums` makes one. Modules share labels,
+registers and constants with `pub` and `use`:
+
+```
+# src/main.ram
+use io::print
+
+        jump print
+```
+
+See [Modules](https://ram.hadronomy.dev/docs/language/modules) for the whole
+system.
 
 For more detailed information about the RAM language and its usage, refer to the [documentation](https://ram.hadronomy.dev/docs).
 
@@ -174,7 +186,8 @@ sequenceDiagram
     Lexer->>Parser: Token stream
     Parser->>CST: Syntax events
     CST->>AST: Node transformation
-    AST->>HIR: Lowering
+    AST->>HIR: Item trees, imports, module bodies
+    HIR->>HIR: Link the package
 
     HIR->>Analysis: Resolve instructions
     Analysis->>Analysis: Control flow graph
@@ -193,17 +206,19 @@ graph TD
     B --> C[Parser]
     C --> D[CST - Concrete Syntax Tree]
     D --> E[AST - Abstract Syntax Tree]
-    E --> G[HIR - High-level Intermediate Representation]
-    G --> H[Checks: ops, CFG, flow, lints]
-    G --> I[VM Program]
+    E --> F[Item trees and def map]
+    F --> G[Module bodies]
+    G --> L[Linked body]
+    L --> H[Checks: ops, CFG, flow, lints]
+    L --> I[VM Program]
     I --> J[Virtual Machine Execution]
 ```
 
 ### Pipeline Stages
 
-Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`, which the CLI and the language server share. A source file is the only input. Each query result is memoized, and after an edit salsa computes again only the results whose inputs changed. `use ram_ide::prelude::*` brings every query into scope: `file.parse(db)`, `file.body(db)`, `file.lints(db)`, `file.program(db)` and `file.diagnostics(db)`.
+Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`, which the CLI and the language server share. The inputs are source files and packages: a package is a root directory, its `ram.toml` and its modules. Each query result is memoized, and after an edit salsa computes again only the results whose inputs changed. `use ram_ide::prelude::*` brings every query into scope: `file.parse(db)`, `package.def_map(db)`, `module.body(db)`, `package.linked_body(db)`, `package.lints(db)`, `package.program(db)` and `file.diagnostics(db)`. `project_model` is the only crate that reads the disk: it finds packages and loads their files.
 
-`ram server` runs the language server (`ram_lsp`). One main loop owns the database and applies every edit in the order the editor sent it. Requests and checks run on worker threads, each with a snapshot of the database. An edit cancels the snapshots that are still running, and a check stops midway instead of finishing first. Requests run before checks, and one worker takes only requests, so the editor's requests never wait for diagnostics. A bug that makes a request panic gets an `InternalError` answer, and the server keeps running. The features themselves live in `ram_ide`, on byte offsets, so the server only converts the protocol. It offers diagnostics, semantic highlighting, completion of instructions and labels, hover with what an instruction does and the values constant propagation knows, go to definition, references, highlights and rename for labels, an outline of the labels, and the control flow graph as a Mermaid diagram through the `ram/controlFlowGraph` request.
+`ram server` runs the language server (`ram_lsp`). It reads every package in the workspace folders on a loader thread, and the editor reports changed files to it. One main loop owns the database and applies every edit in the order the editor sent it. Requests and checks run on worker threads, each with a snapshot of the database. An edit cancels the snapshots that are still running, and a check stops midway instead of finishing first. Requests run before checks, and one worker takes only requests, so the editor's requests never wait for diagnostics. A bug that makes a request panic gets an `InternalError` answer, and the server keeps running. The features themselves live in `ram_ide`, on byte offsets, so the server only converts the protocol. It offers diagnostics, semantic highlighting, completion of instructions, labels and `use` paths, hover with what an instruction does and the values constant propagation knows, hover on names with their register numbers and constant values, go to definition, references, highlights and rename across modules, an outline of the labels, and the control flow graph as a Mermaid diagram through the `ram/controlFlowGraph` request.
 
 1.  **Lexer** (`ram_parser::Lexed`): Splits the source text into tokens. Each token is a kind and a start offset; no text is copied.
 
@@ -213,11 +228,11 @@ Every stage from the syntax tree on is a salsa query on `ram_ide::RootDatabase`,
 
 4.  **AST** (`ram_syntax::ast`): Typed views over the tree, generated from the grammar in `crates/ram_syntax/ram.ungram` by `cargo xtask codegen`. Each view is a `Copy` reference into the tree, and `AstPtr` keeps a position that outlives it.
 
-5.  **HIR** (`hir::lower`): Lowers the tree to a `Body` and a `BodySourceMap`. The body holds instructions and labels in typed arenas, with every label resolved and no text positions. The source map holds the positions, and a diagnostic for each part that does not lower, so an edit that only moves code gives an equal body.
+5.  **HIR** (`hir`): Four steps, each a query. `file.item_tree(db)` lists what a file defines and imports, and an edit inside the code leaves it equal. `package.def_map(db)` gives each module its path from its file's path and resolves every `use` line in one pass. `module.body(db)` lowers a module to instructions and labels in typed arenas, with each name resolved through the module's scope, and a source map holds the positions. `package.linked_body(db)` puts the reached modules into one body, numbers the named registers, and adds a `HALT` where a module's code can run past its end. Its link map says where each part came from, so a lint or a fault points at the right file.
 
-6.  **Checks** (`hir_analysis`): Four queries, each built on the one before. `file.ops(db)` resolves each instruction against the database's instruction set, plugins included. `file.cfg(db)` groups the instructions into basic blocks. `file.flow(db)` runs conditional constant propagation to find which blocks and jumps can run. `file.lints(db)` reports unknown instructions, wrong operands, unreachable code, conditional jumps that always go one way, and loops that never reach `HALT`. The analyses share one dataflow solver, and the lints name instructions, not ranges, so an edit that only moves code reuses all four queries. `ram validate --show-cfg` draws the graph.
+6.  **Checks** (`hir_analysis`): Four queries on the linked body, each built on the one before. `package.ops(db)` resolves each instruction against the database's instruction set, plugins included. `package.cfg(db)` groups the instructions into basic blocks. `package.flow(db)` runs conditional constant propagation to find which blocks and jumps can run. `package.lints(db)` reports unknown instructions, wrong operands, unreachable code, conditional jumps that always go one way, and loops that never reach `HALT`. The analyses share one dataflow solver, and the lints name instructions, not ranges, so an edit that only moves code reuses all four queries. `ram validate --show-cfg` draws the graph.
 
-7.  **VM Program** (`ram_vm::Program`): Translates the analyzed HIR into a format specifically designed for execution by the target virtual machine.
+7.  **VM Program** (`ram_vm::Program`): `package.program(db)` checks the linked body against the instruction set once and resolves its jumps, so the machine runs with no lookups left to do.
 
 8.  **Virtual Machine Execution** (`ram_vm::Machine`): The final stage where the VM interprets the generated program, executing instructions sequentially and manipulating the virtual machine's memory and registers to run the code.
 

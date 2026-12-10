@@ -1,143 +1,262 @@
 ---
 title: Modules
-description: Organizing code with the RAM module system
+description: Split a program into files, and share labels, registers and constants between them
 ---
 
-## Module Declarations
+A **package** is a directory with a `ram.toml` file. Each `.ram` file under its
+`src` directory is a **module**. A module shares a name with `pub`, and another
+module brings that name in with `use`. When the program runs, the linker puts
+the modules together into one program.
 
-To declare a module, use the `mod` keyword followed by the module name:
+## Packages
 
-```
-mod mymodule;
-```
+`ram init` makes a package:
 
-This tells the RAM compiler to look for a file named `mymodule.ram` in the same directory as the current file.
-
-## Importing from Modules
-
-To use items from a module, you need to import them using the `use` keyword:
-
-```
-use mymodule::function;  # Import a specific item
-use mymodule::*;         # Import all items
+```bash
+ram init sums
 ```
 
-## Nested Modules
-
-Modules can be nested to create a hierarchical structure:
-
 ```
-mod math {
-    mod basic;
-    mod advanced;
-}
+sums/
+├── ram.toml
+└── src/
+    └── main.ram
 ```
 
-In this case, the compiler will look for files named `math/basic.ram` and `math/advanced.ram`.
+`ram.toml` gives the package its name. The program starts in its **entry**,
+which is `src/main.ram` unless `entry` names another file under `src`:
 
-## Importing Nested Items
-
-You can import items from nested modules using the path syntax:
-
-```
-use math::basic::add;
-use math::advanced::factorial;
+```toml
+[package]
+name = "sums"
+entry = "src/main.ram"
 ```
 
-You can also use curly braces to import multiple items from the same module:
+Each command works on the package of the current directory, or of the
+directory you give it. A path to a `.ram` file runs that file alone, as a
+package of its own:
 
-```
-use math::basic::{add, subtract};
-use math::advanced::{factorial, fibonacci};
-```
-
-## Example
-
-Here's a complete example of how to use modules in RAM:
-
-**main.ram**:
-```
-mod math;
-use math::basic::*;
-use math::advanced::factorial;
-
-# Use the imported functions
-        LOAD 5
-        STORE 1
-        LOAD 3
-        STORE 2
-        CALL add      # Call the 'add' function from math::basic
-        STORE 3
-
-        LOAD 5
-        STORE 1
-        CALL factorial  # Call the 'factorial' function from math::advanced
-        STORE 4
-
-        HALT
+```bash
+ram run                 # the package of the current directory
+ram run sums            # the package in `sums`
+ram run program.ram     # one file, without a package
 ```
 
-**math/basic.ram**:
-```
-# Basic math functions
+## Module paths
 
-# Add two numbers
-# Input: Address 1 and 2 contain the numbers to add
-# Output: Result in accumulator
-add:    LOAD 1
-        ADD 2
-        RETURN
+A module's path comes from its file's path under `src`. No declaration is
+necessary:
 
-# Subtract two numbers
-# Input: Address 1 and 2 contain the numbers (1 - 2)
-# Output: Result in accumulator
-subtract:
-        LOAD 1
-        SUB 2
-        RETURN
-```
+| File                     | Module path       |
+| ------------------------ | ----------------- |
+| `src/main.ram`           | `main`            |
+| `src/io.ram`             | `io`              |
+| `src/sort/insertion.ram` | `sort::insertion` |
 
-**math/advanced.ram**:
-```
-# Advanced math functions
-use math::basic::*;
+Each directory and file name must be a name: a letter, then letters, digits or
+`_`. A file such as `src/my-lib.ram` has no module path, and `ram validate`
+reports it.
 
-# Calculate factorial
-# Input: Address 1 contains the number
-# Output: Result in accumulator
-factorial:
-        LOAD 1
-        JZERO fact_zero
-        STORE 3     # Store a copy in address 3 (counter)
-        LOAD =1     # Initialize the result to 1
-        STORE 2     # Store the initial result
-fact_loop:
-        LOAD 3      # Load the counter
-        JZERO fact_end  # If counter is zero, we're done
-        LOAD 2      # Load the current result
-        MUL 3       # Multiply by the counter
-        STORE 2     # Store the new result
-        LOAD 3      # Load the counter
-        SUB =1      # Decrement the counter
-        STORE 3     # Store the updated counter
-        JUMP fact_loop  # Repeat
-fact_zero:
-        LOAD =1     # 0! = 1
-        JUMP fact_end
-fact_end:
-        LOAD 2      # Load the result
-        RETURN
+## Export and import
+
+`pub` before a label, a `reg` line or a `const` line exports its names. `use`
+brings a name in, with a path from the package root:
+
+```toml title="ram.toml"
+[package]
+name = "count"
 ```
 
-## Benefits of Using Modules
+```ram title="src/main.ram"
+# Reads a number, then writes the numbers from 1 to it.
+use io::{limit, print}
 
-Using modules in your RAM programs provides several benefits:
+        read limit
+        jump print
+```
 
-1. **Code Organization**: Modules help you organize your code into logical units.
-2. **Code Reuse**: You can reuse code across different programs by importing modules.
-3. **Namespace Management**: Modules create separate namespaces, reducing the risk of name conflicts.
-4. **Maintainability**: Smaller, focused modules are easier to understand and maintain.
+```ram title="src/io.ram"
+pub reg limit
+reg i
 
-<Callout type="info">
-  The module system in RAM is designed to be familiar to developers who have experience with modern programming languages like Rust, making it easier to organize and structure larger programs.
-</Callout>
+#* Writes 1, 2 and so on up to `limit`, then stops.
+pub print:
+        load i
+        add =1
+        store i
+        write i
+        sub limit
+        jzero done
+        jump print
+done:   halt
+```
+
+```bash
+ram run count --input 3
+# Output: [1, 2, 3]
+```
+
+`i` and `done` have no `pub`, so they stay private to `io`. A `use` line can
+take one name, a list in braces, or every exported name with a glob:
+
+```
+use io::print
+use io::{limit, print}
+use io::*
+```
+
+A `#*` comment documents the definition below it. The editor shows it on
+hover.
+
+## Names
+
+Labels, registers, constants and imported names share one namespace in each
+module. Two modules can each have a `loop` label, but one module cannot have a
+label and a register with the same name. `ram validate` and the editor report
+these problems:
+
+| Problem                               | Example message                                                 |
+| ------------------------------------- | --------------------------------------------------------------- |
+| A name is defined twice in one module | `` `loop` is defined more than once in this module ``           |
+| A path names no module or name        | `` `io::show` does not exist ``                                 |
+| The name has no `pub`                 | `` `i` is private to `io` ``                                    |
+| Two globs bring in different things   | `` `print` comes from two globs, which name different things `` |
+| An operand names nothing              | `` `nowhere` is not defined ``                                  |
+
+## Registers
+
+`reg` gives registers names. The linker gives each name a number above the
+highest register number the package uses, so named and numbered registers
+never collide:
+
+```ram
+# Reads two numbers and writes them in the other order.
+reg first, second
+
+        read first
+        read second
+        write second
+        write first
+        halt
+```
+
+This program uses no numbered register other than the accumulator, register 0. So `first` is register 1 and `second` is register 2. If it also used
+`store 5`, the names would start at 6.
+
+`reg name = number` pins a name to a number, for a register that other code
+expects in a fixed place:
+
+```
+reg result = 9
+```
+
+Hover on a register name in the editor to see its number, or run
+`ram validate --link-map`.
+
+## Constants
+
+`const` names a number. Use it where a number goes: `=SIZE` is the number
+itself, and `LIST[i]` is the heap cell at `LIST` plus the value of register
+`i`:
+
+```ram
+# Reads three numbers, then writes them in the other order.
+#* Where the list starts in the heap.
+const LIST = 100
+const SIZE = 3
+reg i
+
+next:   read 0
+        store LIST[i]
+        load i
+        add =1
+        store i
+        sub =SIZE
+        jzero back
+        jump next
+back:   load i
+        sub =1
+        store i
+        write LIST[i]
+        load i
+        jzero end
+        jump back
+end:    halt
+```
+
+## Re-exports
+
+`pub use` exports a name that another module defines. A module can then
+collect names from several modules in one place:
+
+```toml title="ram.toml"
+[package]
+name = "square"
+```
+
+```ram title="src/main.ram"
+# Writes the perimeter of a square.
+use prelude::SIDE
+
+        load =SIDE
+        mul =4
+        write 0
+        halt
+```
+
+```ram title="src/prelude.ram"
+pub use shapes::SIDE
+```
+
+```ram title="src/shapes.ram"
+pub const SIDE = 5
+```
+
+A glob is never exported again, so `pub use shapes::*` is an error. Give each
+name its own `pub use`.
+
+## Linking
+
+The linker puts the entry first, then every module that the entry reaches
+through `use` lines, sorted by path. A module that nothing reaches is not
+linked or checked, and the editor tells you so.
+
+Jumps go between modules freely. Code that runs past the end of one module
+does not go on into the next: where a module's last line can run on, the
+linker adds a `HALT`. A jump into another module is shown as advice, because
+nothing jumps back unless the code there does.
+
+`ram validate --show-hir --link-map` shows the linked program and where each
+part went. For the `count` package above:
+
+```
+           READ 1
+           JUMP io::print
+io::print: LOAD 2
+           ADD =1
+           STORE 2
+           WRITE 2
+           SUB 1
+           JZERO io::done
+           JUMP io::print
+io::done:  HALT
+segments:
+     0..2    main (src/main.ram)
+     2..10   io (src/io.ram)
+registers:
+     1  limit (src/io.ram)
+     2  i (src/io.ram)
+labels:
+     2  io::print
+     9  io::done
+```
+
+Labels of the entry keep their names. Labels of other modules get the module
+path in front, so two `loop` labels in two modules stay apart.
+
+## In the editor
+
+The language server reads every package in the folders you open. Go to
+definition, references, rename and hover work across modules, and a change to
+one module updates the diagnostics of the modules that import it. `use` lines
+complete to modules and to the names each module exports.

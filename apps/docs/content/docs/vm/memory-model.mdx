@@ -1,95 +1,89 @@
 ---
 title: Memory Model
-description: Understanding the RAM memory model
+description: Registers, the heap, and how operands reach them
 ---
 
-## Memory Structure
-
-The memory in the RAM VM is conceptually organized as an infinite array of cells, each capable of storing an integer value. Each cell is identified by an address, which is also an integer.
-
-```
-Address:    0    1    2    3    4    5    ...
-Value:     [0]  [5]  [7]  [0]  [0]  [0]  ...
-```
-
-In practice, the memory is implemented as a sparse array, meaning that only cells that have been written to are actually stored in memory. This allows for efficient use of memory resources.
-
-## Memory Access
-
-Memory can be accessed using different addressing modes:
-
-- **Direct addressing**: Access a memory cell directly by its address
-- **Indirect addressing**: Use the value in a memory cell as the address to access another cell
-- **Immediate addressing**: Use a literal value directly, without accessing memory
-- **Register addressing**: Access a register directly
-
-See the [Operands](/docs/language/operands) page for more details on addressing modes.
+The machine has two kinds of storage: **registers** and the **heap**. Both
+hold 64-bit integers, and every register and heap cell is 0 when a run starts.
 
 ## Registers
 
-In addition to the main memory, the RAM VM includes a set of registers. Registers are special memory locations that can be accessed more efficiently than regular memory.
+Registers have numbers from 0 to 65 535. Register 0 is the **accumulator**:
+`LOAD` writes it, arithmetic changes it, and the jumps test it. The other
+registers hold values in between.
 
-The most important register is the accumulator (R0), which is used for most arithmetic operations. Other registers (R1, R2, etc.) can be used for temporary storage.
+A plain number in an operand is a register:
 
-## Memory Initialization
-
-When a RAM program starts execution, all memory cells are initialized to 0. However, you can provide initial values for specific memory cells when running a program.
-
-For example, when using the CLI, you can specify initial memory values using the `--memory` flag:
-
-```bash
-ram run program.ram --memory "1=5,2=7"
+```ram
+# Reads a number into register 1, then writes it twice.
+        read 1
+        write 1
+        write 1
+        halt
 ```
 
-This sets memory address 1 to 5 and memory address 2 to 7 before the program starts execution.
+### Named registers
 
-## Memory Limitations
+`reg` gives registers names, so a program can say `count` instead of `3`. The
+linker gives each name a number above the highest register number that the
+package uses. Named and numbered registers can be in the same program and
+never take the same register:
 
-While the RAM memory model is conceptually infinite, practical implementations may have limitations:
+```ram
+# Adds two numbers and writes the sum.
+reg sum
 
-- The maximum value that can be stored in a memory cell may be limited by the implementation (e.g., 32-bit or 64-bit integers)
-- The maximum address that can be used may also be limited
-- The total amount of memory available may be constrained by the host system
-
-These limitations are implementation-specific and may vary depending on the platform and configuration.
-
-## Example
-
-Here's an example of how memory is used in a RAM program:
-
-```
-# Program to swap two values
-        LOAD 1      # Load the value from address 1 into the accumulator
-        STORE 3     # Store it temporarily in address 3
-        LOAD 2      # Load the value from address 2
-        STORE 1     # Store it in address 1
-        LOAD 3      # Load the temporary value
-        STORE 2     # Store it in address 2
-        HALT        # Stop execution
+        read 1
+        read 2
+        load 1
+        add 2
+        store sum
+        write sum
+        halt
 ```
 
-Assuming memory addresses 1 and 2 initially contain the values 5 and 7 respectively, the memory state would evolve as follows:
+Here the program uses registers 1 and 2, so `sum` is register 3.
+`reg name = number` sets the number yourself. See
+[Modules](/docs/language/modules#registers) for how names work across files.
 
+## The heap
+
+The heap is a large array of cells, addressed from 0 to 2^30 - 1. Only the
+two operand forms below reach it:
+
+| Operand   | Value                                                  |
+| --------- | ------------------------------------------------------ |
+| `*n`      | The heap cell at the address that register `n` holds   |
+| `base[n]` | The heap cell at `base` plus the value of register `n` |
+
+`base` is a number or a constant. The heap gives memory to a program that
+needs more cells than it has names for, such as a list:
+
+```ram
+# Reads three numbers into the heap, then writes the first one.
+const LIST = 100
+reg i
+
+next:   read 0
+        store LIST[i]
+        load i
+        add =1
+        store i
+        sub =3
+        jzero done
+        jump next
+done:   load =0
+        store i
+        write LIST[i]
+        halt
 ```
-Initial:
-Address:    0    1    2    3    ...
-Value:     [0]  [5]  [7]  [0]  ...
 
-After STORE 3:
-Address:    0    1    2    3    ...
-Value:     [5]  [5]  [7]  [5]  ...
+An address outside the heap stops the run with a fault, and the report shows
+the line of the instruction that caused it.
 
-After STORE 1:
-Address:    0    1    2    3    ...
-Value:     [7]  [7]  [7]  [5]  ...
+## Input and output
 
-After STORE 2:
-Address:    0    1    2    3    ...
-Value:     [5]  [7]  [5]  [5]  ...
-```
-
-After execution, the values in addresses 1 and 2 have been swapped.
-
-<Callout type="info">
-  The RAM memory model is designed to be simple and intuitive, making it easy to understand how programs manipulate data. This simplicity is one of the reasons why the Random Access Machine is a popular model for teaching computational concepts.
-</Callout>
+`READ` takes the next number from the input and writes it to its operand.
+`WRITE` adds the value of its operand to the output. `ram run --input "4 6 0"`
+gives the input. Without `--input`, a program that reads asks for numbers
+when it starts. Reading past the end of the input is a fault.
