@@ -437,3 +437,19 @@ fn a_rename_reaches_every_module_that_names_the_item() {
     let taken = crate::rename::rename(&db, position, "start").unwrap_err();
     assert_eq!(taken.to_string(), "`start` already names something in module `main`");
 }
+
+/// `prelude` only passes `SIDE` on, but `main` imports it from there, so the
+/// entry reaches it.
+#[test]
+fn a_module_that_only_re_exports_is_reached() {
+    let (db, position) = package_fixture(
+        "//- ram.toml\n[package]\nname = \"p\"\n\
+         //- src/main.ram\nuse prelude::SIDE\nLOAD =SIDE$0\nHALT\n\
+         //- src/prelude.ram\npub use shapes::SIDE\n\
+         //- src/shapes.ram\npub const SIDE = 5\n",
+    );
+    let package = position.file.package(&db).unwrap();
+    for &file in package.files(&db) {
+        assert_eq!(file.diagnostics(&db), [], "{}", file.path(&db).display());
+    }
+}

@@ -1,6 +1,8 @@
 segment main at 0 len 0
 segment one at 0 len 0
+segment two at 0 len 0
 reg src/main.ram own = 1
 reg src/one.ram n = 2
 reg src/one.ram own = 3
 reg src/one.ram same = 4
+reg src/two.ram n = 5

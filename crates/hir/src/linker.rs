@@ -121,13 +121,24 @@ impl LinkMap {
 /// The modules to link, in layout order: the entry first, then every module
 /// the entry reaches through imports, sorted by path. Modules nothing reaches
 /// are left out.
-fn layout(def_map: &DefMap) -> Vec<ModuleId> {
+///
+/// An import reaches the module that defines the name and also the module
+/// it names. `use prelude::SIDE` reaches `prelude` even when `SIDE` comes
+/// from elsewhere through a `pub use` there.
+fn layout(db: &dyn Db, def_map: &DefMap) -> Vec<ModuleId> {
     let Some(entry) = def_map.entry() else { return Vec::new() };
     let mut reached = HashSet::from([entry]);
     let mut queue = vec![entry];
     while let Some(module) = queue.pop() {
-        for (_, binding) in def_map[module].scope.iter() {
+        let defined = def_map[module].scope.iter().map(|(_, binding)| {
             let (Def::Item(target, _) | Def::Module(target)) = binding.def;
+            target
+        });
+        let named = def_map[module].file.item_tree(db).imports().filter_map(|(_, import)| {
+            let path = if import.glob { &import.path[..] } else { import.path.split_last()?.1 };
+            def_map.module(&path.iter().map(|it| it.as_str().into()).collect::<ModulePath>())
+        });
+        for target in defined.chain(named).collect::<Vec<_>>() {
             if reached.insert(target) {
                 queue.push(target);
             }
@@ -154,7 +165,7 @@ fn falls_off_the_end(db: &dyn Db, body: &ModuleBody) -> bool {
 
 pub(crate) fn link(db: &dyn Db, package: Package) -> (Body, LinkMap) {
     let def_map = package.def_map(db);
-    let modules: Vec<(ModuleId, &ModuleBody)> = layout(def_map)
+    let modules: Vec<(ModuleId, &ModuleBody)> = layout(db, def_map)
         .into_iter()
         .map(|id| (id, Module { package, file: def_map[id].file }.body(db)))
         .collect();
