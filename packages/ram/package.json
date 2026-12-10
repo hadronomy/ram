@@ -57,7 +57,7 @@
   "devDependencies": {
     "@oxc-node/cli": "^0.0.27",
     "@oxc-node/core": "^0.0.27",
-    "tsdown": "^0.10.2"
+    "tsdown": "^0.23.7"
   },
   "optionalDependencies": {
     "@ramlang/cli-darwin-arm64": "workspace:*",
