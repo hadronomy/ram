@@ -45,6 +45,7 @@ serde        = "1.0.229"
 serde_json   = "1.0.154"
 taplo        = "0.14.0"
 toml         = "1.2.3"
+url          = "2.5.9"
 
 
 # Dev

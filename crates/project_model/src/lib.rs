@@ -26,6 +26,27 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
     start.ancestors().find(|dir| dir.join(MANIFEST).is_file()).map(Path::to_path_buf)
 }
 
+/// The root of every package under `folder`, sorted, skipping what
+/// `.gitignore` files exclude. A package inside another is a package of its
+/// own.
+///
+/// # Errors
+///
+/// If the walk fails.
+pub fn find_packages(folder: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut roots = Vec::new();
+    for entry in ignore::WalkBuilder::new(folder).require_git(false).build() {
+        let entry = entry.map_err(io::Error::other)?;
+        let is_manifest =
+            entry.file_name() == MANIFEST && entry.file_type().is_some_and(|it| !it.is_dir());
+        if let Some(root) = entry.path().parent().filter(|_| is_manifest) {
+            roots.push(root.to_path_buf());
+        }
+    }
+    roots.sort();
+    Ok(roots)
+}
+
 /// Reads the manifest and every `.ram` file under `src` of the package at
 /// `root`.
 ///
@@ -75,6 +96,20 @@ mod tests {
         fs::write(root.join(MANIFEST), "").unwrap();
         assert_eq!(discover(&root.join("src/sort")), Some(root.clone()));
         assert_eq!(discover(&root), Some(root.clone()));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn find_packages_finds_every_manifest_below_a_folder() {
+        let root = temp_dir("find");
+        for dir in ["a", "b/nested", "ignored"] {
+            fs::create_dir_all(root.join(dir)).unwrap();
+            fs::write(root.join(dir).join(MANIFEST), "").unwrap();
+        }
+        fs::write(root.join(".gitignore"), "ignored/\n").unwrap();
+        let roots = find_packages(&root).unwrap();
+        let roots: Vec<_> = roots.iter().map(|it| it.strip_prefix(&root).unwrap()).collect();
+        assert_eq!(roots, [Path::new("a"), Path::new("b/nested")]);
         fs::remove_dir_all(&root).unwrap();
     }
 

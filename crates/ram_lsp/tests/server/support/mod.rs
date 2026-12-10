@@ -2,8 +2,9 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::path::Path;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
 use lsp_types as lsp;
@@ -21,6 +22,8 @@ pub struct TestServer {
     /// Responses that arrived while the client waited for something else.
     responses: RefCell<Vec<Response>>,
     pub capabilities: lsp::ServerCapabilities,
+    /// What the server asked to register, such as file watchers.
+    pub registrations: RefCell<Vec<lsp::Registration>>,
 }
 
 impl TestServer {
@@ -31,6 +34,26 @@ impl TestServer {
 
     /// A server for a client that offers `encodings`.
     pub fn with_encodings(encodings: Option<&[&str]>) -> Self {
+        let capabilities = json!({ "general": { "positionEncodings": encodings } });
+        Self::start(json!({ "processId": null, "rootUri": null, "capabilities": capabilities }))
+    }
+
+    /// A server for a client that opened the folder `root` and watches
+    /// files when asked.
+    pub fn with_workspace(root: &Path) -> Self {
+        let uri = file_uri(root);
+        let capabilities = json!({
+            "workspace": { "didChangeWatchedFiles": { "dynamicRegistration": true } }
+        });
+        Self::start(json!({
+            "processId": null,
+            "rootUri": uri,
+            "workspaceFolders": [{ "uri": uri, "name": "test" }],
+            "capabilities": capabilities,
+        }))
+    }
+
+    fn start(initialize: serde_json::Value) -> Self {
         let (server, client) = Connection::memory();
         let server = thread::Builder::new()
             .name("ram-lsp".to_owned())
@@ -43,12 +66,9 @@ impl TestServer {
             notifications: RefCell::default(),
             responses: RefCell::default(),
             capabilities: lsp::ServerCapabilities::default(),
+            registrations: RefCell::default(),
         };
-        let capabilities = json!({ "general": { "positionEncodings": encodings } });
-        let result: lsp::InitializeResult = test.raw_request(
-            "initialize",
-            json!({ "processId": null, "rootUri": null, "capabilities": capabilities }),
-        );
+        let result: lsp::InitializeResult = test.raw_request("initialize", initialize);
         test.capabilities = result.capabilities;
         test.notify::<lsp::InitializedNotification>(lsp::InitializedParams {});
         test
@@ -151,12 +171,104 @@ impl TestServer {
     }
 
     fn receive(&self) -> Message {
-        self.client.receiver.recv_timeout(TIMEOUT).expect("the server answers within 30 s")
+        self.receive_within(TIMEOUT).expect("the server answers within 30 s")
+    }
+
+    /// The next message for the test, or `None` after `timeout`. Registration
+    /// requests are answered here, as an editor does, and kept.
+    fn receive_within(&self, timeout: Duration) -> Option<Message> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.client.receiver.recv_timeout(left).ok()? {
+                Message::Request(req) if req.method == "client/registerCapability" => {
+                    let params: lsp::RegistrationParams =
+                        serde_json::from_value(req.params).unwrap();
+                    self.registrations.borrow_mut().extend(params.registrations);
+                    let response = Response::new_ok(req.id, serde_json::Value::Null);
+                    self.client.sender.send(response.into()).unwrap();
+                }
+                message => return Some(message),
+            }
+        }
+    }
+
+    /// Waits until the diagnostics of `uri` are `expected`, as `line:column:
+    /// message`. Diagnostics settle only after the server has read the
+    /// workspace, so earlier ones may differ.
+    pub fn diagnostics_settle(&self, uri: &lsp::Uri, expected: &[&str]) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut last = None;
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let Some(lines) = self.next_diagnostics(uri, left) else {
+                panic!("the diagnostics of {} stayed {last:?}, not {expected:?}", uri.0)
+            };
+            if lines == expected {
+                return;
+            }
+            last = Some(lines);
+        }
+    }
+
+    /// The next diagnostics of `uri` that arrive within `timeout`.
+    pub fn next_diagnostics(&self, uri: &lsp::Uri, timeout: Duration) -> Option<Vec<String>> {
+        let method = <lsp::PublishDiagnosticsNotification as lsp::Notification>::METHOD.as_str();
+        let deadline = Instant::now() + timeout;
+        loop {
+            let queued = {
+                let mut queue = self.notifications.borrow_mut();
+                let at = queue.iter().position(|not| not.method == method);
+                at.and_then(|at| queue.remove(at))
+            };
+            let not = match queued {
+                Some(not) => not,
+                None => match self
+                    .receive_within(deadline.saturating_duration_since(Instant::now()))?
+                {
+                    Message::Notification(not) if not.method == method => not,
+                    Message::Notification(not) => {
+                        self.notifications.borrow_mut().push_back(not);
+                        continue;
+                    }
+                    Message::Response(response) => {
+                        self.responses.borrow_mut().push(response);
+                        continue;
+                    }
+                    Message::Request(req) => panic!("unexpected request from the server: {req:?}"),
+                },
+            };
+            let params: lsp::PublishDiagnosticsParams = serde_json::from_value(not.params).unwrap();
+            if &params.uri == uri {
+                return Some(lines(&params));
+            }
+        }
+    }
+
+    /// Opens the file at `path` with its text on disk, version 1.
+    pub fn open_file(&self, path: &Path) -> lsp::Uri {
+        let uri = file_uri(path);
+        self.open_uri(&uri, &std::fs::read_to_string(path).unwrap());
+        uri
+    }
+
+    /// Tells the server that the client saw `path` change on disk.
+    pub fn file_changed(&self, path: &Path, kind: lsp::FileChangeType) {
+        let changes = vec![lsp::FileEvent { uri: file_uri(path), kind }];
+        self.notify::<lsp::DidChangeWatchedFilesNotification>(lsp::DidChangeWatchedFilesParams {
+            changes,
+        });
     }
 
     /// Opens `text` as `name`, version 1, and returns its URI.
     pub fn open(&self, name: &str, text: &str) -> lsp::Uri {
         let uri = lsp::Uri(format!("file:///{name}"));
+        self.open_uri(&uri, text);
+        uri
+    }
+
+    /// Opens `text` as `uri`, version 1.
+    pub fn open_uri(&self, uri: &lsp::Uri, text: &str) {
         self.notify::<lsp::DidOpenTextDocumentNotification>(lsp::DidOpenTextDocumentParams {
             text_document: lsp::TextDocumentItem {
                 uri: uri.clone(),
@@ -165,7 +277,6 @@ impl TestServer {
                 text: text.to_owned(),
             },
         });
-        uri
     }
 
     /// Sends changes as `version`.
@@ -189,22 +300,31 @@ impl TestServer {
         loop {
             let params = self.notification::<lsp::PublishDiagnosticsNotification>();
             if &params.uri == uri {
-                let lines = params
-                    .diagnostics
-                    .iter()
-                    .map(|it| {
-                        let message = match &it.message {
-                            lsp::Message::String(message) => message.clone(),
-                            lsp::Message::MarkupContent(markup) => markup.value.clone(),
-                        };
-                        let first = message.lines().next().unwrap_or_default().to_owned();
-                        format!("{}:{}: {first}", it.range.start.line, it.range.start.character)
-                    })
-                    .collect();
-                return (params.version, lines);
+                return (params.version, lines(&params));
             }
         }
     }
+}
+
+/// Each diagnostic as `line:column: message`, with the first line of the
+/// message only.
+fn lines(params: &lsp::PublishDiagnosticsParams) -> Vec<String> {
+    params
+        .diagnostics
+        .iter()
+        .map(|it| {
+            let message = match &it.message {
+                lsp::Message::String(message) => message.clone(),
+                lsp::Message::MarkupContent(markup) => markup.value.clone(),
+            };
+            let first = message.lines().next().unwrap_or_default().to_owned();
+            format!("{}:{}: {first}", it.range.start.line, it.range.start.character)
+        })
+        .collect()
+}
+
+pub fn file_uri(path: &Path) -> lsp::Uri {
+    lsp::Uri(url::Url::from_file_path(path).unwrap().to_string())
 }
 
 pub fn whole(text: &str) -> lsp::TextDocumentContentChangeEvent {

@@ -20,13 +20,16 @@ serde             = { workspace = true }
 serde_json        = { workspace = true }
 thiserror         = { workspace = true }
 tracing           = { workspace = true }
+url               = { workspace = true }
 
 ram_diagnostics = { workspace = true }
+project_model   = { workspace = true }
 ram_ide         = { workspace = true }
 
 [dev-dependencies]
 lsp-server = { workspace = true }
 serde_json = { workspace = true }
+url        = { workspace = true }
 
 [lints]
 workspace = true

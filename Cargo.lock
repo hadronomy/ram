@@ -1939,6 +1939,7 @@ dependencies = [
  "gen-lsp-types",
  "line-index",
  "lsp-server",
+ "project_model",
  "ram_diagnostics",
  "ram_ide",
  "salsa",
@@ -1946,6 +1947,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "url",
 ]
 
 [[package]]

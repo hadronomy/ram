@@ -1,10 +1,23 @@
 //! From the protocol's lines and columns to ram's offsets.
 
+use std::path::PathBuf;
+
 use line_index::{TextRange, TextSize, WideEncoding, WideLineCol};
 use lsp_types as lsp;
 
 use crate::error::{Error, Result};
 use crate::line_index::{LineIndex, PositionEncoding};
+
+/// The path a `file:` URI names. Any other URI, such as an editor's
+/// `untitled:` buffer, becomes a path of its whole text: it names no file on
+/// disk, but stays apart from every other document.
+pub(crate) fn path(uri: &lsp::Uri) -> PathBuf {
+    url::Url::parse(&uri.0)
+        .ok()
+        .filter(|url| url.scheme() == "file")
+        .and_then(|url| url.to_file_path().ok())
+        .unwrap_or_else(|| PathBuf::from(&uri.0))
+}
 
 /// The offset of `position`. A column past the end of its line means the
 /// end of the line, as the protocol says. A line past the end of the

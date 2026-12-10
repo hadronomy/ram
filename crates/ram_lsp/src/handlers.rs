@@ -14,6 +14,7 @@ use lsp_types::{self as lsp, Uri};
 use ram_ide::ReferenceKind;
 
 use crate::error::Result;
+use crate::loader::Loaded;
 use crate::state::{Priority, Snapshot, State, Task};
 use crate::{from_proto, to_proto};
 
@@ -22,8 +23,8 @@ pub(crate) fn did_open(
     params: lsp::DidOpenTextDocumentParams,
 ) -> Result<()> {
     let document = params.text_document;
-    state.open(document.uri.clone(), document.version, document.text);
-    publish_diagnostics(state, document.uri);
+    state.open(document.uri, document.version, document.text);
+    publish_diagnostics(state);
     Ok(())
 }
 
@@ -34,7 +35,7 @@ pub(crate) fn did_change(
     let document = params.text_document;
     let uri = document.text_document_identifier.uri;
     state.change(&uri, document.version, params.content_changes)?;
-    publish_diagnostics(state, uri);
+    publish_diagnostics(state);
     Ok(())
 }
 
@@ -50,7 +51,23 @@ pub(crate) fn did_close(
         version: None,
         diagnostics: Vec::new(),
     });
+    publish_diagnostics(state);
     Ok(())
+}
+
+pub(crate) fn did_change_watched_files(
+    state: &mut State<'_>,
+    params: lsp::DidChangeWatchedFilesParams,
+) -> Result<()> {
+    state.files_changed(&params.changes);
+    Ok(())
+}
+
+/// Applies what the loader read, then checks the open documents again: a
+/// file that is not open can still change what an open one reports.
+pub(crate) fn loaded(state: &mut State<'_>, loaded: Loaded) {
+    state.loaded(loaded);
+    publish_diagnostics(state);
 }
 
 pub(crate) fn cancel(state: &mut State<'_>, params: lsp::CancelParams) -> Result<()> {
@@ -62,17 +79,19 @@ pub(crate) fn cancel(state: &mut State<'_>, params: lsp::CancelParams) -> Result
     Ok(())
 }
 
-/// Checks the document on a worker and pushes what it finds. The next edit
-/// cancels the check, and the main loop drops a result for an older version.
-fn publish_diagnostics(state: &State<'_>, uri: Uri) {
+/// Checks every open document on a worker and pushes what it finds. An edit
+/// in one module can change what another reports, so each change checks
+/// them all; salsa answers again from memory for those that did not change.
+/// The next edit cancels the check, and the main loop drops a result for an
+/// older version.
+fn publish_diagnostics(state: &State<'_>) {
     let snapshot = state.snapshot();
     let tasks = state.tasks();
     state.spawn(Priority::Background, move || {
-        let diagnostics = check(&snapshot, uri);
-        drop(snapshot);
-        // A cancelled check has nothing to say: the edit that cancelled it
-        // scheduled the next one.
-        if let Ok(params) = diagnostics {
+        for uri in snapshot.documents() {
+            // A cancelled check has nothing to say: the edit that cancelled
+            // it scheduled the next one.
+            let Ok(params) = check(&snapshot, uri.clone()) else { return };
             let _ = tasks.send(Task::Diagnostics(params));
         }
     });

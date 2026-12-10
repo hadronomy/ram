@@ -2,6 +2,7 @@
 
 use std::num::NonZero;
 use std::panic::{self, AssertUnwindSafe};
+use std::path::PathBuf;
 use std::thread;
 
 use crossbeam_channel::{Receiver, select, select_biased, unbounded};
@@ -12,14 +13,21 @@ use tracing::error;
 use crate::dispatch::{NotificationDispatcher, RequestDispatcher, panic_message};
 use crate::error::ServerError;
 use crate::line_index::PositionEncoding;
+use crate::loader::{self, Load};
 use crate::state::{Job, Jobs, State, Task};
 use crate::{ext, handlers};
 
+/// What the client said at the handshake that the main loop needs.
+pub(crate) struct Setup {
+    pub(crate) encoding: PositionEncoding,
+    /// The folders to look for packages in.
+    pub(crate) folders: Vec<PathBuf>,
+    /// Whether the client watches files for the server when asked to.
+    pub(crate) watch_files: bool,
+}
+
 /// Serves `connection` until the client asks the server to exit.
-pub(crate) fn main_loop(
-    connection: &Connection,
-    encoding: PositionEncoding,
-) -> Result<(), ServerError> {
+pub(crate) fn main_loop(connection: &Connection, setup: Setup) -> Result<(), ServerError> {
     let (tasks, finished) = unbounded::<Task>();
     // Every worker is joined when the scope ends, so none outlives the state
     // it reads.
@@ -36,9 +44,20 @@ pub(crate) fn main_loop(
                 .name(format!("ram-worker-{i}"))
                 .spawn_scoped(scope, move || work(&interactive, background.as_ref()))?;
         }
+        let (loader, loads) = unbounded::<Load>();
+        let loader_tasks = tasks.clone();
+        thread::Builder::new()
+            .name("ram-loader".to_owned())
+            .spawn_scoped(scope, move || loader::run(&loads, &loader_tasks))?;
         let jobs = Jobs { interactive, background };
-        let mut state = State::new(encoding, connection.sender.clone(), tasks, jobs);
-        // Dropping the state drops the job senders, so the workers' loops end.
+        let client = connection.sender.clone();
+        let mut state = State::new(setup.encoding, setup.folders, client, tasks, jobs, loader);
+        if setup.watch_files {
+            watch_files(&state)?;
+        }
+        state.scan();
+        // Dropping the state drops the job and load senders, so the workers'
+        // and the loader's loops end.
         run(&mut state, connection, &finished)
     })
 }
@@ -66,6 +85,28 @@ fn work(interactive: &Receiver<Job<'_>>, background: Option<&Receiver<Job<'_>>>)
     }
 }
 
+/// Asks the client to report changes to modules and manifests, also those
+/// made outside the editor, such as by `git checkout`.
+fn watch_files(state: &State<'_>) -> Result<(), ServerError> {
+    let watchers = ["**/*.ram", "**/ram.toml"]
+        .map(|glob| lsp::FileSystemWatcher { glob_pattern: glob.to_owned().into(), kind: None });
+    let options = lsp::DidChangeWatchedFilesRegistrationOptions { watchers: watchers.into() };
+    let method = <lsp::DidChangeWatchedFilesNotification as lsp::Notification>::METHOD;
+    let params = lsp::RegistrationParams {
+        registrations: vec![lsp::Registration {
+            id: "watch-files".to_owned(),
+            method: method.as_str().to_owned(),
+            register_options: Some(serde_json::to_value(options)?),
+        }],
+    };
+    let method = <lsp::RegistrationRequest as lsp::Request>::METHOD;
+    // The answer only says whether the client agreed, and the server works
+    // the same either way, so the main loop drops it.
+    let id = lsp_server::RequestId::from("watch-files".to_owned());
+    state.send(Request::new(id, method.as_str().to_owned(), params));
+    Ok(())
+}
+
 fn run(
     state: &mut State<'_>,
     connection: &Connection,
@@ -90,6 +131,7 @@ fn run(
             recv(finished) -> task => match task.expect("the state holds a sender") {
                 Task::Response(response) => state.respond(response),
                 Task::Diagnostics(params) => handlers::diagnostics_ready(state, params),
+                Task::Loaded(loaded) => handlers::loaded(state, loaded),
             },
         }
     }
@@ -116,6 +158,7 @@ fn notification(state: &mut State<'_>, not: Notification) {
         .on::<lsp::DidOpenTextDocumentNotification>(handlers::did_open)
         .on::<lsp::DidChangeTextDocumentNotification>(handlers::did_change)
         .on::<lsp::DidCloseTextDocumentNotification>(handlers::did_close)
+        .on::<lsp::DidChangeWatchedFilesNotification>(handlers::did_change_watched_files)
         .on::<lsp::CancelNotification>(handlers::cancel)
         .finish();
 }

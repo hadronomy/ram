@@ -93,12 +93,13 @@ impl RootDatabase {
         workspace.replace_packages(self, packages);
     }
 
-    /// Takes `package` out of the workspace.
-    pub fn remove_package(&mut self, package: Package) {
+    /// Makes `packages` the workspace. Nothing changes when they already
+    /// are, so no query runs again.
+    pub fn set_packages(&mut self, packages: Vec<Package>) {
         let workspace = Workspace::get(self);
-        let packages =
-            workspace.packages(self).iter().copied().filter(|&it| it != package).collect();
-        workspace.replace_packages(self, packages);
+        if workspace.packages(self) != packages {
+            workspace.replace_packages(self, packages);
+        }
     }
 
     /// Adds a file that belongs to no package, as a package of its own.

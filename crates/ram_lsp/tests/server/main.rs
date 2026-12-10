@@ -1,6 +1,7 @@
 //! Sessions with the real server, as an editor drives it.
 
 mod support;
+mod workspace;
 
 use lsp_server::ErrorCode;
 use lsp_types as lsp;

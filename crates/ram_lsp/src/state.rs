@@ -1,6 +1,7 @@
 //! What the main loop owns, and the snapshots it hands to workers.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use crossbeam_channel::Sender;
@@ -13,6 +14,7 @@ use salsa::CancellationToken;
 use crate::error::{Error, Result};
 use crate::from_proto;
 use crate::line_index::{LineIndex, PositionEncoding};
+use crate::loader::{Load, Loaded};
 
 /// Work for a worker thread. It may borrow from the scope that runs the
 /// workers, so it need not be `'static`.
@@ -37,6 +39,7 @@ pub(crate) struct Jobs<'s> {
 pub(crate) enum Task {
     Response(Response),
     Diagnostics(lsp::PublishDiagnosticsParams),
+    Loaded(Loaded),
 }
 
 /// A document the editor has open.
@@ -59,14 +62,27 @@ pub(crate) struct State<'s> {
     client: Sender<Message>,
     tasks: Sender<Task>,
     jobs: Jobs<'s>,
+    loader: Sender<Load>,
+    /// The folders the client opened, where packages are looked for.
+    folders: Vec<PathBuf>,
+    /// The one input for each path. Reading a file again sets the text of
+    /// the same input, so salsa keeps what it knows about the file.
+    files: HashMap<PathBuf, File>,
+    /// The packages found on disk, by root.
+    packages: BTreeMap<PathBuf, Package>,
+    /// A package of its own for each open document that no package on disk
+    /// has.
+    lone: HashMap<File, Package>,
 }
 
 impl<'s> State<'s> {
     pub(crate) fn new(
         encoding: PositionEncoding,
+        folders: Vec<PathBuf>,
         client: Sender<Message>,
         tasks: Sender<Task>,
         jobs: Jobs<'s>,
+        loader: Sender<Load>,
     ) -> Self {
         Self {
             db: RootDatabase::default(),
@@ -76,6 +92,11 @@ impl<'s> State<'s> {
             client,
             tasks,
             jobs,
+            loader,
+            folders,
+            files: HashMap::new(),
+            packages: BTreeMap::new(),
+            lone: HashMap::new(),
         }
     }
 
@@ -141,10 +162,11 @@ impl<'s> State<'s> {
         self.documents.get(uri).copied()
     }
 
-    /// Opens a document as a package of its own.
+    /// Opens a document. Its text wins over the disk's until it closes.
     pub(crate) fn open(&mut self, uri: Uri, version: i32, text: String) {
-        let file = self.db.add_lone_file(uri.0.clone().into(), text);
+        let file = self.file_at(from_proto::path(&uri), text, true);
         Arc::make_mut(&mut self.documents).insert(uri, Document { file, version });
+        self.sync_workspace();
     }
 
     /// Applies the client's changes to an open document. Waits until every
@@ -165,14 +187,125 @@ impl<'s> State<'s> {
         Ok(())
     }
 
+    /// Closes a document. Its file gets the disk's text back, or leaves the
+    /// workspace with its package when it was a package of its own.
     pub(crate) fn close(&mut self, uri: &Uri) {
-        // The file's input stays in the database, which never deletes inputs,
-        // but its package leaves the workspace.
-        if let Some(document) = Arc::make_mut(&mut self.documents).remove(uri)
-            && let Some(package) = document.file.package(&self.db)
-        {
-            self.db.remove_package(package);
+        if Arc::make_mut(&mut self.documents).remove(uri).is_some() {
+            self.load(Load::Read(vec![from_proto::path(uri)]));
+            self.sync_workspace();
         }
+    }
+
+    /// Finds the packages of the workspace again, and reads their files.
+    pub(crate) fn scan(&self) {
+        if !self.folders.is_empty() {
+            self.load(Load::Scan(self.folders.clone()));
+        }
+    }
+
+    /// Reads what the client saw change on disk. A file that came or went,
+    /// or a changed manifest, can change which files a package has, so it
+    /// needs a scan. A changed module only needs its new text.
+    pub(crate) fn files_changed(&self, events: &[lsp::FileEvent]) {
+        let rescan = events.iter().any(|event| {
+            event.kind != lsp::FileChangeType::Changed
+                || from_proto::path(&event.uri).ends_with(project_model::MANIFEST)
+        });
+        if rescan {
+            self.scan();
+        } else {
+            let paths = events.iter().map(|event| from_proto::path(&event.uri)).collect();
+            self.load(Load::Read(paths));
+        }
+    }
+
+    /// Applies what the loader read.
+    pub(crate) fn loaded(&mut self, loaded: Loaded) {
+        match loaded {
+            Loaded::Scanned(packages) => {
+                let mut found = BTreeMap::new();
+                for files in packages {
+                    let (path, text) = files.manifest;
+                    let manifest = self.file_at(path, text, false);
+                    let sources: Vec<File> = files
+                        .sources
+                        .into_iter()
+                        .map(|(path, text)| self.file_at(path, text, false))
+                        .collect();
+                    // The same root has the same manifest path, so the same
+                    // manifest input: only the file list can differ.
+                    let package = match self.packages.get(&files.root) {
+                        Some(&package) => {
+                            if package.files(&self.db) != sources {
+                                package.replace_files(&mut self.db, sources);
+                            }
+                            package
+                        }
+                        None => Package::with_files(
+                            &self.db,
+                            files.root.clone(),
+                            Some(manifest),
+                            sources,
+                        ),
+                    };
+                    found.insert(files.root, package);
+                }
+                self.packages = found;
+            }
+            Loaded::Read(files) => {
+                for (path, text) in files {
+                    if let Some(text) = text
+                        && self.files.contains_key(&path)
+                    {
+                        self.file_at(path, text, false);
+                    }
+                }
+            }
+        }
+        self.sync_workspace();
+    }
+
+    fn load(&self, load: Load) {
+        self.loader.send(load).expect("the loader outlives the state");
+    }
+
+    /// The input for `path`, with `text`. Text from disk leaves an open
+    /// document alone: the editor has the newer text. `editor` marks text
+    /// that comes from the editor.
+    fn file_at(&mut self, path: PathBuf, text: String, editor: bool) -> File {
+        let Some(&file) = self.files.get(&path) else {
+            let file = File::new(&self.db, path.clone(), text);
+            self.files.insert(path, file);
+            return file;
+        };
+        let open = self.documents.values().any(|document| document.file == file);
+        if (editor || !open) && file.text(&self.db) != text {
+            file.set_text(&mut self.db).to(text);
+        }
+        file
+    }
+
+    /// Makes the workspace the packages on disk, then a package of its own
+    /// for each open document outside them.
+    fn sync_workspace(&mut self) {
+        let db = &self.db;
+        let in_packages: HashSet<File> =
+            self.packages.values().flat_map(|package| package.files(db).iter().copied()).collect();
+        let outside: Vec<File> = self
+            .documents
+            .values()
+            .map(|document| document.file)
+            .filter(|file| !in_packages.contains(file))
+            .collect();
+        self.lone.retain(|file, _| outside.contains(file));
+        for file in outside {
+            self.lone.entry(file).or_insert_with(|| Package::lone(db, file));
+        }
+        let mut lone: Vec<(File, Package)> = self.lone.iter().map(|(&f, &p)| (f, p)).collect();
+        lone.sort_by(|a, b| a.0.path(db).cmp(b.0.path(db)));
+        let packages =
+            self.packages.values().copied().chain(lone.into_iter().map(|(_, it)| it)).collect();
+        self.db.set_packages(packages);
     }
 }
 
@@ -191,6 +324,11 @@ const _: () = {
 };
 
 impl Snapshot {
+    /// The open documents.
+    pub(crate) fn documents(&self) -> impl Iterator<Item = &Uri> {
+        self.documents.keys()
+    }
+
     pub(crate) fn document(&self, uri: &Uri) -> Result<Document> {
         self.documents.get(uri).copied().ok_or_else(|| Error::NotOpen(uri.clone()))
     }
