@@ -241,7 +241,7 @@ proptest! {
                 check_range(&text, range, "a rename's name")?;
             }
             if let Ok(change) = analysis.rename(position, "renamed")? {
-                for edit in change.edits {
+                for edit in change.files.into_iter().flat_map(|it| it.edits) {
                     check_range(&text, edit.range, "a rename edit")?;
                 }
             }

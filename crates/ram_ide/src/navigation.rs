@@ -1,25 +1,18 @@
-//! Labels: where each one is defined, and where it is used.
-//!
-//! Every feature here starts the same way. The token at the cursor is a
-//! label's name, where it is defined or used. The module's body says which
-//! label has that name, and its source map says where that label and its
-//! uses are.
+//! Where a name is defined, and every place that names the same thing.
 
 use base_db::{Db, File};
-use hir::{LabelRef, ModuleLabelId};
-use ram_core::Operand;
 use ram_syntax::ast::{self, AstNode as _};
-use ram_syntax::{AstPtr, NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken, TextRange};
+use ram_syntax::{AstPtr, NodeOrToken, SyntaxKind, SyntaxNode, TextRange};
 
-use crate::prelude::*;
-use crate::{FilePosition, module_of};
+use crate::FilePosition;
+use crate::defs::{self, name_at};
 
 /// A place to go to, such as a label's definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NavigationTarget {
     pub file: File,
     pub name: String,
-    /// The whole definition, such as `loop:`.
+    /// The whole definition, such as `loop:`, or a module's whole file.
     pub full_range: TextRange,
     /// The name alone, which an editor selects.
     pub focus_range: TextRange,
@@ -27,74 +20,30 @@ pub struct NavigationTarget {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReferenceKind {
-    /// Where the label is defined.
+    /// Where the name is defined.
     Definition,
-    /// A jump that names the label.
+    /// An operand or a `use` path that names it.
     Use,
 }
 
-/// One place that names a label.
+/// One place that names a label, register, constant or module.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reference {
+    pub file: File,
     pub range: TextRange,
     pub kind: ReferenceKind,
 }
 
-/// The label whose name is at `position`. When a name is defined twice, the
-/// first definition is the label, as in the body.
-pub(crate) fn label_at(db: &dyn Db, position: FilePosition) -> Option<(Module, ModuleLabelId)> {
-    let module = module_of(db, position.file)?;
-    let parse = position.file.parse(db);
-    let token = parse.syntax().token_at_offset(position.offset).find(is_label_name)?;
-    let body = module.body(db);
-    let (label, _) = body.labels().find(|(_, label)| label.name.as_str() == token.text())?;
-    Some((module, label))
-}
-
-/// Whether `token` is a label's name: at its definition, or in an operand.
-/// Names in `use` paths, `reg` and `const` are not labels of this file.
-fn is_label_name(token: &SyntaxToken) -> bool {
-    let parent = token.parent();
-    token.kind() == SyntaxKind::IDENT
-        && matches!(parent.kind(), SyntaxKind::NAME | SyntaxKind::NAME_REF)
-        && parent.parent().is_some_and(|it| {
-            !matches!(it.kind(), SyntaxKind::PATH | SyntaxKind::REG_SPEC | SyntaxKind::CONST_DECL)
-        })
-}
-
 pub(crate) fn definition(db: &dyn Db, position: FilePosition) -> Option<NavigationTarget> {
-    let (module, label) = label_at(db, position)?;
-    let file = position.file;
-    let definition = module.source_map(db)[label];
-    let focus_range = name_range(file.parse(db).syntax(), definition);
-    Some(NavigationTarget {
-        file,
-        name: module.body(db)[label].name.to_string(),
-        full_range: definition.range(),
-        focus_range,
-    })
+    let at = name_at(db, position)?;
+    Some(defs::target(db, at.module.package, at.def))
 }
 
-/// The definition of the label at `position`, then every use, in source
-/// order.
+/// The definition of the name at `position`, then every use in its
+/// package.
 pub(crate) fn references(db: &dyn Db, position: FilePosition) -> Vec<Reference> {
-    let Some((module, label)) = label_at(db, position) else { return Vec::new() };
-    let file = position.file;
-    let (body, source_map) = (module.body(db), module.source_map(db));
-    let root = file.parse(db).syntax();
-
-    let definition = name_range(root, source_map[label]);
-    let uses = body
-        .instructions()
-        .filter(|(_, instruction)| {
-            instruction.operand == Some(Ok(Operand::Label(LabelRef::Local(label))))
-        })
-        .filter_map(|(id, _)| {
-            first_name(source_map[id].to_node(root)?.syntax(), SyntaxKind::NAME_REF)
-        });
-    std::iter::once(Reference { range: definition, kind: ReferenceKind::Definition })
-        .chain(uses.map(|range| Reference { range, kind: ReferenceKind::Use }))
-        .collect()
+    let Some(at) = name_at(db, position) else { return Vec::new() };
+    defs::references(db, at.module.package, at.def)
 }
 
 /// The range of a label definition's name, or of the whole definition if
@@ -105,16 +54,16 @@ pub(crate) fn name_range(
 ) -> TextRange {
     definition
         .to_node(root)
-        .and_then(|node| first_name(node.syntax(), SyntaxKind::NAME))
+        .and_then(|node| {
+            node.syntax()
+                .descendants_with_tokens()
+                .filter_map(NodeOrToken::into_token)
+                .find(|token| {
+                    token.kind() == SyntaxKind::IDENT && token.parent().kind() == SyntaxKind::NAME
+                })
+                .map(|token| token.text_range())
+        })
         .unwrap_or(definition.range())
-}
-
-/// The range of the first identifier under a node of `kind` in `node`.
-fn first_name(node: &SyntaxNode, kind: SyntaxKind) -> Option<TextRange> {
-    node.descendants_with_tokens()
-        .filter_map(NodeOrToken::into_token)
-        .find(|token| token.kind() == SyntaxKind::IDENT && token.parent().kind() == kind)
-        .map(|token| token.text_range())
 }
 
 #[cfg(test)]
@@ -182,8 +131,6 @@ mod tests {
         check_definition("loop: LO$0AD 1\n", &expect![""]);
         check_definition("loop: LOAD 1$0\n", &expect![""]);
         check_definition("JUMP nowh$0ere\n", &expect![""]);
-        check_definition("use ma$0th::x\n", &expect![""]);
-        check_definition("reg i$0\n", &expect![""]);
     }
 
     #[test]

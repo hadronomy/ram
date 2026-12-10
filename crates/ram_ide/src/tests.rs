@@ -8,6 +8,8 @@
     reason = "expect-test writes every snapshot as a raw string with hashes"
 )]
 
+use std::fmt::Write as _;
+use std::path::Path;
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
@@ -16,8 +18,31 @@ use expect_test::{Expect, expect};
 use ram_core::InstructionSet;
 use salsa::Cancelled;
 
-use crate::RootDatabase;
 use crate::prelude::*;
+use crate::{FilePosition, RootDatabase};
+
+/// The package a `test_fixture` text describes, and the position of the
+/// `$0` cursor in one of its files.
+pub(crate) fn package_fixture(fixture: &str) -> (RootDatabase, FilePosition) {
+    let mut db = RootDatabase::default();
+    let root = Path::new(test_fixture::ROOT);
+    let (mut manifest, mut sources, mut position) = (None, Vec::new(), None);
+    for (path, text) in test_fixture::files(fixture) {
+        let cursor = text.find("$0");
+        let file = File::new(&db, root.join(&path), text.replacen("$0", "", 1));
+        if let Some(offset) = cursor {
+            position = Some(FilePosition { file, offset: u32::try_from(offset).unwrap().into() });
+        }
+        if path == Path::new("ram.toml") {
+            manifest = Some(file);
+        } else {
+            sources.push(file);
+        }
+    }
+    let package = Package::with_files(&db, root.to_path_buf(), manifest, sources);
+    db.add_package(package);
+    (db, position.expect("a `$0` cursor"))
+}
 
 /// A database that records every query it executes.
 fn logged_db() -> (RootDatabase, Arc<Mutex<Vec<String>>>) {
@@ -264,4 +289,151 @@ fn a_manifest_reports_what_is_wrong_with_it() {
         "\"2p\"": `2p` is not a valid package name: use a letter, then letters, digits or `_`
     "#]]
     .assert_eq(&report(&db));
+}
+
+/// A package where `main` uses a label, a register and a constant of `io`,
+/// `layout` passes the constant on with `pub use`, and `$0` is where the
+/// cursor goes.
+fn modules(main: &str, io: &str) -> String {
+    format!(
+        "//- ram.toml\n[package]\nname = \"p\"\n\
+         //- src/main.ram\n{main}\
+         //- src/io.ram\n{io}\
+         //- src/layout.ram\npub use io::SIZE\n"
+    )
+}
+
+const MAIN: &str = "use io::{print, count}\nuse layout::SIZE\n        load =SIZE\n        store count\n        jump print\n";
+const IO: &str = "pub reg count\npub const SIZE = 4\npub print: write count\n        halt\n";
+
+/// Each place as `path line:column text`, so a test reads like a list of
+/// search results.
+fn places(
+    db: &RootDatabase,
+    places: impl IntoIterator<Item = (File, ram_syntax::TextRange)>,
+) -> String {
+    let mut out = String::new();
+    for (file, range) in places {
+        let index = file.line_index(db);
+        let at = index.line_col(range.start());
+        let path = test_fixture::relative(db, file);
+        let text = &file.text(db)[range];
+        writeln!(out, "{path} {}:{} {text:?}", at.line, at.col).unwrap();
+    }
+    out
+}
+
+fn with_cursor(text: &str, needle: &str) -> String {
+    text.replacen(needle, &format!("{}$0{}", &needle[..1], &needle[1..]), 1)
+}
+
+#[test]
+fn a_name_goes_to_its_definition_in_another_module() {
+    for (main, io, expect) in [
+        // A use in an operand.
+        (
+            with_cursor(MAIN, "print\n"),
+            IO.to_owned(),
+            expect![[r#"
+            src/io.ram 2:4 "print"
+        "#]],
+        ),
+        // The last part of a `use` path.
+        (
+            with_cursor(MAIN, "count}"),
+            IO.to_owned(),
+            expect![[r#"
+            src/io.ram 0:8 "count"
+        "#]],
+        ),
+        // Through a `pub use` in another module.
+        (
+            with_cursor(MAIN, "SIZE\n"),
+            IO.to_owned(),
+            expect![[r#"
+            src/io.ram 1:10 "SIZE"
+        "#]],
+        ),
+        // A part of a `use` path that names a module goes to its file.
+        (
+            with_cursor(MAIN, "layout"),
+            IO.to_owned(),
+            expect![[r#"
+            src/layout.ram 0:0 ""
+        "#]],
+        ),
+    ] {
+        let (db, position) = package_fixture(&modules(&main, &io));
+        let target = crate::navigation::definition(&db, position).expect("a definition");
+        expect.assert_eq(&places(&db, [(target.file, target.focus_range)]));
+    }
+}
+
+#[test]
+fn references_cover_every_module_that_names_the_item() {
+    let (db, position) = package_fixture(&modules(MAIN, &with_cursor(IO, "SIZE")));
+    let references = crate::navigation::references(&db, position);
+    expect![[r#"
+        src/io.ram 1:10 "SIZE"
+        src/layout.ram 0:12 "SIZE"
+        src/main.ram 1:12 "SIZE"
+        src/main.ram 2:14 "SIZE"
+    "#]]
+    .assert_eq(&places(&db, references.iter().map(|it| (it.file, it.range))));
+}
+
+#[test]
+fn hover_says_what_a_name_is_and_where_it_comes_from() {
+    let hover = |main: &str, io: &str| {
+        let (db, position) = package_fixture(&modules(main, io));
+        crate::hover::hover(&db, position).map_or_default(|it| it.markdown)
+    };
+    expect!["register **count** from `io`: number `1`, chosen by the linker"]
+        .assert_eq(&hover(&with_cursor(MAIN, "count\n"), IO));
+    expect!["constant **SIZE** from `io` = `4`"]
+        .assert_eq(&hover(&with_cursor(MAIN, "SIZE\n"), IO));
+    expect!["label **print** from `io`: a jump here goes to `WRITE 1`"]
+        .assert_eq(&hover(&with_cursor(MAIN, "print\n"), IO));
+    expect!["module **layout**"].assert_eq(&hover(&with_cursor(MAIN, "layout"), IO));
+    let pinned = IO.replace("pub reg count", "pub reg count = 7");
+    expect!["register **count**: number `7`, pinned"]
+        .assert_eq(&hover(MAIN, &with_cursor(&pinned, "count\n")));
+}
+
+#[test]
+fn a_rename_reaches_every_module_that_names_the_item() {
+    let (db, position) = package_fixture(&modules(MAIN, &with_cursor(IO, "SIZE")));
+    let change = crate::rename::rename(&db, position, "LENGTH").unwrap();
+    let mut out = String::new();
+    for file in &change.files {
+        let mut text = file.file.text(&db).to_owned();
+        for edit in file.edits.iter().rev() {
+            text.replace_range(std::ops::Range::<usize>::from(edit.range), &edit.new_text);
+        }
+        write!(out, "//- {}\n{text}", test_fixture::relative(&db, file.file)).unwrap();
+    }
+    expect![[r#"
+        //- src/io.ram
+        pub reg count
+        pub const LENGTH = 4
+        pub print: write count
+                halt
+        //- src/layout.ram
+        pub use io::LENGTH
+        //- src/main.ram
+        use io::{print, count}
+        use layout::LENGTH
+                load =LENGTH
+                store count
+                jump print
+    "#]]
+    .assert_eq(&out);
+
+    let taken = crate::rename::rename(&db, position, "print").unwrap_err();
+    assert_eq!(taken.to_string(), "`print` already names something in this module");
+    // `main` sees `SIZE` too, so its own names are taken as well.
+    let main = format!("{MAIN}start: halt\n");
+    let (db, position) = package_fixture(&modules(&main, &with_cursor(IO, "SIZE")));
+    let taken = crate::rename::rename(&db, position, "start").unwrap_err();
+    assert_eq!(taken.to_string(), "`start` already names something in module `main`");
 }

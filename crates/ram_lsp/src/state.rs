@@ -333,6 +333,17 @@ impl Snapshot {
         self.documents.get(uri).copied().ok_or_else(|| Error::NotOpen(uri.clone()))
     }
 
+    /// The URI of `file`: the one the editor opened it with, or one made
+    /// from its path. The editor's own spelling matters, because it matches
+    /// URIs as text.
+    pub(crate) fn uri(&self, file: File) -> Result<Uri> {
+        let open = self.documents.iter().find(|(_, document)| document.file == file);
+        match open {
+            Some((uri, _)) => Ok(uri.clone()),
+            None => Ok(crate::to_proto::uri(self.analysis.path(file)?)),
+        }
+    }
+
     pub(crate) fn file(&self, uri: &Uri) -> Result<File> {
         self.document(uri).map(|document| document.file)
     }

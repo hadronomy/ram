@@ -29,6 +29,7 @@ ram_vm.workspace          = true
 codspeed-criterion-compat = "6.1.0"
 expect-test.workspace     = true
 proptest.workspace        = true
+test_fixture.workspace    = true
 
 [[bench]]
 harness = false

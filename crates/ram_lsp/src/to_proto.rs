@@ -11,6 +11,13 @@ use ram_ide::{CompletionItem, CompletionKind, Highlight, HighlightTag, Navigatio
 
 use crate::line_index::{LineIndex, PositionEncoding};
 
+/// The `file:` URI of `path`. A path that is not absolute came from a URI
+/// of another scheme, such as `untitled:`, and is that URI's text.
+pub(crate) fn uri(path: &std::path::Path) -> lsp::Uri {
+    url::Url::from_file_path(path)
+        .map_or_else(|()| lsp::Uri(path.display().to_string()), |url| lsp::Uri(url.to_string()))
+}
+
 pub(crate) fn position(line_index: LineIndex<'_>, offset: TextSize) -> lsp::Position {
     let line_col = line_index.index.line_col(offset);
     match line_index.encoding {
@@ -117,6 +124,9 @@ pub(crate) fn completion_item(item: CompletionItem) -> lsp::CompletionItem {
     let kind = match item.kind {
         CompletionKind::Instruction => lsp::CompletionItemKind::Keyword,
         CompletionKind::Label => lsp::CompletionItemKind::Reference,
+        CompletionKind::Register => lsp::CompletionItemKind::Variable,
+        CompletionKind::Constant => lsp::CompletionItemKind::Constant,
+        CompletionKind::Module => lsp::CompletionItemKind::Module,
     };
     lsp::CompletionItem {
         label: item.label,

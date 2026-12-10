@@ -3,11 +3,11 @@
 use std::fmt::Write as _;
 
 use base_db::Db;
-use hir::ModuleInstructionId;
+use hir::{Def, ItemKind, ModuleInstructionId};
 use hir_analysis::ops::{ACC, Ops, Slot};
 use ram_syntax::{SyntaxKind, TextRange};
 
-use crate::navigation::label_at;
+use crate::defs::{self, name_at};
 use crate::prelude::*;
 use crate::{FilePosition, module_of};
 
@@ -19,32 +19,63 @@ pub struct HoverResult {
 }
 
 pub(crate) fn hover(db: &dyn Db, position: FilePosition) -> Option<HoverResult> {
-    label(db, position).or_else(|| instruction(db, position))
+    named(db, position).or_else(|| instruction(db, position))
 }
 
-/// A label: the instruction it names.
-fn label(db: &dyn Db, position: FilePosition) -> Option<HoverResult> {
-    let (module, label) = label_at(db, position)?;
-    let range = crate::navigation::references(db, position)
-        .into_iter()
-        .map(|reference| reference.range)
-        .find(|range| range.contains_inclusive(position.offset))?;
-    let name = &module.body(db)[label].name;
-    // Where the label lands is known only after linking: a label after a
-    // module's last line names the `HALT` the linker adds there.
-    let package = module.package;
-    let markdown = match package.link_map(db).linked_label(module.file, label) {
-        Some(linked) => {
-            let body = package.linked_body(db);
-            let target = match body[linked].target {
-                Some(id) => format!("`{}`", body.display_instruction(id)),
-                None => "the end of the program".to_owned(),
-            };
-            format!("label **{name}**: a jump here goes to {target}")
+/// A name: what it is, and what linking made of it. A name another module
+/// defines says which one.
+fn named(db: &dyn Db, position: FilePosition) -> Option<HoverResult> {
+    let at = name_at(db, position)?;
+    let package = at.module.package;
+    let def_map = package.def_map(db);
+    let name = defs::def_name(db, def_map, at.def);
+    let file = defs::def_file(def_map, at.def);
+    let from = match at.def {
+        Def::Item(module, _) if file != position.file => {
+            format!(" from `{}`", def_map[module].path)
         }
-        None => format!("label **{name}**"),
+        _ => String::new(),
     };
-    Some(HoverResult { range, markdown })
+    let map = package.link_map(db);
+    let markdown = match defs::item_kind(db, def_map, at.def) {
+        None => format!("module **{name}**"),
+        Some(ItemKind::Label) => {
+            let module = Module { package, file };
+            let label = module.body(db).labels().find(|(_, it)| it.name.as_str() == name);
+            // Where the label lands is known only after linking: a label
+            // after a module's last line names the `HALT` the linker adds.
+            match label.and_then(|(id, _)| map.linked_label(file, id)) {
+                Some(linked) => {
+                    let body = package.linked_body(db);
+                    let target = match body[linked].target {
+                        Some(id) => format!("`{}`", body.display_instruction(id)),
+                        None => "the end of the program".to_owned(),
+                    };
+                    format!("label **{name}**{from}: a jump here goes to {target}")
+                }
+                None => format!("label **{name}**{from}"),
+            }
+        }
+        Some(ItemKind::Register { .. }) => {
+            let assignment =
+                map.registers().iter().find(|it| it.file == file && it.name.as_str() == name);
+            match assignment {
+                Some(it) if it.pinned => {
+                    format!("register **{name}**{from}: number `{}`, pinned", it.register.index())
+                }
+                Some(it) => format!(
+                    "register **{name}**{from}: number `{}`, chosen by the linker",
+                    it.register.index()
+                ),
+                None => format!("register **{name}**{from}: not linked, so it has no number"),
+            }
+        }
+        Some(ItemKind::Const { value: Some(value) }) => {
+            format!("constant **{name}**{from} = `{value}`")
+        }
+        Some(ItemKind::Const { value: None }) => format!("constant **{name}**{from}"),
+    };
+    Some(HoverResult { range: at.range, markdown })
 }
 
 /// An instruction: what it does, and what the registers it reads hold

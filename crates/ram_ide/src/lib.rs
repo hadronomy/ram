@@ -30,6 +30,7 @@ use ram_diagnostics::Diagnostic;
 
 mod analysis;
 mod completion;
+mod defs;
 mod highlight;
 mod hover;
 mod navigation;

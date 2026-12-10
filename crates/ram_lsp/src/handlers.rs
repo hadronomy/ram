@@ -147,12 +147,13 @@ pub(crate) fn definition(
     snapshot: &Snapshot,
     params: lsp::DefinitionParams,
 ) -> Result<Option<lsp::DefinitionResponse>> {
-    let uri = &params.text_document_position_params.text_document.uri;
     let position = snapshot.file_position(&params.text_document_position_params)?;
     let Some(target) = snapshot.analysis.definition(position)? else { return Ok(None) };
     let line_index = snapshot.line_index(target.file)?;
-    let location =
-        lsp::Location { uri: uri.clone(), range: to_proto::range(line_index, target.focus_range) };
+    let location = lsp::Location {
+        uri: snapshot.uri(target.file)?,
+        range: to_proto::range(line_index, target.focus_range),
+    };
     Ok(Some(lsp::Definition::Location(location).into()))
 }
 
@@ -160,20 +161,18 @@ pub(crate) fn references(
     snapshot: &Snapshot,
     params: lsp::ReferenceParams,
 ) -> Result<Option<Vec<lsp::Location>>> {
-    let uri = &params.text_document_position_params.text_document.uri;
     let position = snapshot.file_position(&params.text_document_position_params)?;
-    let line_index = snapshot.line_index(position.file)?;
     let include_declaration = params.context.include_declaration;
-    let locations = snapshot
-        .analysis
-        .references(position)?
-        .into_iter()
-        .filter(|reference| include_declaration || reference.kind == ReferenceKind::Use)
-        .map(|reference| lsp::Location {
-            uri: uri.clone(),
-            range: to_proto::range(line_index, reference.range),
-        })
-        .collect();
+    let mut locations = Vec::new();
+    for reference in snapshot.analysis.references(position)? {
+        if include_declaration || reference.kind == ReferenceKind::Use {
+            let line_index = snapshot.line_index(reference.file)?;
+            locations.push(lsp::Location {
+                uri: snapshot.uri(reference.file)?,
+                range: to_proto::range(line_index, reference.range),
+            });
+        }
+    }
     Ok(Some(locations))
 }
 
@@ -187,6 +186,7 @@ pub(crate) fn document_highlight(
         .analysis
         .references(position)?
         .into_iter()
+        .filter(|reference| reference.file == position.file)
         .map(|reference| lsp::DocumentHighlight {
             range: to_proto::range(line_index, reference.range),
             kind: Some(match reference.kind {
@@ -211,22 +211,22 @@ pub(crate) fn rename(
     snapshot: &Snapshot,
     params: lsp::RenameParams,
 ) -> Result<Option<lsp::WorkspaceEdit>> {
-    let uri = params.text_document_position_params.text_document.uri.clone();
     let position = snapshot.file_position(&params.text_document_position_params)?;
     let change = snapshot.analysis.rename(position, &params.new_name)??;
-    let line_index = snapshot.line_index(change.file)?;
-    let edits = change
-        .edits
-        .into_iter()
-        .map(|edit| lsp::TextEdit {
-            range: to_proto::range(line_index, edit.range),
-            new_text: edit.new_text,
-        })
-        .collect();
-    Ok(Some(lsp::WorkspaceEdit {
-        changes: Some([(uri, edits)].into()),
-        ..lsp::WorkspaceEdit::default()
-    }))
+    let mut changes = std::collections::HashMap::new();
+    for file in change.files {
+        let line_index = snapshot.line_index(file.file)?;
+        let edits = file
+            .edits
+            .into_iter()
+            .map(|edit| lsp::TextEdit {
+                range: to_proto::range(line_index, edit.range),
+                new_text: edit.new_text,
+            })
+            .collect();
+        changes.insert(snapshot.uri(file.file)?, edits);
+    }
+    Ok(Some(lsp::WorkspaceEdit { changes: Some(changes), ..lsp::WorkspaceEdit::default() }))
 }
 
 pub(crate) fn document_symbols(

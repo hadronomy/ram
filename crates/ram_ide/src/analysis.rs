@@ -1,6 +1,7 @@
 //! Snapshots of the database, for work on other threads.
 
 use std::panic::AssertUnwindSafe;
+use std::path::Path;
 
 use base_db::File;
 use line_index::{LineIndex, TextRange, TextSize};
@@ -52,6 +53,11 @@ impl Analysis {
     /// The file's text.
     pub fn text(&self, file: File) -> Cancellable<&str> {
         self.with_db(|db| file.text(db))
+    }
+
+    /// The file's path.
+    pub fn path(&self, file: File) -> Cancellable<&Path> {
+        self.with_db(|db| file.path(db).as_path())
     }
 
     /// Where each line starts, to convert offsets to lines and columns.

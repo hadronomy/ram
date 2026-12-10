@@ -139,3 +139,46 @@ fn a_file_outside_the_packages_stands_alone() {
     let scratch = server.open_file(path);
     server.diagnostics_settle(&scratch, &["0:0: STORE does not take immediate operands"]);
 }
+
+/// Go to definition lands in the module that defines the name, and a rename
+/// edits every module that names it.
+#[test]
+fn navigation_and_rename_cross_modules() {
+    let package = Package::new("cross");
+    let server = server(&package);
+    let main = server.open_file(&package.path("src/main.ram"));
+    server.diagnostics_settle(&main, &[JUMP_ADVICE]);
+    let io = file_uri(&package.path("src/io.ram"));
+    // The `print` in `jump print`.
+    let at = lsp::TextDocumentPositionParams {
+        text_document: document(&main),
+        position: lsp::Position { line: 1, character: 14 },
+    };
+
+    let definition = server.request::<lsp::DefinitionRequest>(lsp::DefinitionParams {
+        text_document_position_params: at.clone(),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+        partial_result_params: lsp::PartialResultParams::default(),
+    });
+    let Some(lsp::DefinitionResponse::Definition(lsp::Definition::Location(location))) = definition
+    else {
+        panic!("one location, not {definition:?}")
+    };
+    assert_eq!(location.uri, io);
+    assert_eq!(location.range.start, lsp::Position { line: 0, character: 4 });
+
+    let edit = server.request::<lsp::RenameRequest>(lsp::RenameParams {
+        text_document_position_params: at,
+        new_name: "show".to_owned(),
+        work_done_progress_params: lsp::WorkDoneProgressParams::default(),
+    });
+    let mut changed: Vec<(String, usize)> = edit
+        .unwrap()
+        .changes
+        .unwrap()
+        .into_iter()
+        .map(|(uri, edits)| (uri.0.rsplit('/').next().unwrap().to_owned(), edits.len()))
+        .collect();
+    changed.sort();
+    assert_eq!(changed, [("io.ram".to_owned(), 1), ("main.ram".to_owned(), 2)]);
+}
