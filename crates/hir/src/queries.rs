@@ -5,6 +5,7 @@ use std::sync::Arc;
 use base_db::{Db, File};
 
 use crate::body::Body;
+use crate::item_tree::{ItemSourceMap, ItemTree};
 use crate::source_map::BodySourceMap;
 
 mod sealed {
@@ -20,6 +21,13 @@ pub trait FileExt: sealed::Sealed {
 
     /// Where each part of the body is in the text, and what did not lower.
     fn source_map(self, db: &dyn Db) -> &BodySourceMap;
+
+    /// What the file declares. Equal across edits inside the code, so the
+    /// def map, which reads only item trees, keeps its result after them.
+    fn item_tree(self, db: &dyn Db) -> &ItemTree;
+
+    /// Where each item and import of the item tree is in the text.
+    fn item_source_map(self, db: &dyn Db) -> &ItemSourceMap;
 }
 
 #[salsa::tracked]
@@ -33,6 +41,16 @@ impl FileExt for File {
     fn source_map(self, db: &dyn Db) -> Arc<BodySourceMap> {
         Arc::clone(&body_with_source_map(db, self).1)
     }
+
+    #[salsa::tracked(returns(deref))]
+    fn item_tree(self, db: &dyn Db) -> Arc<ItemTree> {
+        Arc::clone(&item_tree_with_source_map(db, self).0)
+    }
+
+    #[salsa::tracked(returns(deref))]
+    fn item_source_map(self, db: &dyn Db) -> Arc<ItemSourceMap> {
+        Arc::clone(&item_tree_with_source_map(db, self).1)
+    }
 }
 
 /// Lowers the file once for both queries above. Each of them compares only
@@ -42,4 +60,12 @@ impl FileExt for File {
 fn body_with_source_map(db: &dyn Db, file: File) -> (Arc<Body>, Arc<BodySourceMap>) {
     let (body, source_map) = crate::lower(file.parse(db).tree());
     (Arc::new(body), Arc::new(source_map))
+}
+
+/// Collects the item tree once for both queries above, split the same way
+/// as [`body_with_source_map`].
+#[salsa::tracked(returns(ref))]
+fn item_tree_with_source_map(db: &dyn Db, file: File) -> (Arc<ItemTree>, Arc<ItemSourceMap>) {
+    let (tree, source_map) = crate::item_tree(file.parse(db).tree());
+    (Arc::new(tree), Arc::new(source_map))
 }
