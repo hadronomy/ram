@@ -19,7 +19,6 @@ thiserror   = { workspace = true }
 base_db    = { workspace = true }
 hir        = { workspace = true }
 ram_core   = { workspace = true }
-ram_syntax = { workspace = true }
 
 [dev-dependencies]
 expect-test  = { workspace = true }
