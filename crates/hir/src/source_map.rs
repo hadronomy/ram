@@ -2,42 +2,51 @@
 
 use std::ops::Index;
 
-use la_arena::ArenaMap;
+use la_arena::{ArenaMap, Idx};
 use ram_syntax::{AstPtr, TextRange, ast};
 
-use crate::body::{InstructionId, LabelId, Name};
+use crate::body::{Instruction, Label, Linked, Name, Stage, Unlinked};
 
 /// Where each part of a [`Body`](crate::Body) is in the text, and what was
 /// wrong with the parts that did not lower.
 ///
 /// Positions change on almost every edit, so they live here and not in the
 /// body.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct BodySourceMap {
-    pub(crate) instructions: ArenaMap<InstructionId, AstPtr<ast::Instruction<'static>>>,
-    pub(crate) labels: ArenaMap<LabelId, AstPtr<ast::LabelDef<'static>>>,
+#[derive(Debug, PartialEq, Eq)]
+pub struct BodySourceMap<S: Stage = Linked> {
+    pub(crate) instructions: ArenaMap<Idx<Instruction<S>>, AstPtr<ast::Instruction<'static>>>,
+    pub(crate) labels: ArenaMap<Idx<Label<S>>, AstPtr<ast::LabelDef<'static>>>,
     pub(crate) diagnostics: Vec<BodyDiagnostic>,
 }
 
-impl BodySourceMap {
+/// The source map of one module's body.
+pub type ModuleSourceMap = BodySourceMap<Unlinked>;
+
+impl<S: Stage> Default for BodySourceMap<S> {
+    fn default() -> Self {
+        Self { instructions: ArenaMap::new(), labels: ArenaMap::new(), diagnostics: Vec::new() }
+    }
+}
+
+impl<S: Stage> BodySourceMap<S> {
     /// The problems lowering found, in source order.
     pub fn diagnostics(&self) -> &[BodyDiagnostic] {
         &self.diagnostics
     }
 }
 
-impl Index<InstructionId> for BodySourceMap {
+impl<S: Stage> Index<Idx<Instruction<S>>> for BodySourceMap<S> {
     type Output = AstPtr<ast::Instruction<'static>>;
 
-    fn index(&self, id: InstructionId) -> &Self::Output {
+    fn index(&self, id: Idx<Instruction<S>>) -> &Self::Output {
         &self.instructions[id]
     }
 }
 
-impl Index<LabelId> for BodySourceMap {
+impl<S: Stage> Index<Idx<Label<S>>> for BodySourceMap<S> {
     type Output = AstPtr<ast::LabelDef<'static>>;
 
-    fn index(&self, id: LabelId) -> &Self::Output {
+    fn index(&self, id: Idx<Label<S>>) -> &Self::Output {
         &self.labels[id]
     }
 }
@@ -63,6 +72,17 @@ pub enum BodyDiagnostic {
     #[error("label `{name}` is already defined")]
     DuplicateLabel { name: Name, at: AstPtr<ast::LabelDef<'static>> },
 
+    #[error("`{name}` is not defined")]
+    UndefinedName { name: Name, at: AstPtr<ast::Operand<'static>> },
+
+    #[error("`{name}` is a {found}, but a {expected} goes here")]
+    WrongKind {
+        name: Name,
+        expected: &'static str,
+        found: &'static str,
+        at: AstPtr<ast::Operand<'static>>,
+    },
+
     #[error("an index must be a number")]
     IndexNotANumber { at: AstPtr<ast::Index<'static>> },
 }
@@ -75,6 +95,8 @@ impl BodyDiagnostic {
             Self::NotANumber { .. } => "ram::operand::not_a_number",
             Self::Unsupported { .. } => "ram::operand::unsupported",
             Self::UndefinedLabel { .. } => "ram::label::undefined",
+            Self::UndefinedName { .. } => "ram::name::undefined",
+            Self::WrongKind { .. } => "ram::name::wrong_kind",
             Self::DuplicateLabel { .. } => "ram::label::duplicate",
             Self::IndexNotANumber { .. } => "ram::operand::index_not_a_number",
         }
@@ -89,7 +111,13 @@ impl BodyDiagnostic {
                 Some(format!("define it with `{name}:` before an instruction"))
             }
             Self::DuplicateLabel { .. } => Some("rename one of the two labels".to_owned()),
-            Self::NotANumber { .. } | Self::IndexNotANumber { .. } => None,
+            Self::UndefinedName { name, .. } => Some(format!(
+                "define it with `{name}:`, `reg {name}` or `const {name} = 1`, or import it with `use`"
+            )),
+            Self::WrongKind { name, found: "constant", .. } => {
+                Some(format!("write `={name}` for the constant's value"))
+            }
+            Self::WrongKind { .. } | Self::NotANumber { .. } | Self::IndexNotANumber { .. } => None,
         }
     }
 
@@ -99,7 +127,9 @@ impl BodyDiagnostic {
             Self::NotARegister { at, .. }
             | Self::NotANumber { at, .. }
             | Self::Unsupported { at }
-            | Self::UndefinedLabel { at, .. } => at.range(),
+            | Self::UndefinedLabel { at, .. }
+            | Self::UndefinedName { at, .. }
+            | Self::WrongKind { at, .. } => at.range(),
             Self::DuplicateLabel { at, .. } => at.range(),
             Self::IndexNotANumber { at } => at.range(),
         }

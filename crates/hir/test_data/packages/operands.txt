@@ -1,0 +1,28 @@
+//- ram.toml
+[package]
+name = "operands"
+//- src/main.ram
+use io::{count, done}
+use layout::*
+
+reg i, pinned = 9
+
+start:  load =SIZE
+        store i
+        read ARRAY[i]
+        load *count
+        add 3
+        jgtz start
+        jump done
+        load =count
+        store SIZE
+        load ARRAY[SIZE]
+        load i[2]
+        jump nowhere
+        load *start
+//- src/io.ram
+pub reg count
+pub done: halt
+//- src/layout.ram
+pub const ARRAY = 100
+pub const SIZE = 8

@@ -1,0 +1,3 @@
+//- src/io.ram
+//- src/main.ram
+loop: HALT

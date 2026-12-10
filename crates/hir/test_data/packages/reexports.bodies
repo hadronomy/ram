@@ -1,0 +1,7 @@
+//- src/back.ram
+//- src/front.ram
+//- src/main.ram
+//- src/middle.ram
+//- src/sort/insertion.ram
+start: HALT
+//- src/user.ram

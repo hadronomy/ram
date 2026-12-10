@@ -1,0 +1,8 @@
+//- src/io.ram
+print_all: WRITE 100[k@/src/io.ram]
+stop:      HALT
+//- src/layout.ram
+//- src/main.ram
+      READ count@/src/io.ram
+fill: LOAD count@/src/io.ram
+      JUMP print_all@/src/io.ram

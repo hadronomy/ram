@@ -1,0 +1,14 @@
+src/io.ram = io
+  pub count: reg io::count
+  pub done: label io::done
+src/layout.ram = layout
+  pub ARRAY: const layout::ARRAY
+  pub SIZE: const layout::SIZE
+src/main.ram = main (entry)
+  ARRAY: const layout::ARRAY (glob)
+  SIZE: const layout::SIZE (glob)
+  count: reg io::count (use)
+  done: label io::done (use)
+  i: reg main::i
+  pinned: reg main::pinned
+  start: label main::start

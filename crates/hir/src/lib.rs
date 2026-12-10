@@ -23,10 +23,14 @@ mod body;
 mod def_map;
 mod item_tree;
 mod lower;
+mod module_body;
 mod queries;
 mod source_map;
 
-pub use crate::body::{Body, Broken, Instruction, InstructionId, Label, LabelId, Name};
+pub use crate::body::{
+    Body, Broken, Instruction, InstructionId, Label, LabelId, LabelRef, Linked, ModuleBody,
+    ModuleInstructionId, ModuleLabelId, Name, RegisterRef, Stage, Unlinked,
+};
 pub use crate::def_map::{
     Binding, BindingSource, Def, DefDiagnostic, DefDiagnosticKind, DefMap, ModuleData, ModuleId,
     Scope, Site,
@@ -35,8 +39,9 @@ pub use crate::item_tree::{
     Import, ImportId, Item, ItemId, ItemKind, ItemSourceMap, ItemTree, Visibility, item_tree,
 };
 pub use crate::lower::lower;
+pub use crate::module_body::Module;
 pub use crate::queries::{FileExt, PackageExt};
-pub use crate::source_map::{BodyDiagnostic, BodySourceMap};
+pub use crate::source_map::{BodyDiagnostic, BodySourceMap, ModuleSourceMap};
 
 #[cfg(test)]
 mod tests;

@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use base_db::{Db, File, Package};
 
-use crate::body::Body;
+use crate::body::{Body, ModuleBody};
 use crate::def_map::DefMap;
 use crate::item_tree::{ItemSourceMap, ItemTree};
-use crate::source_map::BodySourceMap;
+use crate::module_body::Module;
+use crate::source_map::{BodySourceMap, ModuleSourceMap};
 
 mod sealed {
     pub trait Sealed {}
@@ -85,4 +86,43 @@ impl PackageExt for Package {
     fn def_map(self, db: &dyn Db) -> DefMap {
         crate::def_map::def_map(db, self)
     }
+}
+
+impl Module {
+    /// What the module does, with names from other modules left for the
+    /// linker. Equal across edits that only move code.
+    pub fn body(self, db: &dyn Db) -> &ModuleBody {
+        module_body(db, self.package, self.file)
+    }
+
+    /// Where each part of the body is in the text, and what did not lower.
+    pub fn source_map(self, db: &dyn Db) -> &ModuleSourceMap {
+        module_source_map(db, self.package, self.file)
+    }
+}
+
+#[salsa::tracked(returns(deref))]
+fn module_body(db: &dyn Db, package: Package, file: File) -> Arc<ModuleBody> {
+    Arc::clone(&module_body_with_source_map(db, package, file).0)
+}
+
+#[salsa::tracked(returns(deref))]
+fn module_source_map(db: &dyn Db, package: Package, file: File) -> Arc<ModuleSourceMap> {
+    Arc::clone(&module_body_with_source_map(db, package, file).1)
+}
+
+/// Lowers the module once for both queries above, split as
+/// [`body_with_source_map`] is. A file that is not a module of the package
+/// has an empty body; the def map reports why.
+#[salsa::tracked(returns(ref))]
+fn module_body_with_source_map(
+    db: &dyn Db,
+    package: Package,
+    file: File,
+) -> (Arc<ModuleBody>, Arc<ModuleSourceMap>) {
+    let def_map = package.def_map(db);
+    let Some(module) = def_map.module_of(file) else { return Default::default() };
+    let (body, source_map) =
+        crate::module_body::lower_module(db, def_map, module, file.parse(db).tree());
+    (Arc::new(body), Arc::new(source_map))
 }

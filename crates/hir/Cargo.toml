@@ -28,5 +28,9 @@ test_fixture.workspace    = true
 harness = false
 name    = "def_maps"
 
+[[test]]
+harness = false
+name    = "module_bodies"
+
 [lints]
 workspace = true

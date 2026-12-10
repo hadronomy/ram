@@ -1,0 +1,23 @@
+//- src/io.ram
+done: HALT
+//- src/layout.ram
+//- src/main.ram
+start: LOAD =8
+       STORE i@/src/main.ram
+       READ 100[i@/src/main.ram]
+       LOAD *count@/src/io.ram
+       ADD 3
+       JGTZ start
+       JUMP done@/src/io.ram
+       LOAD ?
+       STORE ?
+       LOAD ?
+       LOAD ?
+       JUMP ?
+       LOAD ?
+error "=count": `count` is a register, but a number goes here
+error "SIZE": `SIZE` is a constant, but a register goes here
+error "ARRAY[SIZE]": `SIZE` is a constant, but a register goes here
+error "i[2]": `i` is a register, but a number goes here
+error "nowhere": `nowhere` is not defined
+error "*start": `start` is a label, but a register goes here
