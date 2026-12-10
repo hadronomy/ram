@@ -22,9 +22,11 @@ jobs:
         # the targets the runner can execute, so the job smoke-tests them.
         # Linux goes through zig: musl needs its C compiler for onig, and the
         # `.2.28` suffix keeps gnu binaries working on glibc 2.28 and newer.
+        # `also` is a second target the same job cross-compiles. Hosted macOS
+        # runners are the scarcest kind, and a job that waits too long for one
+        # is cancelled, so one macOS job builds both Apple targets.
         include:
-          - { target: aarch64-apple-darwin, os: macos-15, run: true }
-          - { target: x86_64-apple-darwin, os: macos-15 }
+          - { target: aarch64-apple-darwin, also: x86_64-apple-darwin, os: macos-15, run: true }
           - { target: x86_64-pc-windows-msvc, os: windows-2025, run: true }
           - { target: aarch64-pc-windows-msvc, os: windows-11-arm, run: true }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04, run: true, zig: true, glibc: '.2.28' }
@@ -47,8 +49,8 @@ jobs:
           restore-cache: ${{ inputs.cache }}
           tools: ${{ matrix.zig && 'cargo:cargo-zigbuild' || '' }}
 
-      - name: Add the target
-        run: rustup target add ${{ matrix.target }}
+      - name: Add the targets
+        run: rustup target add ${{ matrix.target }} ${{ matrix.also }}
 
       - uses: mlugg/setup-zig@v2.2.1
         if: ${{ matrix.zig }}
@@ -59,26 +61,36 @@ jobs:
       - name: Build
         shell: bash
         env:
-          TARGET: ${{ matrix.target }}
+          TARGETS: ${{ matrix.target }} ${{ matrix.also }}
           GLIBC: ${{ matrix.glibc }}
           BUILD: ${{ matrix.zig && 'zigbuild' || 'build' }}
         run: |
-          cargo "$BUILD" --release --locked -p ramlang --target "$TARGET$GLIBC"
-          mkdir -p packages/ram/artifacts
-          cp "target/$TARGET/release/ram$EXE" packages/ram/artifacts/
+          for target in $TARGETS; do
+            cargo "$BUILD" --release --locked -p ramlang --target "$target$GLIBC"
+            mkdir -p "packages/ram/artifacts/$target"
+            cp "target/$target/release/ram$EXE" "packages/ram/artifacts/$target/"
+          done
 
       - name: Run the binary
         if: ${{ matrix.run }}
         shell: bash
         run: |
-          "packages/ram/artifacts/ram$EXE" --version
+          "packages/ram/artifacts/${{ matrix.target }}/ram$EXE" --version
 
       - name: Upload Binary Artifact
         uses: actions/upload-artifact@v7.0.2
         with:
           if-no-files-found: error
           name: binary-${{ matrix.target }}
-          path: packages/ram/artifacts/ram${{ contains(matrix.target, 'windows') && '.exe' || '' }}
+          path: packages/ram/artifacts/${{ matrix.target }}/ram${{ env.EXE }}
+
+      - name: Upload the second binary
+        if: ${{ matrix.also }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          if-no-files-found: error
+          name: binary-${{ matrix.also }}
+          path: packages/ram/artifacts/${{ matrix.also }}/ram${{ env.EXE }}
 
   build-node-packages:
     name: Build Node Package
