@@ -10,7 +10,7 @@
 
 use base_db::{Db, File, ModulePath, Package};
 use hir::{Def, DefMap, ItemKind};
-use ram_syntax::ast::AstNode as _;
+use ram_syntax::ast::{self, AstNode as _, HasDocComments as _};
 use ram_syntax::{NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken, TextRange, TextSize};
 
 use crate::navigation::{NavigationTarget, Reference, ReferenceKind};
@@ -137,6 +137,18 @@ pub(crate) fn target(db: &dyn Db, package: Package, def: Def) -> NavigationTarge
             NavigationTarget { file, name, full_range, focus_range: TextRange::empty(0.into()) }
         }
     }
+}
+
+/// The `#*` comments above the line that defines `def`, one line each, or
+/// `None` when it has none. A module has none.
+pub(crate) fn docs(db: &dyn Db, def_map: &DefMap, def: Def) -> Option<String> {
+    let Def::Item(module, item) = def else { return None };
+    let file = def_map[module].file;
+    let root = file.parse(db).syntax();
+    let name = file.item_source_map(db)[item].to_node(root)?;
+    let line = name.syntax().ancestors().find_map(ast::Item::cast)?;
+    let lines: Vec<&str> = line.doc_comments().map(|it| it.content().trim()).collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
 /// The range from the first to the last token of `node` that is not

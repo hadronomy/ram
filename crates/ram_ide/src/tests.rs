@@ -395,6 +395,13 @@ fn hover_says_what_a_name_is_and_where_it_comes_from() {
     expect!["label **print** from `io`: a jump here goes to `WRITE 1`"]
         .assert_eq(&hover(&with_cursor(MAIN, "print\n"), IO));
     expect!["module **layout**"].assert_eq(&hover(&with_cursor(MAIN, "layout"), IO));
+    let documented = IO.replace("pub print:", "#* Writes `count`,\n#* then stops.\npub print:");
+    expect![[r#"
+        label **print** from `io`: a jump here goes to `WRITE 1`
+
+        Writes `count`,
+        then stops."#]]
+    .assert_eq(&hover(&with_cursor(MAIN, "print\n"), &documented));
     let pinned = IO.replace("pub reg count", "pub reg count = 7");
     expect!["register **count**: number `7`, pinned"]
         .assert_eq(&hover(MAIN, &with_cursor(&pinned, "count\n")));

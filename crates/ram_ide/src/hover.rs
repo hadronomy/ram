@@ -75,6 +75,10 @@ fn named(db: &dyn Db, position: FilePosition) -> Option<HoverResult> {
         }
         Some(ItemKind::Const { value: None }) => format!("constant **{name}**{from}"),
     };
+    let markdown = match defs::docs(db, def_map, at.def) {
+        Some(docs) => format!("{markdown}\n\n{docs}"),
+        None => markdown,
+    };
     Some(HoverResult { range: at.range, markdown })
 }
 
