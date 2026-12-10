@@ -1,7 +1,5 @@
-//! Module bodies: every module of each package in `test_data/packages`
-//! lowers to the body recorded in `x.bodies`, and every program in the
-//! repository's `inputs/` lowers, as a lone file, to the same instructions
-//! as the lowering of a single file.
+//! Every module of each package in `test_data/packages` lowers to the body
+//! recorded in `x.bodies`.
 
 #![expect(
     clippy::needless_pass_by_value,
@@ -12,15 +10,14 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use base_db::{File, Package};
 use datatest_stable::Utf8Path;
 use expect_test::expect_file;
 use hir::{Module, PackageExt as _};
 use test_fixture::TestDb;
 
 fn package_bodies(path: &Utf8Path, text: String) -> datatest_stable::Result<()> {
-    let db = TestDb::default();
-    let package = test_fixture::package(&db, &text);
+    let mut db = TestDb::default();
+    let package = test_fixture::package(&mut db, &text);
     let mut out = String::new();
     for (_, module) in package.def_map(&db).modules() {
         let module = Module { package, file: module.file };
@@ -38,16 +35,6 @@ fn package_bodies(path: &Utf8Path, text: String) -> datatest_stable::Result<()> 
     Ok(())
 }
 
-fn lone_program(_: &Utf8Path, text: String) -> datatest_stable::Result<()> {
-    let db = TestDb::default();
-    let file = File::new(&db, "program.ram".into(), text.clone());
-    let module = Module { package: Package::lone(&db, file), file };
-    let (body, _) = hir::lower(ram_syntax::parse(&text).tree());
-    assert_eq!(module.body(&db).display(&db).to_string(), body.display().to_string());
-    Ok(())
-}
-
 datatest_stable::harness! {
     { test = package_bodies, root = "test_data/packages", pattern = r"\.txt$" },
-    { test = lone_program, root = "../../inputs", pattern = r"\.ram$" },
 }

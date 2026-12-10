@@ -17,7 +17,7 @@ use crate::lattice::{Flat, IdxSet, Reachable, index};
 use crate::ops::{ACC, Op, Ops, Place, Slot, Value};
 
 fn lower(text: &str, set: &InstructionSet) -> (Body, Ops, Cfg) {
-    let (body, _) = hir::lower(ram_syntax::parse(text).tree());
+    let body = super::body(text);
     let ops = Ops::new(&body, set);
     let cfg = Cfg::new(&ops);
     (body, ops, cfg)

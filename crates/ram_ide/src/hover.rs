@@ -2,14 +2,14 @@
 
 use std::fmt::Write as _;
 
-use base_db::{Db, File};
-use hir::InstructionId;
+use base_db::Db;
+use hir::ModuleInstructionId;
 use hir_analysis::ops::{ACC, Ops, Slot};
 use ram_syntax::{SyntaxKind, TextRange};
 
-use crate::FilePosition;
 use crate::navigation::label_at;
 use crate::prelude::*;
+use crate::{FilePosition, module_of};
 
 /// Text to show, in Markdown, and the range it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,30 +24,42 @@ pub(crate) fn hover(db: &dyn Db, position: FilePosition) -> Option<HoverResult> 
 
 /// A label: the instruction it names.
 fn label(db: &dyn Db, position: FilePosition) -> Option<HoverResult> {
-    let label = label_at(db, position)?;
-    let file = position.file;
-    let body = file.body(db);
+    let (module, label) = label_at(db, position)?;
     let range = crate::navigation::references(db, position)
         .into_iter()
         .map(|reference| reference.range)
         .find(|range| range.contains_inclusive(position.offset))?;
-    let target = match body[label].target {
-        Some(id) => format!("`{}`", body.display_instruction(id)),
-        None => "the end of the program".to_owned(),
+    let name = &module.body(db)[label].name;
+    // Where the label lands is known only after linking: a label after a
+    // module's last line names the `HALT` the linker adds there.
+    let package = module.package;
+    let markdown = match package.link_map(db).linked_label(module.file, label) {
+        Some(linked) => {
+            let body = package.linked_body(db);
+            let target = match body[linked].target {
+                Some(id) => format!("`{}`", body.display_instruction(id)),
+                None => "the end of the program".to_owned(),
+            };
+            format!("label **{name}**: a jump here goes to {target}")
+        }
+        None => format!("label **{name}**"),
     };
-    let markdown = format!("label **{}**: a jump here goes to {target}", body[label].name);
     Some(HoverResult { range, markdown })
 }
 
 /// An instruction: what it does, and what the registers it reads hold
 /// before it runs, when constant propagation knows.
 fn instruction(db: &dyn Db, position: FilePosition) -> Option<HoverResult> {
-    let file = position.file;
-    let (id, range) = instruction_at(db, file, position)?;
-    let opcode = db.instruction_set().opcode(file.body(db)[id].mnemonic.as_str())?;
+    let module = module_of(db, position.file)?;
+    let (id, range) = instruction_at(db, module, position)?;
+    let opcode = db.instruction_set().opcode(module.body(db)[id].mnemonic.as_str())?;
     let mut markdown = format!("**{}**: {}", opcode.name(), opcode.doc());
 
-    let (ops, cfg, flow) = (file.ops(db), file.cfg(db), file.flow(db));
+    let package = module.package;
+    let Some(id) = package.link_map(db).instruction(module.file, id) else {
+        return Some(HoverResult { range, markdown });
+    };
+    let (ops, cfg, flow) = (package.ops(db), package.cfg(db), package.flow(db));
     match flow.registers_before(cfg, ops, id) {
         None => markdown.push_str("\n\nNo run of the program reaches it."),
         Some(registers) => {
@@ -74,16 +86,17 @@ fn name(ops: &Ops, slot: Slot) -> String {
 /// The instruction whose line holds `position`, and its range.
 fn instruction_at(
     db: &dyn Db,
-    file: File,
+    module: Module,
     position: FilePosition,
-) -> Option<(InstructionId, TextRange)> {
-    let parse = file.parse(db);
+) -> Option<(ModuleInstructionId, TextRange)> {
+    let parse = module.file.parse(db);
     let token =
         parse.syntax().token_at_offset(position.offset).find(|token| !token.kind().is_trivia())?;
     let node = token.parent().ancestors().find(|node| node.kind() == SyntaxKind::INSTRUCTION)?;
     let range = node.text_range();
-    let source_map = file.source_map(db);
-    let (id, _) = file.body(db).instructions().find(|&(id, _)| source_map[id].range() == range)?;
+    let source_map = module.source_map(db);
+    let (id, _) =
+        module.body(db).instructions().find(|&(id, _)| source_map[id].range() == range)?;
     Some((id, range))
 }
 
@@ -97,8 +110,8 @@ mod tests {
     fn check(text: &str, expect: &Expect) {
         let offset = text.find("$0").expect("a `$0` cursor");
         let text = text.replacen("$0", "", 1);
-        let db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text.clone());
+        let mut db = RootDatabase::default();
+        let file = db.add_lone_file("a.ram".into(), text.clone());
         let position = FilePosition { file, offset: u32::try_from(offset).unwrap().into() };
         let found = hover(&db, position)
             .map(|hover| format!("{:?}\n{}", &text[hover.range], hover.markdown));

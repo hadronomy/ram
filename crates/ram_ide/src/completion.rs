@@ -4,7 +4,6 @@ use base_db::{Db, File};
 use ram_core::OperandKind;
 
 use crate::FilePosition;
-use crate::prelude::*;
 
 /// What a completion inserts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,7 +61,9 @@ fn instructions(db: &dyn Db) -> Vec<CompletionItem> {
 }
 
 fn labels(db: &dyn Db, file: File) -> Vec<CompletionItem> {
-    file.body(db)
+    let Some(module) = crate::module_of(db, file) else { return Vec::new() };
+    module
+        .body(db)
         .labels()
         .map(|(_, label)| CompletionItem {
             label: label.name.to_string(),
@@ -81,8 +82,8 @@ mod tests {
     fn complete(text: &str) -> Vec<String> {
         let offset = text.find("$0").expect("a `$0` cursor");
         let text = text.replacen("$0", "", 1);
-        let db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text);
+        let mut db = RootDatabase::default();
+        let file = db.add_lone_file("a.ram".into(), text);
         let position = FilePosition { file, offset: u32::try_from(offset).unwrap().into() };
         completions(&db, position).into_iter().map(|item| item.label).collect()
     }

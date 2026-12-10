@@ -309,7 +309,7 @@ fn renaming_a_label_edits_every_place_that_names_it() {
 
     let refused = rename("end").unwrap_err();
     assert_eq!(refused.code, ErrorCode::RequestFailed as i32);
-    assert_eq!(refused.message, "a label named `end` already exists");
+    assert_eq!(refused.message, "`end` already names something in this module");
 }
 
 #[test]

@@ -1,17 +1,18 @@
 //! Labels: where each one is defined, and where it is used.
 //!
 //! Every feature here starts the same way. The token at the cursor is a
-//! label's name, where it is defined or used. The body says which label has
-//! that name, and the source map says where that label and its uses are.
+//! label's name, where it is defined or used. The module's body says which
+//! label has that name, and its source map says where that label and its
+//! uses are.
 
 use base_db::{Db, File};
-use hir::LabelId;
+use hir::{LabelRef, ModuleLabelId};
 use ram_core::Operand;
 use ram_syntax::ast::{self, AstNode as _};
 use ram_syntax::{AstPtr, NodeOrToken, SyntaxKind, SyntaxNode, SyntaxToken, TextRange};
 
-use crate::FilePosition;
 use crate::prelude::*;
+use crate::{FilePosition, module_of};
 
 /// A place to go to, such as a label's definition.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,11 +42,13 @@ pub struct Reference {
 
 /// The label whose name is at `position`. When a name is defined twice, the
 /// first definition is the label, as in the body.
-pub(crate) fn label_at(db: &dyn Db, position: FilePosition) -> Option<LabelId> {
+pub(crate) fn label_at(db: &dyn Db, position: FilePosition) -> Option<(Module, ModuleLabelId)> {
+    let module = module_of(db, position.file)?;
     let parse = position.file.parse(db);
     let token = parse.syntax().token_at_offset(position.offset).find(is_label_name)?;
-    let body = position.file.body(db);
-    body.labels().find(|(_, label)| label.name.as_str() == token.text()).map(|(id, _)| id)
+    let body = module.body(db);
+    let (label, _) = body.labels().find(|(_, label)| label.name.as_str() == token.text())?;
+    Some((module, label))
 }
 
 /// Whether `token` is a label's name: at its definition, or in an operand.
@@ -60,13 +63,13 @@ fn is_label_name(token: &SyntaxToken) -> bool {
 }
 
 pub(crate) fn definition(db: &dyn Db, position: FilePosition) -> Option<NavigationTarget> {
-    let label = label_at(db, position)?;
+    let (module, label) = label_at(db, position)?;
     let file = position.file;
-    let definition = file.source_map(db)[label];
+    let definition = module.source_map(db)[label];
     let focus_range = name_range(file.parse(db).syntax(), definition);
     Some(NavigationTarget {
         file,
-        name: file.body(db)[label].name.to_string(),
+        name: module.body(db)[label].name.to_string(),
         full_range: definition.range(),
         focus_range,
     })
@@ -75,15 +78,17 @@ pub(crate) fn definition(db: &dyn Db, position: FilePosition) -> Option<Navigati
 /// The definition of the label at `position`, then every use, in source
 /// order.
 pub(crate) fn references(db: &dyn Db, position: FilePosition) -> Vec<Reference> {
-    let Some(label) = label_at(db, position) else { return Vec::new() };
+    let Some((module, label)) = label_at(db, position) else { return Vec::new() };
     let file = position.file;
-    let (body, source_map) = (file.body(db), file.source_map(db));
+    let (body, source_map) = (module.body(db), module.source_map(db));
     let root = file.parse(db).syntax();
 
     let definition = name_range(root, source_map[label]);
     let uses = body
         .instructions()
-        .filter(|(_, instruction)| instruction.operand == Some(Ok(Operand::Label(label))))
+        .filter(|(_, instruction)| {
+            instruction.operand == Some(Ok(Operand::Label(LabelRef::Local(label))))
+        })
         .filter_map(|(id, _)| {
             first_name(source_map[id].to_node(root)?.syntax(), SyntaxKind::NAME_REF)
         });
@@ -123,8 +128,8 @@ mod tests {
     fn fixture(text: &str) -> (RootDatabase, FilePosition, String) {
         let offset = text.find("$0").expect("a `$0` cursor");
         let text = text.replacen("$0", "", 1);
-        let db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text.clone());
+        let mut db = RootDatabase::default();
+        let file = db.add_lone_file("a.ram".into(), text.clone());
         let offset = u32::try_from(offset).unwrap().into();
         (db, FilePosition { file, offset }, text)
     }
@@ -177,7 +182,8 @@ mod tests {
         check_definition("loop: LO$0AD 1\n", &expect![""]);
         check_definition("loop: LOAD 1$0\n", &expect![""]);
         check_definition("JUMP nowh$0ere\n", &expect![""]);
-        check_definition("mod ma$0th\n", &expect![""]);
+        check_definition("use ma$0th::x\n", &expect![""]);
+        check_definition("reg i$0\n", &expect![""]);
     }
 
     #[test]

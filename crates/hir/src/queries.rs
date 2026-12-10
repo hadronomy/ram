@@ -9,7 +9,7 @@ use crate::def_map::DefMap;
 use crate::item_tree::{ItemSourceMap, ItemTree};
 use crate::linker::LinkMap;
 use crate::module_body::Module;
-use crate::source_map::{BodySourceMap, ModuleSourceMap};
+use crate::source_map::ModuleSourceMap;
 
 mod sealed {
     pub trait Sealed {}
@@ -19,13 +19,6 @@ mod sealed {
 
 /// The HIR queries of a file.
 pub trait FileExt: sealed::Sealed {
-    /// What the file does. Equal across edits that only move code, so queries
-    /// that read only the body keep their results after such an edit.
-    fn body(self, db: &dyn Db) -> &Body;
-
-    /// Where each part of the body is in the text, and what did not lower.
-    fn source_map(self, db: &dyn Db) -> &BodySourceMap;
-
     /// What the file declares. Equal across edits inside the code, so the
     /// def map, which reads only item trees, keeps its result after them.
     fn item_tree(self, db: &dyn Db) -> &ItemTree;
@@ -37,16 +30,6 @@ pub trait FileExt: sealed::Sealed {
 #[salsa::tracked]
 impl FileExt for File {
     #[salsa::tracked(returns(deref))]
-    fn body(self, db: &dyn Db) -> Arc<Body> {
-        Arc::clone(&body_with_source_map(db, self).0)
-    }
-
-    #[salsa::tracked(returns(deref))]
-    fn source_map(self, db: &dyn Db) -> Arc<BodySourceMap> {
-        Arc::clone(&body_with_source_map(db, self).1)
-    }
-
-    #[salsa::tracked(returns(deref))]
     fn item_tree(self, db: &dyn Db) -> Arc<ItemTree> {
         Arc::clone(&item_tree_with_source_map(db, self).0)
     }
@@ -57,17 +40,9 @@ impl FileExt for File {
     }
 }
 
-/// Lowers the file once for both queries above. Each of them compares only
-/// its own half, which is what lets the body stop an edit that moves code.
-/// The halves are shared, so neither query copies its half out.
-#[salsa::tracked(returns(ref))]
-fn body_with_source_map(db: &dyn Db, file: File) -> (Arc<Body>, Arc<BodySourceMap>) {
-    let (body, source_map) = crate::lower(file.parse(db).tree());
-    (Arc::new(body), Arc::new(source_map))
-}
-
-/// Collects the item tree once for both queries above, split the same way
-/// as [`body_with_source_map`].
+/// Collects the item tree once for both queries above. Each of them compares
+/// only its own half, which is what lets the tree stop an edit inside the
+/// code. The halves are shared, so neither query copies its half out.
 #[salsa::tracked(returns(ref))]
 fn item_tree_with_source_map(db: &dyn Db, file: File) -> (Arc<ItemTree>, Arc<ItemSourceMap>) {
     let (tree, source_map) = crate::item_tree(file.parse(db).tree());
@@ -107,7 +82,7 @@ impl PackageExt for Package {
 }
 
 /// Links the package once for both queries above, split as
-/// [`body_with_source_map`] is.
+/// [`item_tree_with_source_map`] is.
 #[salsa::tracked(returns(ref))]
 fn link(db: &dyn Db, package: Package) -> (Arc<Body>, Arc<LinkMap>) {
     let (body, map) = crate::linker::link(db, package);
@@ -138,7 +113,7 @@ fn module_source_map(db: &dyn Db, package: Package, file: File) -> Arc<ModuleSou
 }
 
 /// Lowers the module once for both queries above, split as
-/// [`body_with_source_map`] is. A file that is not a module of the package
+/// [`item_tree_with_source_map`] is. A file that is not a module of the package
 /// has an empty body; the def map reports why.
 #[salsa::tracked(returns(ref))]
 fn module_body_with_source_map(

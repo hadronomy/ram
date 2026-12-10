@@ -6,18 +6,31 @@
 use std::fmt::Write;
 
 use expect_test::{Expect, expect};
+use test_fixture::TestDb;
 
-/// Lowers `text` and prints the body, then one line per diagnostic.
+use crate::{Module, PackageExt as _};
+
+/// Lowers `text` as a lone file and prints the body, then one line per
+/// diagnostic of the def map and of the lowering.
 #[track_caller]
 #[expect(clippy::needless_pass_by_value, reason = "each call site builds its own `expect!`")]
 fn check(text: &str, expect: Expect) {
-    let parse = ram_syntax::parse(text);
-    let (body, source_map) = crate::lower(parse.tree());
-    let mut out = body.display().to_string();
-    for diagnostic in source_map.diagnostics() {
+    let (db, module) = lone(text);
+    let mut out = module.body(&db).display(&db).to_string();
+    for diagnostic in module.package.def_map(&db).diagnostics() {
+        writeln!(out, "error {:?}: {}", diagnostic.range(&db), diagnostic.kind).unwrap();
+    }
+    for diagnostic in module.source_map(&db).diagnostics() {
         writeln!(out, "error {:?}: {diagnostic}", diagnostic.range()).unwrap();
     }
     expect.assert_eq(&out);
+}
+
+fn lone(text: &str) -> (TestDb, Module) {
+    let mut db = TestDb::default();
+    let package = test_fixture::package(&mut db, &format!("//- a.ram\n{text}"));
+    let file = package.files(&db)[0];
+    (db, Module { package, file })
 }
 
 #[test]
@@ -84,11 +97,11 @@ fn operands_without_a_meaning_are_broken() {
                  LOAD ?
             end: HALT
             error 5..10: register 70000 does not exist
-            error 16..18: `x` is not a number
-            error 24..31: undefined label `nowhere`
-            error 37..41: this operand form is not supported
-            error 48..51: an index must be a number
-            error 57..61: this operand form is not supported
+            error 16..18: `x` is not defined
+            error 24..31: `nowhere` is not defined
+            error 37..41: `end` is a label, but a register goes here
+            error 47..51: `x` is not defined
+            error 57..61: `x` is not defined
             error 67..72: this operand form is not supported
         "#]],
     );
@@ -114,16 +127,15 @@ fn a_label_defined_twice_keeps_its_first_line() {
             twice: LOAD 1
                    LOAD 2
                    JUMP twice
-            error 14..20: label `twice` is already defined
+            error 14..19: `twice` is defined more than once in this module
         "#]],
     );
 }
 
 #[test]
 fn moving_code_gives_an_equal_body() {
-    let lower = |text| crate::lower(ram_syntax::parse(text).tree());
-    let (before, before_map) = lower("loop: LOAD =1\nJUMP loop\n");
-    let (after, after_map) = lower("\n\n  loop:   LOAD =1 # one\n    JUMP loop\n");
-    assert_eq!(before, after);
-    assert_ne!(before_map, after_map);
+    let (before_db, before) = lone("loop: LOAD =1\nJUMP loop\n");
+    let (after_db, after) = lone("\n\n  loop:   LOAD =1 # one\n    JUMP loop\n");
+    assert_eq!(before.body(&before_db), after.body(&after_db));
+    assert_ne!(before.source_map(&before_db), after.source_map(&after_db));
 }

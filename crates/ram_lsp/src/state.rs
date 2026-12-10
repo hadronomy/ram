@@ -141,8 +141,9 @@ impl<'s> State<'s> {
         self.documents.get(uri).copied()
     }
 
+    /// Opens a document as a package of its own.
     pub(crate) fn open(&mut self, uri: Uri, version: i32, text: String) {
-        let file = File::new(&self.db, uri.0.clone().into(), text);
+        let file = self.db.add_lone_file(uri.0.clone().into(), text);
         Arc::make_mut(&mut self.documents).insert(uri, Document { file, version });
     }
 
@@ -165,8 +166,13 @@ impl<'s> State<'s> {
     }
 
     pub(crate) fn close(&mut self, uri: &Uri) {
-        // The file's input stays in the database, which never deletes inputs.
-        Arc::make_mut(&mut self.documents).remove(uri);
+        // The file's input stays in the database, which never deletes inputs,
+        // but its package leaves the workspace.
+        if let Some(document) = Arc::make_mut(&mut self.documents).remove(uri)
+            && let Some(package) = document.file.package(&self.db)
+        {
+            self.db.remove_package(package);
+        }
     }
 }
 

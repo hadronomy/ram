@@ -3,7 +3,7 @@
 //! [`Program::compile`] checks a HIR body against an
 //! [`InstructionSet`](ram_core::InstructionSet) once and resolves its labels.
 //! [`Machine::run`] then executes the result with no lookups and no operand
-//! checks left to do. [`FileExt::program`] does both steps as a salsa query.
+//! checks left to do. [`PackageExt::program`] does both steps as a salsa query.
 //!
 //! ```
 //! # use ram_vm::{Machine, Program, Tape};
@@ -25,6 +25,6 @@ mod tests;
 
 pub use crate::machine::{Halted, Machine};
 pub use crate::program::{CompileError, CompileErrorKind, Op, Program, Target, Value};
-pub use crate::queries::FileExt;
+pub use crate::queries::PackageExt;
 pub use crate::storage::{Heap, Registers};
 pub use crate::tape::Tape;

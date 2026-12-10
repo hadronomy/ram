@@ -18,8 +18,8 @@ use hir::PackageExt as _;
 use test_fixture::TestDb;
 
 fn def_map(path: &Utf8Path, text: String) -> datatest_stable::Result<()> {
-    let db = TestDb::default();
-    let package = test_fixture::package(&db, &text);
+    let mut db = TestDb::default();
+    let package = test_fixture::package(&mut db, &text);
     let actual =
         package.def_map(&db).debug(&db, |file| test_fixture::relative(&db, file)).to_string();
     let expected = Path::new(env!("CARGO_MANIFEST_DIR")).join(path.with_extension("defmap"));

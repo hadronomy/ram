@@ -22,6 +22,7 @@ thiserror.workspace = true
 codspeed-criterion-compat = "6.1.0"
 ram_core                  = { workspace = true, features = ["examples"] }
 ram_syntax.workspace      = true
+test_fixture.workspace    = true
 
 [[bench]]
 harness = false

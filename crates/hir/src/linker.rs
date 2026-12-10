@@ -25,7 +25,9 @@ use crate::{FileExt as _, PackageExt as _};
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct LinkMap {
     origins: ArenaMap<InstructionId, Origin>,
+    instructions: HashMap<(File, ModuleInstructionId), InstructionId>,
     labels: ArenaMap<LabelId, (File, ModuleLabelId)>,
+    linked_labels: HashMap<(File, ModuleLabelId), LabelId>,
     registers: Vec<RegisterAssignment>,
     segments: Vec<Segment>,
     diagnostics: Vec<LinkDiagnostic>,
@@ -74,6 +76,17 @@ pub enum LinkDiagnostic {
 impl LinkMap {
     pub fn origin(&self, id: InstructionId) -> Origin {
         self.origins[id]
+    }
+
+    /// Where a module's instruction landed. `None` when its module is not
+    /// linked.
+    pub fn instruction(&self, file: File, id: ModuleInstructionId) -> Option<InstructionId> {
+        self.instructions.get(&(file, id)).copied()
+    }
+
+    /// Where a module's label landed. `None` when its module is not linked.
+    pub fn linked_label(&self, file: File, id: ModuleLabelId) -> Option<LabelId> {
+        self.linked_labels.get(&(file, id)).copied()
     }
 
     /// The module label a linked label came from.
@@ -182,6 +195,7 @@ pub(crate) fn link(db: &dyn Db, package: Package) -> (Body, LinkMap) {
             };
             let linked = body.labels.alloc(Label { name: qualify(&label.name), target });
             map.labels.insert(linked, (segment.file, id));
+            map.linked_labels.insert((segment.file, id), linked);
             labels.insert((segment.file, &label.name), linked);
         }
     }
@@ -213,6 +227,7 @@ pub(crate) fn link(db: &dyn Db, package: Package) -> (Body, LinkMap) {
                 .instructions
                 .alloc(Instruction { mnemonic: instruction.mnemonic.clone(), operand });
             map.origins.insert(linked, Origin::Module { file, instruction: id });
+            map.instructions.insert((file, id), linked);
         }
         if segment.len as usize > module_body.instructions().len() {
             let halt = body

@@ -1,3 +1,4 @@
+use hir::PackageExt as _;
 use ram_core::examples::math_plugin::MATH;
 use ram_core::{Fault, FaultKind, InstructionSet, OperandError, OperandKind, Pc, Register};
 
@@ -6,8 +7,9 @@ use crate::{CompileErrorKind, Halted, Machine, Program, Tape};
 fn compile_with(source: &str, set: &InstructionSet) -> Result<Program, CompileErrorKind> {
     let parse = ram_syntax::parse(source);
     assert!(parse.errors().is_empty(), "{source:?} does not parse: {:?}", parse.errors());
-    let (body, _) = hir::lower(parse.tree());
-    Program::compile(&body, set).map_err(|error| error.kind)
+    let mut db = test_fixture::TestDb::default();
+    let package = test_fixture::package(&mut db, &format!("//- a.ram\n{source}"));
+    Program::compile(package.linked_body(&db), set).map_err(|error| error.kind)
 }
 
 fn compile(source: &str) -> Result<Program, CompileErrorKind> {

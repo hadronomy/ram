@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use base_db::{Db, File, Package};
+use base_db::{Db, File, Package, Workspace};
 use ram_core::InstructionSet;
 
 /// The root of every fixture package.
@@ -31,7 +31,12 @@ pub struct TestDb {
 
 impl Default for TestDb {
     fn default() -> Self {
-        Self { storage: salsa::Storage::default(), instruction_set: InstructionSet::standard() }
+        let db = Self {
+            storage: salsa::Storage::default(),
+            instruction_set: InstructionSet::standard(),
+        };
+        Workspace::new(&db, Vec::new());
+        db
     }
 }
 
@@ -63,8 +68,17 @@ pub fn files(fixture: &str) -> Vec<(PathBuf, String)> {
     files
 }
 
-/// The package a fixture describes.
-pub fn package(db: &TestDb, fixture: &str) -> Package {
+/// The package a fixture describes, added to the workspace.
+pub fn package(db: &mut TestDb, fixture: &str) -> Package {
+    let package = package_alone(db, fixture);
+    let workspace = Workspace::get(db);
+    let mut packages = workspace.packages(db).to_vec();
+    packages.push(package);
+    workspace.replace_packages(db, packages);
+    package
+}
+
+fn package_alone(db: &TestDb, fixture: &str) -> Package {
     let root = Path::new(ROOT);
     let mut manifest = None;
     let mut sources = Vec::new();

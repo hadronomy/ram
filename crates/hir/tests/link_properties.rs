@@ -1,8 +1,9 @@
-//! A package of one file links to exactly the body that lowering that file
-//! alone gives: same instructions, same labels, same ids.
+//! A package of one file links to exactly its module body: the same
+//! instructions and labels, in the same order. A lone file has no names to
+//! link, so linking must change nothing.
 
 use base_db::{File, Package};
-use hir::PackageExt as _;
+use hir::{Module, PackageExt as _};
 use proptest::prelude::*;
 use proptest::sample::select;
 use test_fixture::TestDb;
@@ -29,12 +30,12 @@ fn line() -> impl Strategy<Value = String> {
 
 proptest! {
     #[test]
-    fn a_lone_file_links_to_its_lowering(lines in prop::collection::vec(line(), 0..24)) {
+    fn a_lone_file_links_to_its_module_body(lines in prop::collection::vec(line(), 0..24)) {
         let text = lines.join("\n") + "\n";
         let db = TestDb::default();
         let file = File::new(&db, "program.ram".into(), text.clone());
         let package = Package::lone(&db, file);
-        let (body, _) = hir::lower(ram_syntax::parse(&text).tree());
-        prop_assert_eq!(package.linked_body(&db), &body);
+        let module = Module { package, file }.body(&db).display(&db).to_string();
+        prop_assert_eq!(package.linked_body(&db).display().to_string(), module);
     }
 }

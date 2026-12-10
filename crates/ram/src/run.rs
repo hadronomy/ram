@@ -4,7 +4,6 @@ use std::io::Write;
 use std::ops::Range;
 use std::path::Path;
 
-use hir::{BodySourceMap, InstructionId};
 use miette::{IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette};
 use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
@@ -21,8 +20,9 @@ pub fn run_program(
     // Read the program file
     let program_text = std::fs::read_to_string(program_path).into_diagnostic()?;
 
-    let db = RootDatabase::default();
-    let file = File::new(&db, program_path.to_owned(), program_text.clone());
+    let mut db = RootDatabase::default();
+    let file = db.add_lone_file(program_path.to_owned(), program_text.clone());
+    let package = file.package(&db).expect("a lone file is its own package");
 
     // A program runs only when nothing is wrong with it.
     let diagnostics = file.diagnostics(&db);
@@ -52,8 +52,8 @@ pub fn run_program(
     };
 
     let source = || NamedSource::new(program_path.display().to_string(), program_text.clone());
-    let source_map = file.source_map(&db);
-    let program = match file.program(&db) {
+    let range = |id| ram_ide::locate(&db, package, id).map(|(_, range)| range.into());
+    let program = match package.program(&db) {
         Ok(program) => program,
         Err(error) => {
             let report = at_instruction(
@@ -62,8 +62,7 @@ pub fn run_program(
                     code: error.kind.code(),
                     help: error.kind.help(),
                 },
-                source_map,
-                Some(error.instruction),
+                range(error.instruction),
                 source(),
             );
             eprintln!("{report:?}");
@@ -76,14 +75,15 @@ pub fn run_program(
     println!("Output: {:?}", tape.output);
 
     if let Err(fault) = outcome {
-        // The op at `pc` is the body's instruction at the same index.
-        let instruction = file.body(&db).instructions().nth(fault.pc.index()).map(|(id, _)| id);
+        // The op at `pc` is the linked body's instruction at the same index.
+        let body = package.linked_body(&db);
+        let instruction = body.instructions().nth(fault.pc.index()).and_then(|(id, _)| range(id));
         let problem = Problem {
             message: fault.to_string(),
             code: fault.kind.code(),
             help: fault.kind.help(),
         };
-        eprintln!("{:?}", at_instruction(problem, source_map, instruction, source()));
+        eprintln!("{:?}", at_instruction(problem, instruction, source()));
         return Err(miette!("the program stopped with a fault"));
     }
     Ok(())
@@ -99,16 +99,14 @@ struct Problem {
 /// Reports `problem` with the source line of the instruction it is about.
 fn at_instruction(
     problem: Problem,
-    source_map: &BodySourceMap,
-    instruction: Option<InstructionId>,
+    span: Option<Range<usize>>,
     source: NamedSource<String>,
 ) -> Report {
     let mut diagnostic = MietteDiagnostic::new(problem.message).with_code(problem.code);
     if let Some(help) = problem.help {
         diagnostic = diagnostic.with_help(help);
     }
-    if let Some(instruction) = instruction {
-        let span: Range<usize> = source_map[instruction].range().into();
+    if let Some(span) = span {
         diagnostic = diagnostic.with_label(LabeledSpan::at(span, "this instruction"));
     }
     Report::new(diagnostic).with_source_code(source)

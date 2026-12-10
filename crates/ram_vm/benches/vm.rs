@@ -3,6 +3,7 @@
 use std::hint::black_box;
 
 use codspeed_criterion_compat::{BatchSize, Criterion, criterion_group, criterion_main};
+use hir::PackageExt as _;
 use ram_core::InstructionSet;
 use ram_vm::{Machine, Program, Tape};
 
@@ -21,9 +22,9 @@ end:    HALT
 const BUBBLE_SORT: &str = include_str!("../../../inputs/bubble_sort.ram");
 
 fn compile(source: &str) -> Program {
-    let parse = ram_syntax::parse(source);
-    let (body, _) = hir::lower(parse.tree());
-    Program::compile(&body, &InstructionSet::standard()).unwrap()
+    let mut db = test_fixture::TestDb::default();
+    let package = test_fixture::package(&mut db, &format!("//- a.ram\n{source}"));
+    Program::compile(package.linked_body(&db), &InstructionSet::standard()).unwrap()
 }
 
 fn bench(c: &mut Criterion, name: &str, source: &str, input: &[i64]) {

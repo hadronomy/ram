@@ -111,10 +111,14 @@ impl Analysis {
         self.with_db(|db| hover::hover(db, position))
     }
 
-    /// The file's control flow graph as a Mermaid flowchart. Blocks and
-    /// edges that no run takes are dashed.
+    /// The control flow graph of the file's package as a Mermaid flowchart.
+    /// Blocks and edges that no run takes are dashed. Empty for a file in no
+    /// package.
     pub fn control_flow_graph(&self, file: File) -> Cancellable<String> {
-        self.with_db(|db| file.cfg(db).mermaid(file.body(db), file.flow(db)).to_string())
+        self.with_db(|db| {
+            let Some(package) = file.package(db) else { return String::new() };
+            package.cfg(db).mermaid(package.linked_body(db), package.flow(db)).to_string()
+        })
     }
 
     /// Runs `f`, and turns a cancellation into a value.
@@ -183,16 +187,24 @@ mod tests {
                     }
                 }
             };
-            let db = RootDatabase {
-                storage: salsa::Storage::new(Some(Box::new(callback))),
-                instruction_set: Arc::new(InstructionSet::standard()),
-            };
+            let db = RootDatabase::with_storage(
+                salsa::Storage::new(Some(Box::new(callback))),
+                InstructionSet::standard(),
+            );
             Self { db, looks, cancel }
         }
     }
 
     /// Queries to run on a file, for their effect on the database.
     type Run = fn(&RootDatabase, File);
+
+    fn package(db: &RootDatabase, file: File) -> Package {
+        file.package(db).expect("the file is a lone package")
+    }
+
+    fn module(db: &RootDatabase, file: File) -> Module {
+        Module { package: package(db, file), file }
+    }
 
     #[test]
     fn every_stage_looks_for_a_waiting_write_as_it_runs() {
@@ -201,13 +213,25 @@ mod tests {
         // unless it looks from inside its loops too.
         let stages: [(&str, Run, Run); 4] = [
             ("parse", |_, _| (), |db, file| _ = file.parse(db)),
-            ("lowering", |db, file| _ = file.parse(db), |db, file| _ = file.body(db)),
-            ("flow", |db, file| _ = file.cfg(db), |db, file| _ = file.flow(db)),
-            ("lints", |db, file| _ = file.flow(db), |db, file| _ = file.lints(db)),
+            ("lowering", |db, file| _ = file.parse(db), |db, file| _ = module(db, file).body(db)),
+            (
+                "flow",
+                |db, file| _ = package(db, file).cfg(db),
+                |db, file| {
+                    _ = package(db, file).flow(db);
+                },
+            ),
+            (
+                "lints",
+                |db, file| _ = package(db, file).flow(db),
+                |db, file| {
+                    _ = package(db, file).lints(db);
+                },
+            ),
         ];
         let looks = |text: String, before: Run, stage: Run| {
-            let watched = Watched::new(None);
-            let file = File::new(&watched.db, "a.ram".into(), text);
+            let mut watched = Watched::new(None);
+            let file = watched.db.add_lone_file("a.ram".into(), text);
             before(&watched.db, file);
             let start = watched.looks.load(Ordering::Relaxed);
             stage(&watched.db, file);
@@ -227,12 +251,12 @@ mod tests {
     fn a_check_cancelled_at_any_look_leaves_the_next_one_right() {
         let text = program(3);
         let expected = {
-            let db = RootDatabase::default();
-            File::new(&db, "a.ram".into(), text.clone()).diagnostics(&db).to_vec()
+            let mut db = RootDatabase::default();
+            db.add_lone_file("a.ram".into(), text.clone()).diagnostics(&db).to_vec()
         };
         for at in 1.. {
-            let watched = Watched::new(Some(at));
-            let file = File::new(&watched.db, "a.ram".into(), text.clone());
+            let mut watched = Watched::new(Some(at));
+            let file = watched.db.add_lone_file("a.ram".into(), text.clone());
             let snapshot = watched.db.analysis();
             watched.cancel.set(snapshot.cancellation_token()).expect("set once");
             match snapshot.diagnostics(file) {

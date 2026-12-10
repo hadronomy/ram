@@ -1,11 +1,11 @@
 //! Renaming a label everywhere it appears.
 
 use base_db::{Db, File};
+use hir::PackageExt as _;
 use ram_syntax::TextRange;
 
 use crate::FilePosition;
 use crate::navigation::{label_at, references};
-use crate::prelude::*;
 
 /// One replacement in a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub enum RenameError {
     #[error("`{0}` is not a valid label name")]
     InvalidName(String),
 
-    #[error("a label named `{0}` already exists")]
+    #[error("`{0}` already names something in this module")]
     AlreadyDefined(String),
 }
 
@@ -54,12 +54,16 @@ pub(crate) fn rename(
     position: FilePosition,
     new_name: &str,
 ) -> Result<SourceChange, RenameError> {
-    let label = label_at(db, position).ok_or(RenameError::NotALabel)?;
-    if !is_label_name(new_name) {
+    let (module, label) = label_at(db, position).ok_or(RenameError::NotALabel)?;
+    if !ram_syntax::is_name(new_name) {
         return Err(RenameError::InvalidName(new_name.to_owned()));
     }
-    let body = position.file.body(db);
-    if body.labels().any(|(id, other)| id != label && other.name.as_str() == new_name) {
+    // Labels, registers and constants share one namespace, and imports
+    // take names in it too.
+    let def_map = module.package.def_map(db);
+    let taken =
+        def_map.module_of(module.file).is_some_and(|id| def_map[id].scope.get(new_name).is_some());
+    if taken && module.body(db)[label].name.as_str() != new_name {
         return Err(RenameError::AlreadyDefined(new_name.to_owned()));
     }
     let edits = references(db, position)
@@ -67,17 +71,6 @@ pub(crate) fn rename(
         .map(|reference| TextEdit { range: reference.range, new_text: new_name.to_owned() })
         .collect();
     Ok(SourceChange { file: position.file, edits })
-}
-
-/// Whether the parser reads `name:` as exactly one label named `name`. Asking
-/// the parser keeps this in step with the grammar.
-fn is_label_name(name: &str) -> bool {
-    let text = format!("{name}:\n");
-    let parse = ram_syntax::parse(&text);
-    let (body, _) = hir::lower(parse.tree());
-    parse.errors().is_empty()
-        && body.instructions().len() == 0
-        && body.labels().map(|(_, label)| label.name.as_str()).eq([name])
 }
 
 #[cfg(test)]
@@ -88,8 +81,8 @@ mod tests {
     fn setup(text: &str) -> (RootDatabase, FilePosition, String) {
         let offset = text.find("$0").expect("a `$0` cursor");
         let text = text.replacen("$0", "", 1);
-        let db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text.clone());
+        let mut db = RootDatabase::default();
+        let file = db.add_lone_file("a.ram".into(), text.clone());
         (db, FilePosition { file, offset: u32::try_from(offset).unwrap().into() }, text)
     }
 

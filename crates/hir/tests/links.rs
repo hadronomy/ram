@@ -1,7 +1,7 @@
 //! Linking: every package in `test_data/packages` links to the body and map
 //! recorded in `x.link`, and every program in the repository's `inputs/`
-//! links, as a lone file, to exactly the body that lowering it alone gives.
-//! `link_properties.rs` checks the same for generated programs.
+//! links, as a lone file, to exactly its module body. `link_properties.rs`
+//! checks the same for generated programs.
 
 #![expect(
     clippy::needless_pass_by_value,
@@ -15,12 +15,12 @@ use std::path::Path;
 use base_db::{File, Package};
 use datatest_stable::Utf8Path;
 use expect_test::expect_file;
-use hir::{Origin, PackageExt as _};
+use hir::{Module, Origin, PackageExt as _};
 use test_fixture::TestDb;
 
 fn package_link(path: &Utf8Path, text: String) -> datatest_stable::Result<()> {
-    let db = TestDb::default();
-    let package = test_fixture::package(&db, &text);
+    let mut db = TestDb::default();
+    let package = test_fixture::package(&mut db, &text);
     let (body, map) = (package.linked_body(&db), package.link_map(&db));
     let mut out = body.display().to_string();
     let relative = |file| test_fixture::relative(&db, file);
@@ -61,10 +61,11 @@ fn lone_inputs(_: &Utf8Path, text: String) -> datatest_stable::Result<()> {
     Ok(())
 }
 
+/// A lone file has no names to link, so linking it changes nothing.
 fn links_like_lowering(text: &str) {
     let db = TestDb::default();
     let file = File::new(&db, "program.ram".into(), text.to_owned());
     let package = Package::lone(&db, file);
-    let (body, _) = hir::lower(ram_syntax::parse(text).tree());
-    assert_eq!(*package.linked_body(&db), body, "{text}");
+    let module = Module { package, file }.body(&db).display(&db).to_string();
+    assert_eq!(package.linked_body(&db).display().to_string(), module, "{text}");
 }

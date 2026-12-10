@@ -910,6 +910,7 @@ dependencies = [
  "ram_syntax",
  "ram_vm",
  "salsa",
+ "test_fixture",
  "thiserror 2.0.21",
 ]
 
@@ -1895,6 +1896,7 @@ dependencies = [
  "expect-test",
  "hir",
  "hir_analysis",
+ "la-arena",
  "line-index",
  "proptest",
  "ram_core",
@@ -1962,6 +1964,7 @@ dependencies = [
  "ram_core",
  "ram_syntax",
  "salsa",
+ "test_fixture",
  "thiserror 2.0.21",
 ]
 

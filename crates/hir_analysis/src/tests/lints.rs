@@ -7,6 +7,7 @@
 use std::fmt::Write as _;
 
 use expect_test::{Expect, expect};
+use hir::{Module, Origin, PackageExt as _};
 use ram_core::InstructionSet;
 
 use crate::cfg::Cfg;
@@ -16,14 +17,24 @@ use crate::ops::Ops;
 
 /// One line per lint: the lines it covers, its level, message and help.
 fn check(text: &str, expect: &Expect) {
-    let (body, source_map) = hir::lower(ram_syntax::parse(text).tree());
-    let ops = Ops::new(&body, &InstructionSet::standard());
+    let (db, package) = super::lone(text);
+    let body = package.linked_body(&db);
+    let map = package.link_map(&db);
+    let file = package.files(&db)[0];
+    let source_map = Module { package, file }.source_map(&db);
+    // Every instruction of a lone file comes from its one module.
+    let range = |id| match map.origin(id) {
+        Origin::Module { instruction, .. } => source_map[instruction].range(),
+        Origin::End { .. } => unreachable!("a lone file gets no added HALT"),
+    };
+    let ops = Ops::new(body, &InstructionSet::standard());
     let cfg = Cfg::new(&ops);
     let flow = Flow::new(&cfg, &ops);
     let line = |offset: usize| text[..offset].matches('\n').count() + 1;
     let mut out = String::new();
-    for lint in lints(&body, &ops, &cfg, &flow) {
-        let range = lint.range(&source_map);
+    for lint in lints(body, &ops, &cfg, &flow) {
+        let (first, last) = lint.at.ends();
+        let range = range(first).cover(range(last));
         let (first, last) = (line(range.start().into()), line(usize::from(range.end())));
         let lines = if first == last { format!("{first}") } else { format!("{first}-{last}") };
         let level = match lint.kind.level() {

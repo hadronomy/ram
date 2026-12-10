@@ -38,8 +38,9 @@ datatest_stable::harness! {
 
 fn report(path: &Path, text: String) -> String {
     let mut out = String::new();
-    let db = RootDatabase::default();
-    let file = File::new(&db, path.to_owned(), text);
+    let mut db = RootDatabase::default();
+    let file = db.add_lone_file(path.to_owned(), text);
+    let package = file.package(&db).expect("a lone file is its own package");
     let diagnostics = file.diagnostics(&db);
     if !diagnostics.is_empty() {
         let report = ramlang::error::convert_errors(file.text(&db), diagnostics.to_vec());
@@ -49,7 +50,7 @@ fn report(path: &Path, text: String) -> String {
         return out;
     }
 
-    match file.program(&db) {
+    match package.program(&db) {
         Err(error) => writeln!(out, "compile error: {error}").unwrap(),
         Ok(program) => {
             let mut tape = Tape::new(INPUT.to_vec());

@@ -3,14 +3,15 @@
 use base_db::{Db, File};
 
 use crate::navigation::NavigationTarget;
-use crate::prelude::*;
 
 /// Every label, in source order. A name defined twice appears once, at its
 /// first definition, as in the body.
 pub(crate) fn symbols(db: &dyn Db, file: File) -> Vec<NavigationTarget> {
-    let source_map = file.source_map(db);
+    let Some(module) = crate::module_of(db, file) else { return Vec::new() };
+    let source_map = module.source_map(db);
     let root = file.parse(db).syntax();
-    file.body(db)
+    module
+        .body(db)
         .labels()
         .map(|(id, label)| {
             let definition = source_map[id];
@@ -32,8 +33,8 @@ mod tests {
     #[test]
     fn lists_each_label_once() {
         let text = "start: READ 1\nloop: JGTZ loop\nstart: HALT\nend:\n";
-        let db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text.into());
+        let mut db = RootDatabase::default();
+        let file = db.add_lone_file("a.ram".into(), text.into());
         let found: Vec<(String, &str)> =
             symbols(&db, file).into_iter().map(|it| (it.name, &text[it.focus_range])).collect();
         assert_eq!(

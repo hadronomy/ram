@@ -127,8 +127,9 @@ fn handle_command_iner(
             let src = std::fs::read_to_string(program.clone())
                 .into_diagnostic()
                 .wrap_err(format!("Failed to read file: {program}"))?;
-            let db = RootDatabase::default();
-            let file = File::new(&db, program.clone().into(), src.clone());
+            let mut db = RootDatabase::default();
+            let file = db.add_lone_file(program.clone().into(), src.clone());
+            let package = file.package(&db).expect("a lone file is its own package");
 
             // Report any errors
             let diagnostics = file.diagnostics(&db);
@@ -146,11 +147,11 @@ fn handle_command_iner(
             }
 
             if show_hir {
-                print!("{}", file.body(&db).display());
+                print!("{}", package.linked_body(&db).display());
             }
 
             if show_cfg {
-                let mermaid = file.cfg(&db).mermaid(file.body(&db), file.flow(&db));
+                let mermaid = package.cfg(&db).mermaid(package.linked_body(&db), package.flow(&db));
                 open_mermaid(mermaid.to_string())?;
             }
 

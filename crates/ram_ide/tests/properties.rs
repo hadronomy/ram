@@ -49,8 +49,20 @@ const OPERANDS: &[&str] = &[
 ];
 
 /// Lines that are not instructions.
-const OTHER_LINES: &[&str] =
-    &["", "mod m", "use m::*", "use m::x", "# a note", "#* a doc comment", "::", "{", "\t", ","];
+const OTHER_LINES: &[&str] = &[
+    "",
+    "reg r",
+    "pub reg q = 4",
+    "const N = 3",
+    "use m::*",
+    "use m::x",
+    "# a note",
+    "#* a doc comment",
+    "::",
+    "{",
+    "\t",
+    ",",
+];
 
 fn instruction() -> impl Strategy<Value = String> {
     let label = prop::option::of(select(LABELS));
@@ -189,8 +201,8 @@ proptest! {
 
     #[test]
     fn every_feature_answers_at_every_offset(text in program()) {
-        let db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text.clone());
+        let mut db = RootDatabase::default();
+        let file = db.add_lone_file("a.ram".into(), text.clone());
         let analysis = db.analysis();
 
         for diagnostic in analysis.diagnostics(file)? {
@@ -246,7 +258,7 @@ proptest! {
         edits in prop::collection::vec(edit(), 1..20),
     ) {
         let mut db = RootDatabase::default();
-        let file = File::new(&db, "a.ram".into(), text.clone());
+        let file = db.add_lone_file("a.ram".into(), text.clone());
         let mut text = text;
         // Read everything first, so the edits below have results to reuse.
         observe(&db.analysis(), file, &text)?;
@@ -255,8 +267,8 @@ proptest! {
             file.set_text(&mut db).to(text.clone());
             let edited = observe(&db.analysis(), file, &text)?;
 
-            let fresh_db = RootDatabase::default();
-            let fresh_file = File::new(&fresh_db, "a.ram".into(), text.clone());
+            let mut fresh_db = RootDatabase::default();
+            let fresh_file = fresh_db.add_lone_file("a.ram".into(), text.clone());
             let fresh = observe(&fresh_db.analysis(), fresh_file, &text)?;
             prop_assert_eq!(edited, fresh, "after {:?}, the text is {:?}", edit, text);
         }

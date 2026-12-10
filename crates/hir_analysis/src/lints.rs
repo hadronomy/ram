@@ -1,12 +1,11 @@
 //! What the checks find, with instruction ids instead of ranges.
 //!
-//! A [`Lint`] names the instructions it is about. Ranges come from the source
-//! map at the last step, so the lints of a body stay equal when code only
-//! moves, and salsa reuses them.
+//! A [`Lint`] names the instructions it is about in the linked body. Ranges
+//! come from the link map and the module source maps at the last step, so
+//! the lints stay equal when code only moves, and salsa reuses them.
 
-use hir::{Body, BodySourceMap, InstructionId, Name};
+use hir::{Body, InstructionId, Name};
 use ram_core::{FaultKind, Mnemonic, OperandError, Register};
-use ram_syntax::TextRange;
 
 use crate::cfg::{BlockId, Cfg};
 use crate::dataflow::solve;
@@ -35,20 +34,15 @@ pub enum Anchor {
 
 impl Anchor {
     fn first(self) -> InstructionId {
-        match self {
-            Self::Instruction(id) | Self::Run { first: id, .. } => id,
-        }
+        self.ends().0
     }
-}
 
-impl Lint {
-    /// Where the lint is in the text.
-    pub fn range(&self, source_map: &BodySourceMap) -> TextRange {
-        match self.at {
-            Anchor::Instruction(id) => source_map[id].range(),
-            Anchor::Run { first, last } => {
-                source_map[first].range().cover(source_map[last].range())
-            }
+    /// The first and the last instruction, which are the same one for
+    /// [`Anchor::Instruction`].
+    pub fn ends(self) -> (InstructionId, InstructionId) {
+        match self {
+            Self::Instruction(id) => (id, id),
+            Self::Run { first, last } => (first, last),
         }
     }
 }

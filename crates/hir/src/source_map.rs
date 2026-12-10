@@ -60,17 +60,8 @@ pub enum BodyDiagnostic {
     #[error("register {number} does not exist")]
     NotARegister { number: i64, at: AstPtr<ast::Operand<'static>> },
 
-    #[error("`{name}` is not a number")]
-    NotANumber { name: Name, at: AstPtr<ast::Operand<'static>> },
-
     #[error("this operand form is not supported")]
     Unsupported { at: AstPtr<ast::Operand<'static>> },
-
-    #[error("undefined label `{name}`")]
-    UndefinedLabel { name: Name, at: AstPtr<ast::Operand<'static>> },
-
-    #[error("label `{name}` is already defined")]
-    DuplicateLabel { name: Name, at: AstPtr<ast::LabelDef<'static>> },
 
     #[error("`{name}` is not defined")]
     UndefinedName { name: Name, at: AstPtr<ast::Operand<'static>> },
@@ -82,23 +73,16 @@ pub enum BodyDiagnostic {
         found: &'static str,
         at: AstPtr<ast::Operand<'static>>,
     },
-
-    #[error("an index must be a number")]
-    IndexNotANumber { at: AstPtr<ast::Index<'static>> },
 }
 
 impl BodyDiagnostic {
-    /// A stable name for the problem, such as `ram::label::undefined`.
+    /// A stable name for the problem, such as `ram::name::undefined`.
     pub fn code(&self) -> &'static str {
         match self {
             Self::NotARegister { .. } => "ram::operand::no_such_register",
-            Self::NotANumber { .. } => "ram::operand::not_a_number",
             Self::Unsupported { .. } => "ram::operand::unsupported",
-            Self::UndefinedLabel { .. } => "ram::label::undefined",
             Self::UndefinedName { .. } => "ram::name::undefined",
             Self::WrongKind { .. } => "ram::name::wrong_kind",
-            Self::DuplicateLabel { .. } => "ram::label::duplicate",
-            Self::IndexNotANumber { .. } => "ram::operand::index_not_a_number",
         }
     }
 
@@ -107,17 +91,13 @@ impl BodyDiagnostic {
         match self {
             Self::NotARegister { .. } => Some("registers run from 0 to 65535".to_owned()),
             Self::Unsupported { .. } => Some("write `=5`, `5`, `*5`, `2[3]` or a label".to_owned()),
-            Self::UndefinedLabel { name, .. } => {
-                Some(format!("define it with `{name}:` before an instruction"))
-            }
-            Self::DuplicateLabel { .. } => Some("rename one of the two labels".to_owned()),
             Self::UndefinedName { name, .. } => Some(format!(
                 "define it with `{name}:`, `reg {name}` or `const {name} = 1`, or import it with `use`"
             )),
             Self::WrongKind { name, found: "constant", .. } => {
                 Some(format!("write `={name}` for the constant's value"))
             }
-            Self::WrongKind { .. } | Self::NotANumber { .. } | Self::IndexNotANumber { .. } => None,
+            Self::WrongKind { .. } => None,
         }
     }
 
@@ -125,13 +105,9 @@ impl BodyDiagnostic {
     pub fn range(&self) -> TextRange {
         match self {
             Self::NotARegister { at, .. }
-            | Self::NotANumber { at, .. }
             | Self::Unsupported { at }
-            | Self::UndefinedLabel { at, .. }
             | Self::UndefinedName { at, .. }
             | Self::WrongKind { at, .. } => at.range(),
-            Self::DuplicateLabel { at, .. } => at.range(),
-            Self::IndexNotANumber { at } => at.range(),
         }
     }
 }

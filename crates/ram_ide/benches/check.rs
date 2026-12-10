@@ -26,32 +26,32 @@ fn program(blocks: usize) -> String {
 }
 
 fn fresh(text: &str) -> (RootDatabase, File) {
-    let db = RootDatabase::default();
-    let file = File::new(&db, "bench.ram".into(), text.to_owned());
+    let mut db = RootDatabase::default();
+    let file = db.add_lone_file("bench.ram".into(), text.to_owned());
     (db, file)
+}
+
+fn program_of(db: &RootDatabase, file: File) -> bool {
+    file.package(db).is_some_and(|package| package.program(db).is_ok())
 }
 
 fn check(c: &mut Criterion) {
     let large = program(3000);
     c.bench_function("compile 24 000 lines", |b| {
-        b.iter_batched(
-            || fresh(&large),
-            |(db, file)| file.program(&db).is_ok(),
-            BatchSize::LargeInput,
-        );
+        b.iter_batched(|| fresh(&large), |(db, file)| program_of(&db, file), BatchSize::LargeInput);
     });
 
     // Every iteration moves all the code down a line or back up, so the body
     // stays equal and the program is never compiled again.
     let moved = format!("\n{large}");
     let (mut db, file) = fresh(&large);
-    let _ = file.program(&db);
+    let _ = program_of(&db, file);
     let mut down = false;
     c.bench_function("compile 24 000 lines again after moving them", |b| {
         b.iter(|| {
             down = !down;
             file.set_text(&mut db).to(if down { moved.clone() } else { large.clone() });
-            black_box(file.program(&db).is_ok())
+            black_box(program_of(&db, file))
         });
     });
 

@@ -105,7 +105,7 @@ pub struct Label<S: Stage = Linked> {
 /// labels.
 ///
 /// `Default` is the body of an empty file.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Body<S: Stage = Linked> {
     pub(crate) instructions: Arena<Instruction<S>>,
     pub(crate) labels: Arena<Label<S>>,

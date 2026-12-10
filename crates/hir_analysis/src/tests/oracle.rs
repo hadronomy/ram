@@ -16,6 +16,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use hir::PackageExt as _;
 use ram_core::{Fault, FaultKind, InstructionSet};
 use ram_vm::{Machine, Program, Tape};
 
@@ -41,6 +42,77 @@ const PROGRAMS: &[&str] = &[
     "LOAD =1\nloop: JGTZ loop\nHALT\n",
 ];
 
+/// Packages of several modules, which run as their linked body: named and
+/// pinned registers, constants, jumps between modules, and a `HALT` the
+/// linker adds where a module falls off its end.
+const PACKAGES: &[&str] = &[
+    "//- ram.toml
+[package]
+name = \"sorting\"
+//- src/main.ram
+use io::{count, print_all}
+use layout::ARRAY
+reg i
+        read count
+        load =0
+        store i
+fill:   load count
+        sub i
+        jzero done
+        read ARRAY[i]
+        load i
+        add =1
+        store i
+        jump fill
+done:   jump print_all
+//- src/io.ram
+use layout::ARRAY
+pub reg count
+reg k
+pub print_all:
+        load =0
+        store k
+next:   load count
+        sub k
+        jzero stop
+        write ARRAY[k]
+        load k
+        add =1
+        store k
+        jump next
+stop:   halt
+//- src/layout.ram
+pub const ARRAY = 100
+",
+    "//- ram.toml
+[package]
+name = \"fall\"
+//- src/main.ram
+use step::{twice, out}
+reg pinned = 7
+        load =3
+        store pinned
+        store 2
+        jump twice
+//- src/step.ram
+reg total
+pub twice:
+        load 2
+        add 2
+        store total
+        jgtz out
+pub out:
+        write total
+",
+];
+
+#[test]
+fn no_run_contradicts_the_analyses_of_packages() {
+    for (i, fixture) in PACKAGES.iter().enumerate() {
+        assert!(check(&format!("package {i}"), fixture), "package {i} does not compile");
+    }
+}
+
 #[test]
 fn no_run_contradicts_the_analyses() {
     let inputs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../inputs");
@@ -53,20 +125,23 @@ fn no_run_contradicts_the_analyses() {
     let mut checked = 0;
     for path in &files {
         let text = std::fs::read_to_string(path).unwrap();
-        checked += usize::from(check(&path.display().to_string(), &text));
+        checked += usize::from(check(&path.display().to_string(), &format!("//- a.ram\n{text}")));
     }
     for (i, text) in PROGRAMS.iter().enumerate() {
-        assert!(check(&format!("program {i}"), text), "program {i} does not compile");
+        let fixture = format!("//- a.ram\n{text}");
+        assert!(check(&format!("program {i}"), &fixture), "program {i} does not compile");
     }
     // The other four examples do not compile.
     assert_eq!(checked, 10, "the number of example programs that compile changed");
 }
 
-/// Runs `text` on every input and checks each step. Returns whether the
-/// program compiled.
-fn check(name: &str, text: &str) -> bool {
+/// Runs the package `fixture` describes on every input and checks each
+/// step. Returns whether the package compiled.
+fn check(name: &str, fixture: &str) -> bool {
     let set = InstructionSet::standard();
-    let (body, _) = hir::lower(ram_syntax::parse(text).tree());
+    let mut db = test_fixture::TestDb::default();
+    let package = test_fixture::package(&mut db, fixture);
+    let body = package.linked_body(&db).clone();
     let Ok(program) = Program::compile(&body, &set) else { return false };
     let ops = Ops::new(&body, &set);
     let cfg = Cfg::new(&ops);

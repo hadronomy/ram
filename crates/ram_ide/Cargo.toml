@@ -11,6 +11,7 @@ rust-version.workspace = true
 version.workspace      = true
 
 [dependencies]
+la-arena.workspace   = true
 line-index.workspace = true
 salsa.workspace      = true
 thiserror.workspace  = true

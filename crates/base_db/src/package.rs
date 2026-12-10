@@ -58,6 +58,35 @@ impl Package {
     }
 }
 
+/// Every package the tools know about. There is one per database: the
+/// command line tool sets the package it runs, and the language server every
+/// package of the workspace, plus a lone package for each open file outside
+/// them.
+#[salsa::input(singleton, debug)]
+pub struct Workspace {
+    #[returns(deref)]
+    pub packages: Vec<Package>,
+}
+
+impl Workspace {
+    /// Replaces the package list, at medium durability: packages come and go
+    /// far less often than text changes.
+    pub fn replace_packages(self, db: &mut dyn Db, packages: Vec<Package>) {
+        self.set_packages(db).with_durability(Durability::MEDIUM).to(packages);
+    }
+}
+
+#[salsa::tracked]
+impl File {
+    /// The package the file is a module of, or `None` when no package of the
+    /// workspace has it. A file in two packages belongs to the first.
+    #[salsa::tracked(returns(copy))]
+    pub fn package(self, db: &dyn Db) -> Option<Package> {
+        let workspace = Workspace::try_get(db)?;
+        workspace.packages(db).iter().copied().find(|package| package.files(db).contains(&self))
+    }
+}
+
 fn sort_by_path(db: &dyn Db, files: &mut [File]) {
     files.sort_by(|a, b| a.path(db).cmp(b.path(db)));
 }

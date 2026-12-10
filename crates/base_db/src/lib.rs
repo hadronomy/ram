@@ -17,7 +17,7 @@ use ram_core::InstructionSet;
 use ram_syntax::Parse;
 
 pub use crate::manifest::{DEFAULT_ENTRY, Manifest, ManifestError};
-pub use crate::package::{ModulePath, ModulePathError, Package};
+pub use crate::package::{ModulePath, ModulePathError, Package, Workspace};
 
 /// A source file. Setting its text starts a new revision.
 #[salsa::input(debug)]
