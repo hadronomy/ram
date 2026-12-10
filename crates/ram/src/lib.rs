@@ -117,7 +117,7 @@ fn handle_command_iner(
     // Create a color config from user preference
     let color_config = color::ColorConfig::new(global_args.color.unwrap_or(ColorChoice::Auto));
 
-    match command {
+    let code = match command {
         // execute help
         Command::Help(_) => {
             Cli::command().print_help().into_diagnostic()?;
@@ -159,7 +159,7 @@ fn handle_command_iner(
         }
         Command::Run { program, input } => {
             let loaded = package::load(program.as_deref())?;
-            run::run_package(&loaded, input).map(|()| ExitCode::SUCCESS).map_err(Error::RunError)
+            Ok(run::run_package(&loaded, input)?)
         }
         Command::Server => {
             tracing_controls.set_stdout_enabled(false);
@@ -191,8 +191,8 @@ fn handle_command_iner(
             }
             Ok::<_, Error>(ExitCode::SUCCESS)
         }
-    }
-    .wrap_err("Failed to execute command")
+    }?;
+    Ok(code)
 }
 
 fn open_mermaid(mermaid_str: impl Into<String>) -> Result<(), ErrReport> {

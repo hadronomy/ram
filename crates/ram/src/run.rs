@@ -2,6 +2,7 @@
 
 use std::io::Write;
 use std::ops::Range;
+use std::process::ExitCode;
 
 use miette::{IntoDiagnostic, LabeledSpan, MietteDiagnostic, NamedSource, Report, Result, miette};
 use ram_diagnostics::DiagnosticKind;
@@ -15,16 +16,20 @@ use crate::package::{self, Loaded};
 ///
 /// Errors stop the run, and the report shows them with the warnings.
 /// Advice is left for `ram validate`, so a working program runs quietly.
+/// A program that has errors, does not compile, or stops with a fault is
+/// reported on stderr and gives [`ExitCode::FAILURE`]: the report is the
+/// whole story, and a wrapper around it would only repeat it.
 ///
 /// # Errors
 ///
-/// If the package has errors, does not compile, or stops with a fault.
-pub fn run_package(loaded: &Loaded, input: Option<Vec<i64>>) -> Result<()> {
+/// If the input on stdin cannot be read or is not numbers.
+pub fn run_package(loaded: &Loaded, input: Option<Vec<i64>>) -> Result<ExitCode> {
     let Loaded { db, package } = loaded;
     let (db, package) = (db as &dyn Db, *package);
     let errors = package::report(db, package, |it| it.kind != DiagnosticKind::Advice);
     if errors > 0 {
-        return Err(miette!("could not run the program: {}", package::errors(errors)));
+        eprintln!("could not run the program: {}", package::errors(errors));
+        return Ok(ExitCode::FAILURE);
     }
 
     let located = |id| {
@@ -41,7 +46,7 @@ pub fn run_package(loaded: &Loaded, input: Option<Vec<i64>>) -> Result<()> {
                 help: error.kind.help(),
             };
             eprintln!("{:?}", at_instruction(problem, located(error.instruction)));
-            return Err(miette!("the program does not compile"));
+            return Ok(ExitCode::FAILURE);
         }
     };
 
@@ -65,9 +70,9 @@ pub fn run_package(loaded: &Loaded, input: Option<Vec<i64>>) -> Result<()> {
             help: fault.kind.help(),
         };
         eprintln!("{:?}", at_instruction(problem, instruction));
-        return Err(miette!("the program stopped with a fault"));
+        return Ok(ExitCode::FAILURE);
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 /// Numbers typed on one line, split by spaces or commas.

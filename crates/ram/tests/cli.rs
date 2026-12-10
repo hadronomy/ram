@@ -98,11 +98,6 @@ fn a_fault_shows_the_line_in_the_module_where_it_happened() {
            ╰────
           help: check the divisor with JZERO first
 
-        Error: ram::run_error
-
-          × Failed to execute command
-          ╰─▶ Run error: the program stopped with a fault
-
     "#]],
     );
 }
@@ -230,11 +225,7 @@ fn errors_stop_a_run_and_advice_is_left_out() {
                2 │
                  ╰────
 
-        Error: ram::run_error
-
-          × Failed to execute command
-          ╰─▶ Run error: could not run the program: 2 errors
-
+        could not run the program: 2 errors
     "#]],
     );
 }

@@ -15,10 +15,6 @@ pub enum Error {
     #[error("LSP error: {0}")]
     #[diagnostic(code(ram::lsp_error))]
     LspError(miette::Report),
-
-    #[error("Run error: {0}")]
-    #[diagnostic(code(ram::run_error))]
-    RunError(miette::Report),
 }
 
 /// One diagnostic of a [`Report`].
