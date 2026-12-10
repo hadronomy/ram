@@ -102,10 +102,6 @@ pub enum Command {
         /// Input values to provide to the program (space-separated).
         #[arg(long, short, value_delimiter = ' ')]
         input: Option<Vec<i64>>,
-
-        /// Show memory contents after execution.
-        #[arg(long, short, action)]
-        memory: bool,
     },
 }
 

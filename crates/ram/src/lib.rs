@@ -157,7 +157,7 @@ fn handle_command_iner(
             }
             Ok::<_, Error>(ExitCode::SUCCESS)
         }
-        Command::Run { program, input, memory: _ } => {
+        Command::Run { program, input } => {
             let loaded = package::load(program.as_deref())?;
             run::run_package(&loaded, input).map(|()| ExitCode::SUCCESS).map_err(Error::RunError)
         }
