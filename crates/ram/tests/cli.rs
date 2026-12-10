@@ -257,6 +257,23 @@ fn a_lone_file_runs_without_a_package() {
 }
 
 #[test]
+fn a_program_that_never_reads_asks_for_no_input() {
+    let dir = scratch("no_input");
+    std::fs::write(dir.join("seven.ram"), "WRITE =7\nHALT\n").unwrap();
+    check(
+        &dir,
+        &["run", "seven.ram"],
+        &expect![[r#"
+        exit 0
+        --- stdout
+        Output: [7]
+        --- stderr
+    "#]],
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn a_directory_outside_any_package_is_an_error() {
     let dir = scratch("nowhere");
     check(

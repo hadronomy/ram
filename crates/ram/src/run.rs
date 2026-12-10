@@ -10,8 +10,8 @@ use ram_vm::{Machine, Tape};
 
 use crate::package::{self, Loaded};
 
-/// Runs the package with `input`, or with numbers read from stdin when
-/// `input` is `None`.
+/// Runs the package with `input`. When `input` is `None`, a program that
+/// reads asks for numbers on stdin.
 ///
 /// Errors stop the run, and the report shows them with the warnings.
 /// Advice is left for `ram validate`, so a working program runs quietly.
@@ -26,11 +26,6 @@ pub fn run_package(loaded: &Loaded, input: Option<Vec<i64>>) -> Result<()> {
     if errors > 0 {
         return Err(miette!("could not run the program: {}", package::errors(errors)));
     }
-
-    let values = match input {
-        Some(values) => values,
-        None => read_input()?,
-    };
 
     let located = |id| {
         let (file, range) = ram_ide::locate(db, package, id)?;
@@ -50,6 +45,12 @@ pub fn run_package(loaded: &Loaded, input: Option<Vec<i64>>) -> Result<()> {
         }
     };
 
+    // A program without `READ` takes no input, so it never waits for any.
+    let values = match input {
+        Some(values) => values,
+        None if program.reads_input() => read_input()?,
+        None => Vec::new(),
+    };
     let mut tape = Tape::new(values);
     let outcome = Machine::new(program).run(&mut tape);
     println!("Output: {:?}", tape.output);

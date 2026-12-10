@@ -108,6 +108,11 @@ impl Program {
         self.ops.is_empty()
     }
 
+    /// Whether a run can read input: whether the program has a `READ`.
+    pub fn reads_input(&self) -> bool {
+        self.ops.iter().any(|op| matches!(op, Op::Read(_)))
+    }
+
     /// The size the register file needs so that the program never grows it.
     pub(crate) fn register_count(&self) -> usize {
         self.registers
