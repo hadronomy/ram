@@ -9,7 +9,7 @@
     "postinstall": "fumadocs-mdx"
   },
   "dependencies": {
-    "fumadocs-core": "15.2.12",
+    "fumadocs-core": "16.19.7",
     "fumadocs-mdx": "11.6.1",
     "fumadocs-ui": "15.2.12",
     "lucide-react": "^0.507.0",
