@@ -65,109 +65,162 @@ zero. A divisor of 0 stops the run with a fault.
 
 ## Swap
 
-This program swaps the values stored in addresses 1 and 2:
+This program reads two numbers and swaps them through a third register, then
+writes them:
 
+```ram
+# Swaps two numbers.
+reg a
+reg b
+reg spare
+
+        read a
+        read b
+        load a
+        store spare
+        load b
+        store a
+        load spare
+        store b
+        write a
+        write b
+        halt
 ```
-# Swap two values
-        LOAD 1      # Load the value from address 1
-        STORE 3     # Store it temporarily in address 3
-        LOAD 2      # Load the value from address 2
-        STORE 1     # Store it in address 1
-        LOAD 3      # Load the temporary value
-        STORE 2     # Store it in address 2
-        HALT        # Stop execution
+
+```bash
+ram run swap.ram --input "1 2"
+# Output: [2, 1]
 ```
 
-## Absolute Value
+## Absolute value
 
-This program calculates the absolute value of the number stored in address 1 and stores the result in address 2:
+The machine has no jump for a negative accumulator, so this program tests the
+positive case and computes `0 - x` for the rest:
 
+```ram
+# Writes the absolute value of a number.
+reg x
+
+        read x
+        load x
+        jgtz done
+        load =0
+        sub x
+done:   write 0
+        halt
 ```
-# Calculate absolute value
-        LOAD 1      # Load the value from address 1
-        JGTZ pos    # If it's positive, jump to 'pos'
-        JZERO pos   # If it's zero, jump to 'pos'
-        MUL =-1     # Otherwise, multiply by -1
-pos:    STORE 2     # Store the result in address 2
-        HALT        # Stop execution
+
+```bash
+ram run abs.ram --input="-5"
+# Output: [5]
 ```
 
 ## Counting
 
-This program counts from 1 to the value stored in address 1, storing each value in consecutive memory locations starting from address 2:
+This program reads `n` and writes the numbers from 1 to `n`:
 
+```ram
+# Counts from 1 to n.
+reg n
+reg i
+
+        read n
+        load =1
+        store i
+loop:   load i
+        sub n
+        jgtz done
+        write i
+        load i
+        add =1
+        store i
+        jump loop
+done:   halt
 ```
-# Count from 1 to N
-        LOAD =1     # Initialize counter to 1
-        STORE 2     # Store counter in first output location
-loop:   LOAD 2      # Load current counter
-        SUB 1       # Compare with target value
-        JZERO end   # If equal, we're done
-        LOAD 2      # Load current counter
-        ADD =1      # Increment counter
-        STORE 2     # Update counter
-        STORE 2[1]  # Store in next output location
-        JUMP loop   # Repeat
-end:    HALT        # Stop execution
+
+```bash
+ram run count.ram --input "3"
+# Output: [1, 2, 3]
 ```
 
 ## Maximum
 
-This program finds the maximum of two numbers stored in addresses 1 and 2, and stores the result in address 3:
+```ram
+# Writes the larger of two numbers.
+reg a
+reg b
 
-```
-# Find maximum of two numbers
-        LOAD 1      # Load first number
-        SUB 2       # Subtract second number
-        JGTZ first  # If result > 0, first is larger
-        LOAD 2      # Otherwise, load second number
-        JUMP store  # Jump to store
-first:  LOAD 1      # Load first number
-store:  STORE 3     # Store the maximum in address 3
-        HALT        # Stop execution
+        read a
+        read b
+        load a
+        sub b
+        jgtz first
+        write b
+        halt
+first:  write a
+        halt
 ```
 
 ## Minimum
 
-This program finds the minimum of two numbers stored in addresses 1 and 2, and stores the result in address 3:
+```ram
+# Writes the smaller of two numbers.
+reg a
+reg b
 
-```
-# Find minimum of two numbers
-        LOAD 1      # Load first number
-        SUB 2       # Subtract second number
-        JGTZ second # If result > 0, second is smaller
-        LOAD 1      # Otherwise, load first number
-        JUMP store  # Jump to store
-second: LOAD 2      # Load second number
-store:  STORE 3     # Store the minimum in address 3
-        HALT        # Stop execution
-```
-
-## Sum of Array
-
-This program calculates the sum of an array of numbers. Address 1 contains the length of the array, and the array elements are stored starting from address 2:
-
-```
-# Calculate sum of array
-        LOAD =0     # Initialize sum to 0
-        STORE 10    # Store sum in address 10
-        LOAD 1      # Load array length
-        STORE 11    # Store length in address 11
-        LOAD =0     # Initialize index to 0
-        STORE 12    # Store index in address 12
-loop:   LOAD 12     # Load current index
-        SUB 11      # Compare with array length
-        JZERO end   # If equal, we're done
-        LOAD 10     # Load current sum
-        ADD 2[12]   # Add array element at current index
-        STORE 10    # Update sum
-        LOAD 12     # Load current index
-        ADD =1      # Increment index
-        STORE 12    # Update index
-        JUMP loop   # Repeat
-end:    HALT        # Stop execution
+        read a
+        read b
+        load a
+        sub b
+        jgtz second
+        write a
+        halt
+second: write b
+        halt
 ```
 
-<Callout type="tip">
-  These examples demonstrate the basic capabilities of the RAM language. You can use them as starting points for your own programs or as references when learning the language.
-</Callout>
+## Sum of a list
+
+This program reads a count and then that many numbers into the heap. Then it
+adds them up. `LIST[i]` is the heap cell at `LIST` plus the value of `i`, so
+the same operand reaches each number in turn:
+
+```ram
+# Reads a list into the heap and writes its sum.
+const LIST = 0
+reg n
+reg i
+reg sum
+
+        read n
+        load =0
+        store i
+fill:   load i
+        sub n
+        jzero total
+        read LIST[i]
+        load i
+        add =1
+        store i
+        jump fill
+total:  load =0
+        store sum
+        store i
+next:   load i
+        sub n
+        jzero done
+        load sum
+        add LIST[i]
+        store sum
+        load i
+        add =1
+        store i
+        jump next
+done:   write sum
+        halt
+```
+
+```bash
+ram run sum.ram --input "3 4 5 6"
+# Output: [15]
+```

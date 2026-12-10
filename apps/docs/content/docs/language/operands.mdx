@@ -1,110 +1,99 @@
 ---
 title: Operands
-description: Understanding operands and addressing modes in RAM
+description: The five operand forms and the names each one takes
 ---
 
-## Addressing Modes
+An operand tells an instruction which value to use, or where to put one. There
+are five forms:
 
-### Direct Addressing
+| Form      | Means                                                  | Example     |
+| --------- | ------------------------------------------------------ | ----------- |
+| `=n`      | The number `n`                                         | `LOAD =5`   |
+| `n`       | Register `n`                                           | `LOAD 5`    |
+| `*n`      | The heap cell at the address that register `n` holds   | `LOAD *5`   |
+| `base[n]` | The heap cell at `base` plus the value of register `n` | `LOAD 5[1]` |
+| `label`   | The instruction with that label                        | `JUMP loop` |
 
-Direct addressing refers to a memory location directly. The operand specifies the address to access:
+Numbers are whole numbers from 0 up. To get a negative value, subtract, as in
+`LOAD =0` then `SUB =5`.
 
-```
-LOAD 5      # Load the value from memory address 5
-```
+[Instructions](/docs/language/instructions) lists the forms each instruction
+accepts. `STORE` and `READ` write, so they do not take `=n`. The jumps take
+only a label.
 
-### Indirect Addressing
+## Numbers
 
-Indirect addressing uses the value at a memory location as the address to access. This is indicated by an asterisk (`*`) before the operand:
+`=n` is the value itself. A constant can stand for `n`:
 
-```
-LOAD *5     # Load the value from the address stored at memory address 5
-```
+```ram
+# Writes 10 and 7.
+const TEN = 10
 
-For example, if memory address 5 contains the value 10, then `LOAD *5` will load the value from memory address 10.
-
-### Immediate Addressing
-
-Immediate addressing uses the operand value directly, rather than treating it as an address. This is indicated by an equals sign (`=`) before the operand:
-
-```
-LOAD =5     # Load the value 5 directly into the accumulator
-```
-
-### Register Addressing
-
-Register addressing refers to a specific register. This is indicated by the letter 'R' followed by the register number:
-
-```
-LOAD R1     # Load the value from register 1
+        write =TEN
+        write =7
+        halt
 ```
 
-The accumulator is register R0, so `LOAD R0` is equivalent to loading the accumulator's value into itself.
+## Registers
 
-## Array Access
+A plain number is a register, and register 0 is the accumulator. A name from
+`reg` is a register too, so `count` and `*count` work as `3` and `*3` do:
 
-RAM supports array-like access with the syntax `base[index]`:
+```ram
+# Reads a number and writes it twice.
+reg count
 
-```
-LOAD 5[3]   # Load the value from memory address (5 + 3)
-```
-
-This is equivalent to `LOAD 8` in this case.
-
-You can combine array access with other addressing modes:
-
-```
-LOAD *5[3]  # Load the value from the address stored at memory address (5 + 3)
-LOAD =5[3]  # Load the value 8 directly (5 + 3)
+        read count
+        write count
+        write count
+        halt
 ```
 
-## Label References
+## The heap
 
-Labels can be used as operands in jump instructions:
+`*n` and `base[n]` reach the heap, a large array of cells apart from the
+registers. `*n` uses the value in register `n` as the address. `base[n]` adds
+the value in register `n` to `base`, which is a number or a constant:
 
-```
-loop:   LOAD 1
-        ADD 2
-        STORE 3
-        JUMP loop   # Jump back to the 'loop' label
-```
+```ram
+# Puts 42 in heap cell 100 two ways, then writes it.
+const CELLS = 100
+reg i
+reg at
 
-## Expressions
-
-Some RAM implementations support simple expressions as operands:
-
-```
-LOAD =(5 + 3)   # Load the value 8 directly
-```
-
-However, this feature may not be available in all implementations.
-
-## Examples
-
-Here are some examples of different addressing modes in action:
-
-```
-# Direct addressing
-LOAD 5      # Load the value from memory address 5
-STORE 10    # Store the accumulator value to memory address 10
-
-# Indirect addressing
-LOAD *5     # Load the value from the address stored at memory address 5
-STORE *10   # Store the accumulator value to the address stored at memory address 10
-
-# Immediate addressing
-LOAD =5     # Load the value 5 directly into the accumulator
-ADD =10     # Add the value 10 directly to the accumulator
-
-# Register addressing
-LOAD R1     # Load the value from register 1
-STORE R2    # Store the accumulator value to register 2
-
-# Array access
-LOAD 5[3]   # Load the value from memory address (5 + 3)
-STORE 10[R1]  # Store the accumulator value to memory address (10 + value in R1)
+        load =100
+        store at
+        load =42
+        store *at
+        load =0
+        store i
+        write CELLS[i]
+        halt
 ```
 
-<Callout type="warning">
-  The behavior of operands may vary slightly between different RAM implementations. Always refer to the documentation for your specific implementation for the most accurate information.
-</Callout>
+`5[3]` is the heap cell at 5 plus the value in register 3. It is not cell 8,
+and it is not register 8. See [Memory Model](/docs/vm/memory-model#the-heap)
+for the limits of the heap.
+
+## Labels
+
+A jump takes a label of its own module, or one that `use` imports from another
+module:
+
+```ram
+# Writes each number it reads, until it reads 0.
+next:   read 1
+        load 1
+        jzero done
+        write 1
+        jump next
+done:   halt
+```
+
+## What is not an operand
+
+- `=` with a register or a heap operand, such as `=count` or `=1[2]`. A
+  constant reads as `=NAME`, never as `NAME`.
+- A constant where a register goes, such as `LOAD LIMIT`. The error tells you
+  to write `=LIMIT`.
+- A label anywhere but in a jump, and a number or register in a jump.
