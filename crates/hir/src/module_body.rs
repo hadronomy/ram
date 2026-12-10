@@ -194,7 +194,17 @@ impl<'a> Lowerer<'a, '_> {
         name: ast::NameRef<'a>,
         at: AstPtr<ast::Operand<'static>>,
     ) -> Result<Resolved, Broken> {
-        let Some(binding) = self.def_map[self.module].scope.get(name.text()) else {
+        let module = &self.def_map[self.module];
+        let Some(binding) = module.scope.get(name.text()) else {
+            // A name that a failed `use` line names already has its error at
+            // the import. A second one at each use only adds noise.
+            let tree = module.file.item_tree(self.db);
+            if tree
+                .imports()
+                .any(|(_, import)| import.name().is_some_and(|it| it.as_str() == name.text()))
+            {
+                return Err(Broken);
+            }
             let name = Name::new(name.text());
             return Err(self.diagnose(BodyDiagnostic::UndefinedName { name, at }));
         };

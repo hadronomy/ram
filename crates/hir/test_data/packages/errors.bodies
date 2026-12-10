@@ -1,3 +1,8 @@
 //- src/io.ram
 //- src/main.ram
-loop: HALT
+loop: STORE ?
+      LOAD ?
+      READ ?
+      LOAD ?
+      HALT
+error "ghost": `ghost` is not defined

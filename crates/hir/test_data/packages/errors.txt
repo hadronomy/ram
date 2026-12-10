@@ -8,7 +8,11 @@ use nowhere::x
 use nowhere::*
 use io::shared
 reg shared
-loop: HALT
+loop: STORE secret
+    LOAD missing
+    READ x
+    LOAD ghost
+    HALT
 reg loop
 //- src/io.ram
 reg secret

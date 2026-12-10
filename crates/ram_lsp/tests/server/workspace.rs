@@ -43,8 +43,9 @@ const PUBLIC_IO: &str = "pub print: write =1\n        halt\n";
 const PRIVATE_IO: &str = "print: write =1\n        halt\n";
 
 const JUMP_ADVICE: &str = "1:8: this jump goes on in module `io`";
-/// A private name does not come in, so the jump that uses it fails too.
-const PRIVATE: [&str; 2] = ["0:4: `print` is private to `io`", "1:13: `print` is not defined"];
+/// A private name does not come in. The jump that uses it has no meaning,
+/// but the import holds the only error.
+const PRIVATE: [&str; 1] = ["0:4: `print` is private to `io`"];
 
 fn server(package: &Package) -> TestServer {
     TestServer::with_workspace(&package.root)
@@ -96,10 +97,7 @@ fn a_new_module_joins_its_package() {
     fs::write(package.path("src/main.ram"), "use extra::stop\n        jump stop\n").unwrap();
     let server = server(&package);
     let main = server.open_file(&package.path("src/main.ram"));
-    server.diagnostics_settle(
-        &main,
-        &["0:4: `extra::stop` does not exist", "1:13: `stop` is not defined"],
-    );
+    server.diagnostics_settle(&main, &["0:4: `extra::stop` does not exist"]);
 
     fs::write(package.path("src/extra.ram"), "pub stop: halt\n").unwrap();
     server.file_changed(&package.path("src/extra.ram"), lsp::FileChangeType::Created);
