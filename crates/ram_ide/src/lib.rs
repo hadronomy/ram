@@ -24,6 +24,7 @@ use hir_analysis::PackageExt as _;
 use hir_analysis::lints::{Level, Lint};
 use la_arena::{Idx, RawIdx};
 use line_index::LineIndex;
+use project_model::PackageFiles;
 use ram_core::{InstructionSet, Operand};
 use ram_diagnostics::Diagnostic;
 
@@ -107,6 +108,17 @@ impl RootDatabase {
         self.add_package(package);
         file
     }
+
+    /// Adds a package that [`project_model::load_package`] read.
+    pub fn add_package_files(&mut self, files: PackageFiles) -> Package {
+        let (manifest_path, manifest_text) = files.manifest;
+        let manifest = File::new(self, manifest_path, manifest_text);
+        let sources =
+            files.sources.into_iter().map(|(path, text)| File::new(self, path, text)).collect();
+        let package = Package::with_files(self, files.root, Some(manifest), sources);
+        self.add_package(package);
+        package
+    }
 }
 
 /// A database with the standard instructions and no plugins.
@@ -165,6 +177,9 @@ impl FileExt for File {
     // looks up their new ranges.
     #[salsa::tracked(returns(deref))]
     fn diagnostics(self, db: &dyn Db) -> Vec<Diagnostic> {
+        if let Some(package) = package_of_manifest(db, self) {
+            return manifest_diagnostics(db, package, self);
+        }
         let mut diagnostics: Vec<Diagnostic> =
             self.parse(db).errors().iter().map(Diagnostic::from).collect();
         let Some(module) = module_of(db, self) else { return diagnostics };
@@ -245,6 +260,29 @@ impl FileExt for File {
     fn line_index(self, db: &dyn Db) -> LineIndex {
         LineIndex::new(self.text(db))
     }
+}
+
+/// The package whose `ram.toml` is `file`.
+fn package_of_manifest(db: &dyn Db, file: File) -> Option<Package> {
+    let workspace = Workspace::try_get(db)?;
+    workspace.packages(db).iter().copied().find(|it| *it.manifest(db) == Some(file))
+}
+
+fn manifest_diagnostics(db: &dyn Db, package: Package, file: File) -> Vec<Diagnostic> {
+    let manifest = match file.manifest(db) {
+        Ok(manifest) => manifest,
+        Err(error) => return vec![Diagnostic::error(&error.message, "", error.range.into())],
+    };
+    if package.entry(db).is_some() {
+        return Vec::new();
+    }
+    let message =
+        format!("the entry `{}` is not a module of the package", manifest.entry.display());
+    let (help, range) = match manifest.entry_range {
+        Some(range) => ("create the file, or name a file under `src`", range),
+        None => ("create `src/main.ram`, or set `entry` under `[package]`", manifest.name_range),
+    };
+    vec![Diagnostic::error(message, help, range.into())]
 }
 
 fn lint_diagnostic(lint: &Lint, range: TextRange) -> Diagnostic {

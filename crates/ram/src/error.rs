@@ -45,19 +45,33 @@ impl miette::Diagnostic for SingleReport {
     }
 }
 
-/// Every diagnostic of one file, drawn against its text.
-#[derive(Error, miette::Diagnostic, Debug, Clone, Eq, PartialEq)]
-#[error("Multiple parser errors")]
+/// Every diagnostic of one file, drawn against its text, under the file's
+/// name. It is as severe as the worst of them, so a file with only advice
+/// does not show an error mark.
+#[derive(Error, Debug, Clone, Eq, PartialEq)]
+#[error("{}", src.name())]
 pub struct Report {
-    #[source_code]
     pub src: NamedSource<String>,
-
-    #[related]
     pub errors: Vec<SingleReport>,
 }
 
-/// The report for `diagnostics`, found in `source`.
-pub fn convert_errors(source: &str, diagnostics: Vec<Diagnostic>) -> Report {
+impl miette::Diagnostic for Report {
+    fn source_code(&self) -> Option<&dyn miette::SourceCode> {
+        Some(&self.src)
+    }
+
+    fn related<'a>(&'a self) -> Option<Box<dyn Iterator<Item = &'a dyn miette::Diagnostic> + 'a>> {
+        Some(Box::new(self.errors.iter().map(|it| it as &dyn miette::Diagnostic)))
+    }
+
+    fn severity(&self) -> Option<miette::Severity> {
+        self.errors.iter().filter_map(|it| it.severity).max()
+    }
+}
+
+/// The report for `diagnostics`, found in `source`, the text of the file
+/// `name`.
+pub fn convert_errors(name: &str, source: &str, diagnostics: Vec<Diagnostic>) -> Report {
     let errors = diagnostics
         .into_iter()
         .map(|diagnostic| {
@@ -82,5 +96,5 @@ pub fn convert_errors(source: &str, diagnostics: Vec<Diagnostic>) -> Report {
             }
         })
         .collect();
-    Report { src: NamedSource::new("input.ram", source.to_owned()), errors }
+    Report { src: NamedSource::new(name, source.to_owned()), errors }
 }

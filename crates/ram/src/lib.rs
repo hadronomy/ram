@@ -8,7 +8,6 @@ use anstream::println;
 use clap::{CommandFactory, Parser};
 use human_panic::{Metadata, setup_panic};
 use miette::{ErrReport, IntoDiagnostic, Result, WrapErr};
-use ram_ide::RootDatabase;
 use ram_ide::prelude::*;
 use serde::Serialize;
 use shadow_rs::shadow;
@@ -16,7 +15,7 @@ use tracing::debug;
 
 use crate::cli::{Cli, Command, VersionFormat};
 use crate::color::ColorChoice;
-use crate::error::{Error, convert_errors};
+use crate::error::Error;
 use crate::tracing_setup::TracingControls;
 pub use crate::tracing_setup::{init_tracing, init_tracing_from_cli};
 pub use crate::version::*;
@@ -25,6 +24,7 @@ pub mod cli;
 pub mod color;
 pub mod error;
 pub mod language;
+pub mod package;
 pub mod run;
 pub mod tracing_setup;
 pub mod version;
@@ -123,45 +123,43 @@ fn handle_command_iner(
             Cli::command().print_help().into_diagnostic()?;
             Ok::<_, Error>(ExitCode::SUCCESS)
         }
-        Command::Validate { program, ast, reprint, show_cfg, show_hir } => {
-            let src = std::fs::read_to_string(program.clone())
-                .into_diagnostic()
-                .wrap_err(format!("Failed to read file: {program}"))?;
-            let mut db = RootDatabase::default();
-            let file = db.add_lone_file(program.clone().into(), src.clone());
-            let package = file.package(&db).expect("a lone file is its own package");
-
-            // Report any errors
-            let diagnostics = file.diagnostics(&db);
-            if !diagnostics.is_empty() {
-                let report = convert_errors(&src, diagnostics.to_vec());
-                eprintln!("{:?}", miette::Error::new(report));
-            }
+        Command::Init { name } => {
+            let root = package::init(&name)?;
+            println!("Created package `{name}`. Run it with `ram run {}`.", root.display());
+            Ok::<_, Error>(ExitCode::SUCCESS)
+        }
+        Command::Validate { program, ast, reprint, show_cfg, show_hir, link_map } => {
+            let loaded = package::load(program.as_deref())?;
+            let (db, package) = (&loaded.db as &dyn Db, loaded.package);
+            let errors = package::report(db, package, |_| true);
 
             if ast {
-                print!("{}", file.parse(&db).debug_tree());
+                print!("{}", package::per_module(db, package, |it| it.parse(db).debug_tree()));
             }
-
             if reprint {
-                println!("{}", file.parse(&db).syntax());
+                let text = package::per_module(db, package, |it| it.parse(db).syntax().to_string());
+                print!("{text}");
             }
-
             if show_hir {
-                print!("{}", package.linked_body(&db).display());
+                print!("{}", package.linked_body(db).display());
             }
-
+            if link_map {
+                print!("{}", package::link_map(db, package));
+            }
             if show_cfg {
-                let mermaid = package.cfg(&db).mermaid(package.linked_body(&db), package.flow(&db));
+                let mermaid = package.cfg(db).mermaid(package.linked_body(db), package.flow(db));
                 open_mermaid(mermaid.to_string())?;
             }
 
+            if errors > 0 {
+                eprintln!("{}", package::errors(errors));
+                return Ok(ExitCode::FAILURE);
+            }
             Ok::<_, Error>(ExitCode::SUCCESS)
         }
         Command::Run { program, input, memory: _ } => {
-            let program_path = std::path::Path::new(&program);
-            run::run_program(program_path, input, None)
-                .map(|()| ExitCode::SUCCESS)
-                .map_err(Error::RunError)
+            let loaded = package::load(program.as_deref())?;
+            run::run_package(&loaded, input).map(|()| ExitCode::SUCCESS).map_err(Error::RunError)
         }
         Command::Server => {
             tracing_controls.set_stdout_enabled(false);

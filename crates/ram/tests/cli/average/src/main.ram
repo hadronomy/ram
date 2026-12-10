@@ -1,0 +1,4 @@
+# Writes the average of the numbers before the first 0.
+use io::read_all
+
+        jump read_all

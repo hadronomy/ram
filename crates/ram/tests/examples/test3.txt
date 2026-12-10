@@ -1,8 +1,8 @@
-  × Multiple parser errors
+  × test3.ram
 
 Error: 
   × Error: STORE does not take immediate operands
-   ╭─[input.ram:7:2]
+   ╭─[test3.ram:7:2]
  6 │     ADD =2
  7 │     STORE =2
    ·     ────┬───

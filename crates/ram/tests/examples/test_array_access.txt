@@ -1,8 +1,8 @@
-  × Multiple parser errors
+  × test_array_access.ram
 
 Error: 
   × Error: WRITE needs an operand
-    ╭─[input.ram:43:5]
+    ╭─[test_array_access.ram:43:5]
  42 │     LOAD 20           # Load final sum
  43 │     WRITE             # Output the sum (should be 15)
     ·     ──┬──

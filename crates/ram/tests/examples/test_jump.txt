@@ -1,8 +1,8 @@
-  × Multiple parser errors
+  × test_jump.ram
 
 Advice: 
   ☞ Advice: the value stored in R1 is never read
-   ╭─[input.ram:5:3]
+   ╭─[test_jump.ram:5:3]
  4 │   LOAD =3
  5 │   STORE 1
    ·   ───┬───
@@ -12,7 +12,7 @@ Advice:
 
 Error: 
   × Error: STORE does not take immediate operands
-   ╭─[input.ram:8:3]
+   ╭─[test_jump.ram:8:3]
  7 │   JUMP end
  8 │   STORE =2  # This should be unreachable
    ·   ────┬───
@@ -22,7 +22,7 @@ Error:
 
 Warning: 
   ⚠ Warning: unreachable code
-    ╭─[input.ram:8:3]
+    ╭─[test_jump.ram:8:3]
   7 │       JUMP end
   8 │ ╭─▶   STORE =2  # This should be unreachable
   9 │ │     WRITE 1   # This should be unreachable

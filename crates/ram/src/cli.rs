@@ -61,29 +61,43 @@ pub enum Command {
     #[command(alias = "lsp")]
     Server,
 
-    /// Validate a RAM file.
+    /// Create a package in a new directory.
+    Init {
+        /// The package's name, which is also the name of its directory.
+        name: String,
+    },
+
+    /// Report what is wrong with a package or a lone file.
     Validate {
-        /// The file to validate.
-        program: String,
+        /// A `.ram` file, or a directory in a package. Defaults to the
+        /// current directory.
+        program: Option<PathBuf>,
 
         /// Print the syntax tree, one node or token per line.
         #[arg(long, short, action)]
         ast: bool,
 
+        /// Print each module as the parser read it back.
         #[arg(long, short, action)]
         reprint: bool,
 
         #[arg(long, alias = "cfg", action)]
         show_cfg: bool,
 
+        /// Print the linked program.
         #[arg(long, action)]
         show_hir: bool,
+
+        /// Print where the linker put each module, register and label.
+        #[arg(long, action)]
+        link_map: bool,
     },
 
-    /// Run a RAM program in the virtual machine.
+    /// Run a package or a lone file in the virtual machine.
     Run {
-        /// The RAM program file to execute.
-        program: String,
+        /// A `.ram` file, or a directory in a package. Defaults to the
+        /// current directory.
+        program: Option<PathBuf>,
 
         /// Input values to provide to the program (space-separated).
         #[arg(long, short, value_delimiter = ' ')]

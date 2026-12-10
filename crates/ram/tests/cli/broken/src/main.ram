@@ -1,0 +1,4 @@
+use io::{print, missing}
+
+        load =1
+        jump print

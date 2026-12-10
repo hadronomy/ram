@@ -233,3 +233,35 @@ fn each_file_of_a_package_reports_its_own_problems() {
     "#]]
     .assert_eq(&report(lost));
 }
+
+/// `ram.toml` reports its own errors, never parse errors as if it were code.
+#[test]
+fn a_manifest_reports_what_is_wrong_with_it() {
+    let mut db = RootDatabase::default();
+    let manifest = File::new(&db, "p/ram.toml".into(), "[package]\nname = \"p\"\n".into());
+    let main = File::new(&db, "p/src/start.ram".into(), "HALT\n".into());
+    let package = Package::with_files(&db, "p".into(), Some(manifest), vec![main]);
+    db.add_package(package);
+    let report = |db: &RootDatabase| {
+        let text = manifest.text(db);
+        let lines: Vec<String> = manifest
+            .diagnostics(db)
+            .iter()
+            .map(|it| format!("{:?}: {}", &text[it.labeled_spans[0].0.clone()], it.message))
+            .collect();
+        lines.join("\n") + "\n"
+    };
+    expect![[r#"
+        "\"p\"": the entry `src/main.ram` is not a module of the package
+    "#]]
+    .assert_eq(&report(&db));
+
+    manifest.set_text(&mut db).to("[package]\nname = \"p\"\nentry = \"src/start.ram\"\n".into());
+    assert_eq!(report(&db), "\n");
+
+    manifest.set_text(&mut db).to("[package]\nname = \"2p\"\n".into());
+    expect![[r#"
+        "\"2p\"": `2p` is not a valid package name: use a letter, then letters, digits or `_`
+    "#]]
+    .assert_eq(&report(&db));
+}

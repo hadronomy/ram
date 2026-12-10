@@ -1,0 +1,14 @@
+use math::average
+
+pub reg sum
+pub reg count
+
+pub read_all:
+        read 0
+        jzero average
+        add sum
+        store sum
+        load count
+        add =1
+        store count
+        jump read_all

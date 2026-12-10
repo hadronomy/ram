@@ -1,0 +1,7 @@
+use io::{sum, count}
+
+pub average:
+        load sum
+        div count
+        write 0
+        halt

@@ -22,6 +22,7 @@ drop_bomb          = "0.1.5"
 fixedbitset        = "0.5.9"
 flate2             = "1.1.11"
 human-panic        = "2.0.8"
+ignore             = "0.4.35"
 jiff               = { version = "1.0.3", default-features = false, features = ["std"] }
 la-arena           = "0.3.1"
 line-index         = "0.1.2"
@@ -55,6 +56,7 @@ proptest        = "1.12.0"
 base_db         = { path = "crates/base_db" }
 hir             = { path = "crates/hir" }
 hir_analysis    = { path = "crates/hir_analysis" }
+project_model   = { path = "crates/project_model" }
 ram_core        = { path = "crates/ram_core" }
 ram_diagnostics = { path = "crates/ram_diagnostics" }
 ram_ide         = { path = "crates/ram_ide" }

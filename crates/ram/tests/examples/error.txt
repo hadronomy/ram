@@ -1,8 +1,8 @@
-  × Multiple parser errors
+  × error.ram
 
 Error: 
   × Error: expected a module path
-   ╭─[input.ram:5:5]
+   ╭─[error.ram:5:5]
  4 │ 
  5 │ use 1bubble_sort
    ·     ┬
@@ -12,7 +12,7 @@ Error:
 
 Error: 
   × Error: expected an address before `[`
-   ╭─[input.ram:7:11]
+   ╭─[error.ram:7:11]
  6 │ 
  7 │ lee:    read [1]
    ·              ┬
@@ -22,7 +22,7 @@ Error:
 
 Error: 
   × Error: expected `]`
-    ╭─[input.ram:8:12]
+    ╭─[error.ram:8:12]
   7 │ lee:    read [1]
   8 │             load 1[2
     ·                     ┬
@@ -33,7 +33,7 @@ Error:
 
 Error: 
   × Error: expected an address before `[`
-    ╭─[input.ram:10:10]
+    ╭─[error.ram:10:10]
   9 │             jzero fin
  10 │             write [1
     ·                   ┬
@@ -43,7 +43,7 @@ Error:
 
 Error: 
   × Error: expected `]`
-    ╭─[input.ram:10:12]
+    ╭─[error.ram:10:12]
   9 │             jzero fin
  10 │             write [1
     ·                     ┬
@@ -54,7 +54,7 @@ Error:
 
 Error: 
   × Error: `pepe` is not defined
-    ╭─[input.ram:17:10]
+    ╭─[error.ram:17:10]
  16 │ 
  17 │   heyhey pepe
     ·          ──┬─
@@ -63,7 +63,7 @@ Error:
 
 Error: 
   × Error: unknown instruction `HEYHEY`
-    ╭─[input.ram:17:3]
+    ╭─[error.ram:17:3]
  16 │ 
  17 │   heyhey pepe
     ·   ─────┬─────
@@ -72,7 +72,7 @@ Error:
 
 Warning: 
   ⚠ Warning: unreachable code
-    ╭─[input.ram:17:3]
+    ╭─[error.ram:17:3]
  16 │ 
  17 │   heyhey pepe
     ·   ─────┬─────
