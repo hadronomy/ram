@@ -1,6 +1,6 @@
 {
   "name": "@ramlang/cli",
-  "version": "0.1.0-alpha.14",
+  "version": "0.2.0",
   "description": "Language tools for the `ram` language",
   "author": "Pablo Hernández <hadronomy@gmail.com> (https://hadronomy.com)",
   "homepage": "https://ram.hadronomy.com",
