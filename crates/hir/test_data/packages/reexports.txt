@@ -1,0 +1,20 @@
+//- ram.toml
+[package]
+name = "reexports"
+//- src/main.ram
+use front::count
+use front::*
+//- src/front.ram
+pub use middle::count
+use back::*
+pub use back::*
+//- src/middle.ram
+pub use back::count
+//- src/back.ram
+pub reg count
+pub const SIZE = 8
+//- src/sort/insertion.ram
+pub start: HALT
+//- src/user.ram
+use sort::insertion
+use sort::insertion::start

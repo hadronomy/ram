@@ -1,0 +1,14 @@
+src/io.ram = io
+  secret: reg io::secret
+  pub shared: reg io::shared
+src/main.ram = main (entry)
+  loop: label main::loop
+  shared: reg main::shared
+error src/2x.ram "": this file is not a module: `2x` is not a name, so no `use` path can reach this file
+error src/my-lib/a.ram "": this file is not a module: `my-lib` is not a name, so no `use` path can reach this file
+error src/main.ram "loop": `loop` is defined more than once in this module
+error src/main.ram "io::missing": `io::missing` does not exist
+error src/main.ram "io::secret": `secret` is private to `io`
+error src/main.ram "nowhere::x": `nowhere::x` does not exist
+error src/main.ram "io::shared": `shared` is defined more than once in this module
+error src/main.ram "nowhere::*": `nowhere` does not exist

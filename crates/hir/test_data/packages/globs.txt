@@ -1,0 +1,14 @@
+//- ram.toml
+[package]
+name = "globs"
+//- src/main.ram
+use one::*
+use two::*
+reg own
+//- src/one.ram
+pub reg n
+pub reg own
+pub reg same
+//- src/two.ram
+pub reg n
+pub use one::same

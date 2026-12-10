@@ -1,0 +1,4 @@
+//- program.ram
+use io::count
+pub reg r
+start: HALT

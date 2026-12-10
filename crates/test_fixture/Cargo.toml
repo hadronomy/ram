@@ -1,0 +1,19 @@
+[package]
+name = "test_fixture"
+
+publish.workspace = true
+
+authors.workspace      = true
+edition.workspace      = true
+license.workspace      = true
+repository.workspace   = true
+rust-version.workspace = true
+version.workspace      = true
+
+[dependencies]
+base_db.workspace  = true
+ram_core.workspace = true
+salsa.workspace    = true
+
+[lints]
+workspace = true

@@ -2,15 +2,17 @@
 
 use std::sync::Arc;
 
-use base_db::{Db, File};
+use base_db::{Db, File, Package};
 
 use crate::body::Body;
+use crate::def_map::DefMap;
 use crate::item_tree::{ItemSourceMap, ItemTree};
 use crate::source_map::BodySourceMap;
 
 mod sealed {
     pub trait Sealed {}
     impl Sealed for base_db::File {}
+    impl Sealed for base_db::Package {}
 }
 
 /// The HIR queries of a file.
@@ -68,4 +70,19 @@ fn body_with_source_map(db: &dyn Db, file: File) -> (Arc<Body>, Arc<BodySourceMa
 fn item_tree_with_source_map(db: &dyn Db, file: File) -> (Arc<ItemTree>, Arc<ItemSourceMap>) {
     let (tree, source_map) = crate::item_tree(file.parse(db).tree());
     (Arc::new(tree), Arc::new(source_map))
+}
+
+/// The HIR queries of a package.
+pub trait PackageExt: sealed::Sealed {
+    /// Every module and every name in scope in each one. It reads only item
+    /// trees, so an edit inside the code of a module does not build it again.
+    fn def_map(self, db: &dyn Db) -> &DefMap;
+}
+
+#[salsa::tracked]
+impl PackageExt for Package {
+    #[salsa::tracked(returns(ref))]
+    fn def_map(self, db: &dyn Db) -> DefMap {
+        crate::def_map::def_map(db, self)
+    }
 }

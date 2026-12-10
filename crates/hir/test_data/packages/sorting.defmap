@@ -1,0 +1,14 @@
+src/io.ram = io
+  ARRAY: const layout::ARRAY (use)
+  pub count: reg io::count
+  k: reg io::k
+  pub print_all: label io::print_all
+  stop: label io::stop
+src/layout.ram = layout
+  pub ARRAY: const layout::ARRAY
+src/main.ram = main (entry)
+  ARRAY: const layout::ARRAY (use)
+  count: reg io::count (use)
+  fill: label main::fill
+  i: reg main::i
+  print_all: label io::print_all (use)

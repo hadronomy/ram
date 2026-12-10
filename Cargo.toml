@@ -62,6 +62,7 @@ ram_lsp         = { path = "crates/ram_lsp" }
 ram_parser      = { path = "crates/ram_parser" }
 ram_syntax      = { path = "crates/ram_syntax" }
 ram_vm          = { path = "crates/ram_vm" }
+test_fixture    = { path = "crates/test_fixture" }
 
 # Lint rules that I like taken from
 # https://github.com/rolldown/rolldown/blob/main/Cargo.toml

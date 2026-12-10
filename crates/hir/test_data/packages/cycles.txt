@@ -1,0 +1,12 @@
+//- ram.toml
+[package]
+name = "cycles"
+entry = "src/a.ram"
+//- src/a.ram
+use b::from_b
+pub use b::x
+pub reg from_a
+//- src/b.ram
+use a::from_a
+pub use a::x
+pub reg from_b

@@ -1,0 +1,7 @@
+src/a.ram = a (entry)
+  pub from_a: reg a::from_a
+  from_b: reg b::from_b (use)
+src/b.ram = b
+  from_a: reg a::from_a (use)
+  pub from_b: reg b::from_b
+error src/a.ram "b::x": this import re-exports itself through a chain of `pub use`

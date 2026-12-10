@@ -1,0 +1,12 @@
+src/main.ram = main (entry)
+  n: reg one::n (glob)
+  own: reg main::own
+  same: reg one::same (glob)
+src/one.ram = one
+  pub n: reg one::n
+  pub own: reg one::own
+  pub same: reg one::same
+src/two.ram = two
+  pub n: reg two::n
+  pub same: reg one::same (use)
+error src/main.ram "two::*": `n` comes from two globs, which name different things

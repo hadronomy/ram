@@ -1,5 +1,6 @@
 //! The body of a file: its instructions and labels.
 
+use std::borrow::Borrow;
 use std::fmt;
 use std::ops::Index;
 
@@ -29,6 +30,14 @@ impl Name {
     }
 
     pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Lets maps keyed by `Name` look up a `&str`. `Name` hashes and compares
+/// exactly as its text does, which is what `Borrow` requires.
+impl Borrow<str> for Name {
+    fn borrow(&self) -> &str {
         &self.0
     }
 }

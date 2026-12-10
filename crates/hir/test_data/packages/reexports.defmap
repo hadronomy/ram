@@ -1,0 +1,16 @@
+src/back.ram = back
+  pub SIZE: const back::SIZE
+  pub count: reg back::count
+src/front.ram = front
+  SIZE: const back::SIZE (glob)
+  pub count: reg back::count (use)
+src/main.ram = main (entry)
+  count: reg back::count (use)
+src/middle.ram = middle
+  pub count: reg back::count (use)
+src/sort/insertion.ram = sort::insertion
+  pub start: label sort::insertion::start
+src/user.ram = user
+  insertion: module sort::insertion (use)
+  start: label sort::insertion::start (use)
+error src/front.ram "back::*": a glob is never re-exported, so `pub` does nothing here

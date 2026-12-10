@@ -1,0 +1,4 @@
+program.ram = (lone file) (entry)
+  pub r: reg r
+  start: label start
+error program.ram "io::count": `io::count` does not exist

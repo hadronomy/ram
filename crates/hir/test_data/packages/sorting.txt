@@ -1,0 +1,24 @@
+//- ram.toml
+[package]
+name = "sorting"
+//- src/main.ram
+use io::{count, print_all}
+use layout::ARRAY
+
+reg i
+
+        read count
+fill:   load count
+        jump print_all
+//- src/io.ram
+use layout::ARRAY
+
+pub reg count
+reg k
+
+pub print_all:
+        write ARRAY[k]
+stop:   halt
+//- src/layout.ram
+#* Heap cell where the array starts.
+pub const ARRAY = 100
